@@ -56,8 +56,8 @@ Steam 系列的**用户脚本发布仓库**（ScriptCat / Tampermonkey / GreasyF
 | [Steam 愿望单导出器](steam-wishlist-exporter/wishlist-exporter/Steam-Wishlist-Exporter.user.js) | 2.2.26 | 愿望单清单导出（CSV / JSON）与决策卡片 | [安装](steam-wishlist-exporter/wishlist-exporter/Steam-Wishlist-Exporter.user.js) |
 | [Steam 社区市场增强](steam-market-enhancer/steam-market-enhancer.user.js) | 3.10.4 | 上架汇总、超价/低价检测、批量改价重挂、批量下架 | [安装](steam-market-enhancer/steam-market-enhancer.user.js) |
 | [Steam 展柜上传器](steam-showcase-uploader/steam-showcase-uploader.user.js) | 0.2.2 | 批量上传展柜素材（走 Steam Chat 客户端通道，免 F12） | [安装](steam-showcase-uploader/steam-showcase-uploader.user.js) |
-| [Steam 收藏夹管理器](steam-client-helper/steam-local-clients/steam-collection-manager/steam-collection-manager.user.js) | 1.0.0 | 官方收藏夹的读取与写入（需自建 Hub 服务） | [安装](steam-client-helper/steam-local-clients/steam-collection-manager/steam-collection-manager.user.js) |
-| [Steam 笔记管理器](steam-client-helper/steam-local-clients/steam-notes-manager/steam-notes-manager.user.js) | 1.0.0 | 游戏笔记的读取、检索与编辑（需自建 Hub 服务） | [安装](steam-client-helper/steam-local-clients/steam-notes-manager/steam-notes-manager.user.js) |
+| [Steam 收藏夹管理器](steam-client-helper/steam-local-clients/steam-collection-manager/steam-collection-manager.user.js) | 1.0.1 | 官方收藏夹的读取与写入（需自建 Hub 服务） | [安装](steam-client-helper/steam-local-clients/steam-collection-manager/steam-collection-manager.user.js) |
+| [Steam 笔记管理器](steam-client-helper/steam-local-clients/steam-notes-manager/steam-notes-manager.user.js) | 1.0.1 | 游戏笔记的读取、检索与编辑（需自建 Hub 服务） | [安装](steam-client-helper/steam-local-clients/steam-notes-manager/steam-notes-manager.user.js) |
 | [Steam AI Agent 对话智能体](steam-ai-agent/steam-ai-agent.user.js) | 2.2.0 | 商店/社区侧边栏 AI 问答（自备模型 API Key） | [安装](steam-ai-agent/steam-ai-agent.user.js) |
 
 ### 其他游戏平台
@@ -118,7 +118,7 @@ steam-scriptcat-scripts/
 
 ## 使用说明与已知限制
 
-- **需要自建 Hub 服务的脚本**：`Steam 收藏夹管理器` 与 `Steam 笔记管理器` 依赖你自己的本地 Hub 服务读写 Steam 客户端本地文件（浏览器访问不到本机文件）。脚本默认连接 `https://hub.leansoftx.com`，可在脚本设置里改成你自己的地址。
+- **需要自建 Hub 服务的脚本**：`Steam 收藏夹管理器` 与 `Steam 笔记管理器` 依赖你自己的本地 Hub 服务读写 Steam 客户端本地文件（浏览器访问不到本机文件）。脚本不内置 Hub 服务器地址，可在脚本设置里填写你自己的 Hub 地址。本地构建/打包时也可通过环境变量 `HUB_URL` 注入默认地址（打包环境读 `process.env.HUB_URL`，或将脚本中的 `__HUB_DEFAULT_BASE_URL__` 替换为该环境变量的值），公开源码中不含服务器地址。
 - **需要 API Key 的脚本**：`Steam 好友管理器`、`Steam AI Agent` 等会在设置面板里引导申请 Steam Web API Key；Key 只存本地，不上传。
 - **需要模型 API Key 的脚本**：`Steam AI Agent` 支持 DeepSeek / 智谱 / 通义 / MiniMax 等多家服务，Key 存本地存储。
 - **第三方脚本**归档在 `third-party/`（他人创作，保留原作者标记，文件与来源版本逐字节一致），更新与问题反馈走原作者渠道。
