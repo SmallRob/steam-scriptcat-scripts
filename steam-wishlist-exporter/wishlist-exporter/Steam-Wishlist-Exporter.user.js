@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Steam 愿望单导出器
-// @namespace    https://github.com/steamplus-kit/steam-scriptcat-scripts
+// @namespace    https://github.com/steamplus-kit/steam-badge-atlas
 // @version      2.2.26
 // @description  在Steam愿望单页面增加侧边栏浮窗面板（仪表盘/游戏库/分析/趋势），支持封面与列表视图切换、KPI仪表、价格区间、标签分类、年度趋势热力图、CSV/JSON导出，数据缓存与增量加载。v2.3.26: 与游戏库展示脚本兼容，愿望单页面独占侧边栏，增加游戏库菜单入口。
 // @description:en Steam Wishlist sidebar panel with dashboard, cover/list views, analytics, trends, heatmap, CSV/JSON export, caching and incremental loading
@@ -22,8 +22,8 @@
 // @connect      api.steampowered.com
 // @run-at       document-idle
 // @license      MIT
-// @homepageURL  https://github.com/steamplus-kit/steam-scriptcat-scripts/tree/main/steam-wishlist-exporter/wishlist-exporter
-// @supportURL   https://github.com/steamplus-kit/steam-scriptcat-scripts/issues
+// @homepageURL  https://github.com/steamplus-kit/steam-badge-atlas
+// @supportURL   https://github.com/steamplus-kit/steam-badge-atlas/issues
 // ==/UserScript==
 
 (function () {

@@ -38,7 +38,7 @@
 // ↑ v3.2.0 钉版说明：**版本号钉版**（Greasyfork /scripts/608556/2018690/），不是 @main。
 //   为什么不用 @main：@main 意味着上游任何 push 都会立即改变所有用户的执行代码
 //   （host 还带 __PLUGIN_HOST__ 注入能力，属供应链风险）。
-//   v3.1.1 从 jsDelivr 钉版（SmallRob/steam-namespace@2788cfb）换到官方 Greasyfork 发布，
+//   v3.1.1 从 jsDelivr 钉版（steamplus-kit/steam-namespace@2788cfb）换到官方 Greasyfork 发布，
 //   两者内容**逐字节等价**（仅结尾换行差异，md5 6efd4d11… vs 0123a989…，2026-12-03 实测比对）。
 //   ★ 换源必须跑 `node test/verify-require-pinning.live.js`（联网核验两源内容等价），
 //     并同步更新 test/test-v2.9.2-remote-hardening.js 的钉版白名单。
@@ -26378,7 +26378,7 @@ ${peakSvg}${firstSvg}${dot}${xaxis}
     //         价格字段 data.items[].price（字符串 CNY），code==='OK'
     //   UUYP: POST api.youpin898.com/api/homepage/es/commodity/GetCsGoPagedList
     //         价格字段 Data.CommodityList[].Price（字符串 CNY），Code===0（仅 730）
-    // ID 映射：SmallRob/steam-namespace data/market-ratio-index-v1.{730,570}.json
+    // ID 映射：steamplus-kit/steam-namespace data/market-ratio-index-v1.{730,570}.json
     //   （源=EricZhu-42/SteamTradingSite-ID-Mapper，market_hash_name → {b: buffId, u?: uuypId}）
     // 护栏：平台级熔断（429/403 → 30 分钟）；单物品连败 2 次 → 10 分钟退避；
     //   渠道限速 1500ms/件；数据永远带时间戳展示，熔断/失败如实降级，不用旧数据冒充。
@@ -26388,8 +26388,8 @@ ${peakSvg}${firstSvg}${dot}${xaxis}
     //   轻量策略：有序 base 逐个尝试 + 成功 base 置顶（会话级记忆）。请求频率极低
     //   （30 天缓存），不需要 SGLV 那套持久化退避层。
     const RATIO_INDEX_BASES = [
-        'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/',
-        'https://raw.githubusercontent.com/SmallRob/steam-namespace/main/data/',
+        'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/',
+        'https://raw.githubusercontent.com/steamplus-kit/steam-namespace/main/data/',
     ];
     let ratioIndexPreferredBase = 0;    // 成功的 base 下标置顶，后续请求直接走它
 

@@ -58,8 +58,8 @@
 // @require https://scriptcat.org/lib/7493/2.1.4/%20SGLV%20Shared%20CSS%20(Library).js
 // @require https://scriptcat.org/lib/8427/3.0.0/SGLV%20PTW%20Framework.js
 // @require https://scriptcat.org/lib/8430/3.4.1/SGLV%20PTW%20Tab%20All.js
-// @resource     gameDb https://fastly.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/game-db-v1.2.json
-// @resource     delistedData https://fastly.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/steam_delisted_apps.json
+// @resource     gameDb https://fastly.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/game-db-v1.2.json
+// @resource     delistedData https://fastly.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/steam_delisted_apps.json
 // @resource     psplusData https://fastly.jsdelivr.net/gh/oXnMe/psplus-steam-overlay@main/data/psplus-games.json
 // @resource     humbleChoiceData https://fastly.jsdelivr.net/gh/SmallFork/json@main/Humble_Choice.json
 // @grant        GM_xmlhttpRequest
@@ -2909,7 +2909,7 @@ window.SGLVShelf = (function () {
  *        force 参数/spinner/状态文本、psplusState.refreshResult/showResultUntil、
  *        #sglv-ps-refresh spinner CSS；renderPsplusRefreshStatus 简化为仅显示更新时间
  *   v1.9.37: PS会免降级数据源——
- *     ① 新增 PSPLUS_BACKUP_URLS 三级 CDN 回退链（SmallRob/steam-namespace 镜像，
+ *     ① 新增 PSPLUS_BACKUP_URLS 三级 CDN 回退链（steamplus-kit/steam-namespace 镜像，
  *        由 js_script/psplus-data-sync.js 每日同步自主源 oXnMe/psplus-steam-overlay）
  *     ② _refreshPsplusFromRemote 改为主源 + 降级源多级回退（_tryNextUrl 模式）：
  *        主源失败（网络错误/超时/非2xx/格式无效）时依次尝试 3 个镜像源，
@@ -8094,9 +8094,9 @@ function renderPubSidebar() {
         // 选 _refreshDelistedFromRemote 而非替换 Host.getDelistedDb（闭包不可改），改为缓存到
         // _delistedRemoteCache，并让 getDelistedApps() 优先取它，保留 @resource 作为快速通道。
         const _DELISTED_REMOTE_SOURCES = [
-            'https://fastly.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/steam_delisted_apps.json',
-            'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/steam_delisted_apps.json',
-            'https://raw.githubusercontent.com/SmallRob/steam-namespace/main/data/steam_delisted_apps.json'
+            'https://fastly.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/steam_delisted_apps.json',
+            'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/steam_delisted_apps.json',
+            'https://raw.githubusercontent.com/steamplus-kit/steam-namespace/main/data/steam_delisted_apps.json'
         ];
         let _delistedRemoteCache = null;          // 远程源完整 JSON {version, source, fetchedAt, totalCount, data}
         let _delistedRemoteLoading = false;       // 防止并发请求
@@ -8697,12 +8697,12 @@ function renderPubSidebar() {
         // statusName: 在库/领取中/截止领取/已出库/即将出库
 
         const PSPLUS_DATA_URL = 'https://fastly.jsdelivr.net/gh/oXnMe/psplus-steam-overlay@main/data/psplus-games.json';
-        // v1.9.37: 降级数据源——由 js_script/psplus-data-sync.js 每日同步镜像到 SmallRob/steam-namespace 仓库
+        // v1.9.37: 降级数据源——由 js_script/psplus-data-sync.js 每日同步镜像到 steamplus-kit/steam-namespace 仓库
         // 主源（oXnMe）不可用时依次尝试三级 CDN 回退链（参照 EPIC_GITHUB_URLS 写法）
         const PSPLUS_BACKUP_URLS = [
-            'https://fastly.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/psplus-games.json',
-            'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/psplus-games.json',
-            'https://raw.githubusercontent.com/SmallRob/steam-namespace/main/data/psplus-games.json'
+            'https://fastly.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/psplus-games.json',
+            'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/psplus-games.json',
+            'https://raw.githubusercontent.com/steamplus-kit/steam-namespace/main/data/psplus-games.json'
         ];
 
         // PS Logo SVG（白色，用于占位封面）
@@ -9212,7 +9212,7 @@ function renderPubSidebar() {
                 return false;
             };
 
-            // v1.9.37: 主源 + 降级数据源多级回退——主源（oXnMe）失败时依次尝试 SmallRob/steam-namespace 镜像
+            // v1.9.37: 主源 + 降级数据源多级回退——主源（oXnMe）失败时依次尝试 steamplus-kit/steam-namespace 镜像
             const _psplusAllUrls = [PSPLUS_DATA_URL].concat(PSPLUS_BACKUP_URLS);
             function _tryNextUrl(idx) {
                 if (idx >= _psplusAllUrls.length) {
@@ -9696,9 +9696,9 @@ function renderPubSidebar() {
         // v1.9.17: GitHub 自建数据源三级回退链（参照年度大作 GOTY_DATA_SOURCES 写法）——
         //          优先 jsdelivr（国内稳定），raw.githubusercontent 兜底；v1.9.19 起全部失败即视为刷新失败。
         const EPIC_GITHUB_URLS = [
-            'https://fastly.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/epic_freebies.json',   // ① fastly 节点（优先）
-            'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/epic_freebies.json',      // ② jsdelivr 主节点
-            'https://raw.githubusercontent.com/SmallRob/steam-namespace/main/data/epic_freebies.json' // ③ raw 兜底
+            'https://fastly.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/epic_freebies.json',   // ① fastly 节点（优先）
+            'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/epic_freebies.json',      // ② jsdelivr 主节点
+            'https://raw.githubusercontent.com/steamplus-kit/steam-namespace/main/data/epic_freebies.json' // ③ raw 兜底
         ];
         const EPIC_GM_KEY = 'epic_freebie_ids'; // 与 E宝的爱标识助手 共享
         // 内置兜底名单（取自 E宝的爱标识助手 MANUAL_FREEBIE_IDS）
@@ -10263,7 +10263,7 @@ function renderPubSidebar() {
         }
 
         // ==================== 锁区游戏标签页 (v2.9.12) ====================
-        // 数据源: GitHub 静态源优先（fastly.jsdelivr.net/gh/SmallRob/steam-namespace steam_blocked_apps.json）
+        // 数据源: GitHub 静态源优先（fastly.jsdelivr.net/gh/steamplus-kit/steam-namespace steam_blocked_apps.json）
         //         → steam-tracker.com API (Banned + Purchase disabled) → HTML (Regional variant) + 手动导入
         // 宿主桥接: Host.loadBlockedApps(force), Host.getBlockedApps(), Host.isBlockedLoaded(),
         //           Host.parseManualBlockedJson(text), Host.getBlockedSource()
@@ -10848,9 +10848,9 @@ function renderPubSidebar() {
         const GOTY_DATA_FILE = '2026.json';                          // 全量文件名(repo 实际只这一个)
         // v1.8.1: CDN 回退链——优先 jsdelivr（国内稳定），raw.githubusercontent 兜底
         const GOTY_DATA_SOURCES = [
-            'https://fastly.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/' + GOTY_DATA_FILE,   // ① fastly 节点（优先）
-            'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/' + GOTY_DATA_FILE,      // ② jsdelivr 主节点
-            'https://raw.githubusercontent.com/SmallRob/steam-namespace/refs/heads/main/data/' + GOTY_DATA_FILE, // ③ raw 兜底
+            'https://fastly.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/' + GOTY_DATA_FILE,   // ① fastly 节点（优先）
+            'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/' + GOTY_DATA_FILE,      // ② jsdelivr 主节点
+            'https://raw.githubusercontent.com/steamplus-kit/steam-namespace/refs/heads/main/data/' + GOTY_DATA_FILE, // ③ raw 兜底
         ];
         function _gotyCurrentYear() { return new Date().getFullYear(); }
 
@@ -21889,8 +21889,8 @@ html[data-sglv-theme="blue"] .sgc-panel .sglv-stat-row + .sglv-progress .sglv-pr
     // ★ 键前缀沿用 sglv_cache_remote_<name>，cacheGet/cacheSet 仍可读 data 字段。
     // ============================================================
     const SGLV_REMOTE_BASES = [
-        { id: 'jsdelivr', build: (path) => 'https://fastly.jsdelivr.net/gh/SmallRob/steam-namespace@main/' + path },
-        { id: 'raw', build: (path) => 'https://raw.githubusercontent.com/SmallRob/steam-namespace/main/' + path },
+        { id: 'jsdelivr', build: (path) => 'https://fastly.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/' + path },
+        { id: 'raw', build: (path) => 'https://raw.githubusercontent.com/steamplus-kit/steam-namespace/main/' + path },
     ];
     const SGLV_REMOTE_BACKOFF_MS = 10 * 60 * 1000;
 
@@ -22011,11 +22011,11 @@ html[data-sglv-theme="blue"] .sgc-panel .sglv-stat-row + .sglv-progress .sglv-pr
         return { get, orderedBases, readRecord, bases: SGLV_REMOTE_BASES };
     })();
 
-    const AI_PROMPT_URL = 'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/prompts/ai-prompt-template.json';
+    const AI_PROMPT_URL = 'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/prompts/ai-prompt-template.json';
 
-    const AI_PRICE_PREDICT_PROMPT_URL = 'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/prompts/ai-price-predict-template.json';
+    const AI_PRICE_PREDICT_PROMPT_URL = 'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/prompts/ai-price-predict-template.json';
 
-    const AI_INSIGHT_PROMPT_URL = 'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/prompts/ai-insight-template.json';
+    const AI_INSIGHT_PROMPT_URL = 'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/prompts/ai-insight-template.json';
 
     const FALLBACK_PREDICT_PROMPT = `# 角色\n你是一位精通Steam平台价格分析和游戏行业趋势的数据科学家。基于游戏的历史折扣数据和Steam促销活动节点，使用多种预测模型对游戏价格走势进行预测分析。\n\n# 任务\n根据输入的游戏价格历史数据、折扣记录和发行信息，使用用户选定的预测模式进行分析，输出结构化的预测结果。\n\n## 预测模式说明\n用户已启用以下预测模式：\n{PREDICT_MODES}\n\n### seasonal（季节性折扣预测）\n基于Steam官方促销活动日历（夏促6-7月/秋促11月底/冬促12月底/春促3月）预测下一次折扣时机。\n\n### trend（价格趋势预测）\n基于历史折扣的间隔周期和幅度趋势，预测下次折扣的可能百分比和价格。\n\n### lowest（史低突破预测）\n预测游戏达到或突破历史最低价的可能性和时机。\n\n### review（评价动量预测）\n结合游戏口碑变化趋势评估未来折扣力度。\n\n### similar（相似历史预测）\n匹配游戏价格历史中的相似片段预测折扣模式。\n\n# 输出格式\n严格按以下JSON格式输出，不要输出任何其他文字。\n\n{"models":[{"mode":"seasonal","mode_name":"模式名称","prediction":"预测摘要","discount_percent":50,"predicted_price":134.00,"currency":"CNY","days_until":46,"target_date":"2026-08-27","confidence":92,"sale_event":"秋季特卖","detail":"详细分析","indicators":{}}],"best_buy":{"recommendation":"购买建议","best_time":"最佳时间","best_price":134.00,"wait_days":46,"urgency":"medium"}}\n\n# 输入数据\n- 游戏名称：{GAME_NAME}\n- 应用ID：{APP_ID}\n- 发行日期：{RELEASE_DATE}\n- 当前日期：{CURRENT_DATE}\n- 当前价格：{CURRENT_PRICE} {CURRENCY}\n- 原价：{ORIGINAL_PRICE} {CURRENCY}\n\n## 历史折扣记录：\n{DISCOUNT_RECORDS}\n\n## 完整价格历史：\n{PRICE_HISTORY}\n\n# 注意事项\n- 基于数据客观分析，不要编造数据。\n- confidence反映数据支撑程度：样本充足且规律明显时高分，不足时低分。\n- best_buy应综合所有模式给出最优建议。\n- 输出必须是合法JSON。`;
 
@@ -24495,11 +24495,11 @@ html[data-sglv-theme="blue"] .sgc-panel .sglv-stat-row + .sglv-progress .sglv-pr
     unsafeWindow.SGLVCharts = SGLVCharts;
 
     const PTW_HLTB = (function () {
-        const DEFAULT_BASE = 'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data';
+        const DEFAULT_BASE = 'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data';
         const FALLBACK_BASES = [
-            'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data',
-            'https://fastly.jsdelivr.net/gh/SmallRob/steam-namespace@main/data',
-            'https://gcore.jsdelivr.net/gh/SmallRob/steam-namespace@main/data',
+            'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data',
+            'https://fastly.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data',
+            'https://gcore.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data',
         ];
         const state = {
             ready: false, loading: false, err: '',

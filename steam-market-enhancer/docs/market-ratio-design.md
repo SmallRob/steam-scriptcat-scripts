@@ -49,7 +49,7 @@ ID-Mapper(github)                      第三方平台 API
 scripts-tools/build-market-ratio-index.js    插件运行时
      │  合并 buff/uuyp 有效映射               │
      ▼                                      ▼
-SmallRob/steam-namespace data/          详情页比价卡 + 池子挂刀列
+steamplus-kit/steam-namespace data/          详情页比价卡 + 池子挂刀列
   market-ratio-index-v1.730.json  ◀──── jsdelivr CDN（@connect 已有）
   market-ratio-index-v1.570.json        GM 缓存 TTL 30d + digest 判新
 ```

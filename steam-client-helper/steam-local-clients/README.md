@@ -225,7 +225,7 @@ hub 里的数据分两类，**必须用 origin 列分开**：
 ## 7. 相关文档
 
 - data-hub 侧：`../../data-hub/README.md`（域说明 / HTTP API / 踩坑记录）
-- 私有主仓 = 源码；公开分发副本 = `SmallRob/steam-namespace`（供 `@require` 走 CDN）
+- 私有主仓 = 源码；公开分发副本 = `steamplus-kit/steam-namespace`（供 `@require` 走 CDN）
   —— `steam-ai-agent/test/dist-parity.test.js` 盯的就是「发出去的和测过的是不是同一个文件」
 - 共享库：`../../shared/hub-relay.lib.js`（**观测数据回流**，不是个人数据写入；
   这一类脚本用不到它，别混）

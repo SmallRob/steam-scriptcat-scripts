@@ -105,4 +105,4 @@ e2e 覆盖的关键一条：**脚本写的收藏夹，在下一轮同步源跑�
 ## 依赖
 
 `@require` 的是 `saa-auth.lib.js`（设备签名会话），
-来源：`https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/libs/saa-auth.lib.js`
+来源：`https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/libs/saa-auth.lib.js`

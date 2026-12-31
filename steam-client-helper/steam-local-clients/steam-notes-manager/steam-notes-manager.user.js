@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Steam 笔记管理器
 // @name:en      Steam Notes Manager
-// @namespace    https://github.com/steamplus-kit/steam-scriptcat-scripts
+// @namespace    https://github.com/steamplus-kit/steam-badge-atlas
 // @version      1.0.0
 // @author       SmallRob
 // @description  管理 Steam 游戏笔记。笔记本体在 Steam 客户端本地（没有 Web API），本脚本通过你自己的 data-hub 读写：读 /notes（中文全文检索），写 /ingest/steam_note。支持按游戏分组、编辑、新建、导出 JSON/Markdown/CSV。数据落在你自己的私有库里，不经过 Steam 社区接口。
@@ -9,7 +9,7 @@
 // @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2338bdf8'/%3E%3Cstop offset='1' stop-color='%236366f1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M20 18h24v6H20zm0 11h24v6H20zm0 11h15v6H20z' fill='%23fff'/%3E%3Ccircle cx='45' cy='46' r='7' fill='%23fff'/%3E%3Cpath d='M42.5 46l2 2 4-4' stroke='%2338bdf8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E
 // @match        https://store.steampowered.com/*
 // @match        https://steamcommunity.com/*
-// @require      https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/libs/saa-auth.lib.js
+// @require      https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/libs/saa-auth.lib.js
 // @grant        GM_addStyle
 // @grant        GM_xmlhttpRequest
 // @grant        GM_setValue
@@ -66,7 +66,7 @@
     // =====================================================================
     const HUB_DEFAULT_BASE_URL = 'https://hub.leansoftx.com';
     const HUB_ENDPOINT_REMOTE_URL =
-        'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/hub-endpoint.json';
+        'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/hub-endpoint.json';
     const HUB_ENDPOINT_GM_KEY = 'snm_hub_endpoint_cache_v1';
     const SETTINGS_KEY = 'snm_settings_v1';
     const PAGE_SIZE = 50;

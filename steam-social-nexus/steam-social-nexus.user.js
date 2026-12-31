@@ -16,8 +16,8 @@
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getResourceText
 // @grant        GM_info
-// @resource     delistedData https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/steam_delisted_apps.json
-// @resource     annualAaaData https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/2026.json
+// @resource     delistedData https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/steam_delisted_apps.json
+// @resource     annualAaaData https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/2026.json
 // @connect      store.steampowered.com
 // @connect      aiseartifacts.blob.core.windows.net
 // @connect      api.steampowered.com
@@ -28,7 +28,7 @@
 
 // @require https://scriptcat.org/lib/8518/2.10.0/Steam%20Social%20Core.js
 // @require https://scriptcat.org/lib/8517/3.13.1/Steam%20Social%20Center.js
-// @require https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/libs/sglv-plugin-host.lib.js
+// @require https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/libs/sglv-plugin-host.lib.js
 
 // @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%232563eb'/%3E%3Cstop offset='0.5' stop-color='%230891b2'/%3E%3Cstop offset='1' stop-color='%230d9488'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23fff' stroke-width='2' opacity='.18'/%3E%3Ccircle cx='32' cy='32' r='13' fill='none' stroke='%23fff' stroke-width='2' opacity='.35'/%3E%3Ccircle cx='32' cy='32' r='6.5' fill='none' stroke='%23fff' stroke-width='2.5' opacity='.6'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23fff' opacity='.97'/%3E%3Ccircle cx='14' cy='20' r='3.5' fill='%23fff' opacity='.88'/%3E%3Ccircle cx='50' cy='16' r='3.5' fill='%23fff' opacity='.88'/%3E%3Ccircle cx='52' cy='44' r='3.5' fill='%23fff' opacity='.88'/%3E%3Ccircle cx='16' cy='48' r='3.5' fill='%23fff' opacity='.88'/%3E%3C/svg%3E
 // @run-at       document-start
@@ -743,10 +743,10 @@ const CONFIG = {
   OBSERVER_DEBOUNCE: 100,
   FLIP_DURATION: 200,
   STEAM_API_BASE: 'https://api.steampowered.com',
-  DELISTED_DB_URL: 'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/steam_delisted_apps.json',
-  ANNUAL_AAA_URL: 'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/2026.json',
+  DELISTED_DB_URL: 'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/steam_delisted_apps.json',
+  ANNUAL_AAA_URL: 'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/2026.json',
   SERIES_DATA_URL: 'https://fastly.jsdelivr.net/gh/SmallFork/json@main/game_series.json',
-  VEDIO_SERIES_DATA_URL: 'https://fastly.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/steam_vediogame_selected.json',
+  VEDIO_SERIES_DATA_URL: 'https://fastly.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/steam_vediogame_selected.json',
   STEAMAPI_BATCH: 100,
 };
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Steam 退款雷达
 // @name:en      Steam Refund Radar
-// @namespace    https://github.com/steamplus-kit/steam-scriptcat-scripts
+// @namespace    https://github.com/steamplus-kit/steam-badge-atlas
 // @version      0.2.1
 // @description  账户历史页每条可退购买旁给出倒计时徽章（剩几天/还差几分钟满2小时），顶部汇总「n 款可退 · 共 ¥X · 最近临期」；临界档用"约/很可能"措辞，绝不把估算说成事实。全本地计算，免 API Key。时长来源：steamcommunity 游戏页 SSR 水合数据（playtime_forever，分钟），24h 缓存、单会话最多拉 2 次。SSA：只生成退款向导链接，绝不代提交。
 // @description:en  Adds countdown badges to refundable purchases on the account history page (days left / minutes until the 2h cap), with a summary bar. Playtime from the community games page hydration JSON (24h cache, max 2 fetches/session). Local-only, no API key, link-only (no auto refund).

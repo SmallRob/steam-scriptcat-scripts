@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Steam 愿望单分析增强
 // @name:en      Steam Wishlist Sidebar
-// @namespace    https://github.com/steamplus-kit/steam-scriptcat-scripts
+// @namespace    https://github.com/steamplus-kit/steam-badge-atlas
 // @version      1.19.1
 // @description  打开 Steam 愿望单，右侧滑出分析面板：谁在打折、谁到了史低、哪些即将发售，一屏看完。封面、横版、列表随意切换，中文 / 拼音 / 英文都能搜，或导出 CSV / JSON。侧边栏里可以选区比价，把各区现价折成账户区货币，并筛出比本区便宜或正在打折的游戏。还有特卖日程、跨区送礼比价、进包次数。入手时机建议可填自己的 AI Key。安装后打开任意愿望单，点屏幕右缘即可试用。汇率多接口轮询 + 本地快照兜底，接口挂掉也不影响把外币折成账户区货币。还可一键把愿望单项加入购物车或暂存箱（与「Steam 购物车增强」联动）。v1.17 决策卡：史低扫描后按「买 / 可入 / 观望 / 等一等」四档给结论，汇总条直接算出等到史低还能省多少，一键复制可晒单的文本战报。v1.19 分类标签视图：按 Steam 社区标签浏览愿望单，支持多选标签「任一匹配 / 同时包含」、标签搜索，并给出命中数量、总价值、均价、折扣率等标签分析。
 // @description:en Open a Steam wishlist and a side panel slides in: what is on sale, what hit its historic low, and what is releasing soon, on one screen. Switch cover, wide-cover, or list view, search in Chinese, pinyin, or English, or export CSV/JSON. Compare regions inside the sidebar, convert every price into your account currency, and filter games that are cheaper or discounted abroad. Also includes the sale calendar, cross-region gift prices, bundle counts, and multi-source exchange rates with a local snapshot fallback. Add items straight to the cart or a shared shelf (works with Steam Cart Enhanced); buy-timing notes can use your own AI key. v1.17 decision card: after a low scan every item is graded buy / ok / hold / wait, the bar shows how much more you'd save at lows, and one click copies a shareable text report. v1.19 category tag view: browse the wishlist by Steam community tags with multi-select any/all matching, tag search and per-tag analysis (hits, total value, avg price, discount rate). After installing, open any wishlist and click the tab on the right edge.
@@ -5268,7 +5268,7 @@ ${gameDataStr || '无数据'}
     }
 
     // ==================== v1.4.18: 静态中文名索引（namespace 分发，零请求兜底） ====================
-    // 来源：SmallRob/steam-namespace 的 data/name-cn-index-v1.json —— 由 data-hub 从库里
+    // 来源：steamplus-kit/steam-namespace 的 data/name-cn-index-v1.json —— 由 data-hub 从库里
     //       「确证含 CJK 的 name_cn」导出（2026-10-26 已剔除 8,667 条英文污染）。
     // 用途：中文名在 appdetails / GetItems 拿不到或还没回来时先顶上，且**不消耗任何请求**。
     //       steam 对未做本地化的游戏只回英文名（Balatro/Stardew/Hades 实测），索引里那 4,535 条
@@ -5284,8 +5284,8 @@ ${gameDataStr || '无数据'}
     // 缓存约 12h，配合 7 天 TTL + digest 比对，实际最坏晚 7 天跟进，对「游戏中文名」足够。
     // v1.4.31 加固：双 base（jsdelivr → raw，2026-11 实测 raw 200 可用）。
     const SWE_NAMECN_URLS = [
-        'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/name-cn-index-v1.json',
-        'https://raw.githubusercontent.com/SmallRob/steam-namespace/main/data/name-cn-index-v1.json',
+        'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/name-cn-index-v1.json',
+        'https://raw.githubusercontent.com/steamplus-kit/steam-namespace/main/data/name-cn-index-v1.json',
     ];
     const SWE_NAMECN_BACKOFF = 10 * 60 * 1000;  // 失败退避：10 分钟内不重复打网络
     let _nameCnIndex;                  // undefined=未读；null=无；object=有

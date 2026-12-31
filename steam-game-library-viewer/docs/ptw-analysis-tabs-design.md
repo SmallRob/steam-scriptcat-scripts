@@ -269,10 +269,10 @@
 
 #### 3.1.1 ⭐ 部署实况（2026-10-20 已上线）
 
-产物已托管到**公开分发仓** `SmallRob/steam-namespace` 的 `data/` 目录（jsDelivr 加速）：
+产物已托管到**公开分发仓** `steamplus-kit/steam-namespace` 的 `data/` 目录（jsDelivr 加速）：
 
 ```
-https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/hltb-index-v1.0.json   (70 KB)
+https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/hltb-index-v1.0.json   (70 KB)
                                             …  hltb-index-v1.7.json
                                             …  hltb-index-v1.manifest.json
                                             …  hltb-index-v1.reference.json

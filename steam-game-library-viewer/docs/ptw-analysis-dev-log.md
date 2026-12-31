@@ -242,7 +242,7 @@ computeInsightData: () => (typeof computeInsightDataCachedSgis === 'function' ? 
 
 ```js
 hltb: (function () {
-    const DEFAULT_BASE = 'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data';
+    const DEFAULT_BASE = 'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data';
     const state = { ready:false, loading:false, err:'', shards:[], reference:null, base:'' };
     const shardCount = 8;
     // load(): ① 先拉 reference.json（失败不阻断）② 再拉 8 个分片
@@ -327,10 +327,10 @@ $ node build-index.js --mode appid --appmap … --unmatched hltb-steam-unmatched
 
 ### 4.1 分发（双仓模式）
 
-产物托管到**公开分发仓** `SmallRob/steam-namespace` 的 `data/` 目录：
+产物托管到**公开分发仓** `steamplus-kit/steam-namespace` 的 `data/` 目录：
 
 ```
-https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/hltb-index-v1.{0..7}.json
+https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/hltb-index-v1.{0..7}.json
                                             …/hltb-index-v1.manifest.json
                                             …/hltb-index-v1.reference.json
 ```
@@ -457,7 +457,7 @@ steam-game-library-viewer/docs/ptw-analysis-tabs-design.md           |  (新)
 steam-game-library-viewer/docs/ptw-analysis-dev-log.md               |  (本文件)
 ```
 
-**分发仓** `SmallRob/steam-namespace`（公开）：
+**分发仓** `steamplus-kit/steam-namespace`（公开）：
 ```
 data/hltb-index-v1.{0..7}.json          |  8 × ~70 KB   分片
 data/hltb-index-v1.manifest.json        |  1.9 KB

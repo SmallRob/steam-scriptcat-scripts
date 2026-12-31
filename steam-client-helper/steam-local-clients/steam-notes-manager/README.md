@@ -107,7 +107,7 @@ node --test test/e2e-hub.test.js         # 6 例：端到端（真起 hub，跑�
 ## 依赖
 
 `@require` 的是 `saa-auth.lib.js`（设备签名会话），
-来源：`https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/libs/saa-auth.lib.js`
+来源：`https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/libs/saa-auth.lib.js`
 （钉 commit，与 `Steam-Wishlist-Sidebar.user.js` 同一份）。
 
 **没有它也能跑** —— 脚本会退到「手动 token」模式；两者都没有时给出明确报错，

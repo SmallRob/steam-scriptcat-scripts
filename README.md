@@ -6,7 +6,7 @@ Steam 系列的**用户脚本发布仓库**（ScriptCat / Tampermonkey / GreasyF
 版本号只存在于脚本头部的 `@version`，文件名不携带版本号。
 
 - **许可**：仓库默认 MIT；个别脚本头部标注了不同的 `@license`（如 `steam 家庭库游戏分析` 为 GPLv3），**以脚本头部为准**。
-- **外部依赖**：部分脚本通过 `@require` / `@resource` 引用共享库与数据（托管在 `SmallRob/steam-namespace` 与 ScriptCat 库区）。安装后若提示缺少库，请确认脚本管理器允许加载外部 `@require`。
+- **外部依赖**：部分脚本通过 `@require` / `@resource` 引用共享库与数据（托管在 `steamplus-kit/steam-namespace` 与 ScriptCat 库区）。安装后若提示缺少库，请确认脚本管理器允许加载外部 `@require`。
 
 ---
 
@@ -122,7 +122,7 @@ steam-scriptcat-scripts/
 - **需要 API Key 的脚本**：`Steam 好友管理器`、`Steam AI Agent` 等会在设置面板里引导申请 Steam Web API Key；Key 只存本地，不上传。
 - **需要模型 API Key 的脚本**：`Steam AI Agent` 支持 DeepSeek / 智谱 / 通义 / MiniMax 等多家服务，Key 存本地存储。
 - **第三方脚本**归档在 `third-party/`（他人创作，保留原作者标记，文件与来源版本逐字节一致），更新与问题反馈走原作者渠道。
-- `@require` 的共享库托管在 `SmallRob/steam-namespace`，数据文件（如绝版清单、Humble Choice、年度数据）同样从该仓库经 CDN 分发。
+- `@require` 的共享库托管在 `steamplus-kit/steam-namespace`，数据文件（如绝版清单、Humble Choice、年度数据）同样从该仓库经 CDN 分发。
 
 ## 反馈与问题
 

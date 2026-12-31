@@ -12,7 +12,7 @@
 // @require      https://scriptcat.org/lib/7517/1.1.0/SGLV%20%E6%8B%BC%E9%9F%B3%E5%AD%97%E5%BA%93%20(Library).js
 // @require      https://scriptcat.org/lib/7516/1.2.0/SGLV%20App%20Detail%20Library.js
 
-// @require      https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/libs/sglv-plugin-host.lib.js
+// @require      https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/libs/sglv-plugin-host.lib.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -751,7 +751,7 @@ function faLoadBundleData() {
 
 // ==================== 年度大作(GOTY) 数据获取与缓存模块 ====================
 // 参考 sglv-game-collection.lib.js 的年度大作标签页实现
-// 数据源：https://raw.githubusercontent.com/SmallRob/steam-namespace/refs/heads/main/data/YYYYMMDD.json
+// 数据源：https://raw.githubusercontent.com/steamplus-kit/steam-namespace/refs/heads/main/data/YYYYMMDD.json
 // JSON 格式：[{ name: "游戏名", date: "2026年01月30日", appid: 2362060 }, ...]
 // URL 含日期，每日可能更新；按当天日期回退最多 30 天查找最新可用文件
 var faGotyData = null;           // [{ appid, name, date }, ...]
@@ -759,7 +759,7 @@ var faGotyLoading = false;
 var faGotyAppIdSet = null;       // Set<number>，快速查找
 const FA_GOTY_CACHE_KEY = 'fa_goty_cache';
 const FA_GOTY_CACHE_TTL = 12 * 60 * 60 * 1000; // 12h
-const FA_GOTY_DATA_BASE = 'https://raw.githubusercontent.com/SmallRob/steam-namespace/refs/heads/main/data/';
+const FA_GOTY_DATA_BASE = 'https://raw.githubusercontent.com/steamplus-kit/steam-namespace/refs/heads/main/data/';
 
 // 年度汇总文件优先 —— 仓库 data/ 下只有 YYYY.json(年度汇总,143 条)与
 //   YYYYMMDD.json 稀疏快照(如 20260730.json),不再每日生成。旧的"当天回退 30 天"

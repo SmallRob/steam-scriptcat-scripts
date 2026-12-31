@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Steam 收藏夹管理器
 // @name:en      Steam Collection Manager
-// @namespace    https://github.com/steamplus-kit/steam-scriptcat-scripts
+// @namespace    https://github.com/steamplus-kit/steam-badge-atlas
 // @version      1.0.0
 // @author       SmallRob
 // @description  管理 Steam 官方收藏夹。收藏本体在 Steam 客户端本地（没有 Web API），本脚本通过你自己的 data-hub 读写：读 /collections（本地 Steam 云收藏的镜像），写 /ingest/collection + /ingest/collection_game。可查看每个夹里的游戏、新建/重命名/删除夹、导出 JSON/CSV。数据落在你自己的私有库里。
@@ -9,7 +9,7 @@
 // @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Cpath d='M14 20h14l4 5h18v22a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z' fill='%23fff'/%3E%3Cpath d='M32 33l3.6 7.3 8 1.2-5.8 5.6 1.4 8-7.2-3.8-7.2 3.8 1.4-8-5.8-5.6 8-1.2z' fill='%23facc15'/%3E%3C/svg%3E
 // @match        https://store.steampowered.com/*
 // @match        https://steamcommunity.com/*
-// @require      https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/libs/saa-auth.lib.js
+// @require      https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/libs/saa-auth.lib.js
 // @grant        GM_addStyle
 // @grant        GM_xmlhttpRequest
 // @grant        GM_setValue
@@ -75,7 +75,7 @@
 
     // ★ 端点兜底常量：hub 换域名靠远程 hub-endpoint.json 热更，这里只是最后兜底
     const HUB_DEFAULT_BASE_URL = 'https://hub.leansoftx.com';
-    const HUB_ENDPOINT_REMOTE_URL = 'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/hub-endpoint.json';
+    const HUB_ENDPOINT_REMOTE_URL = 'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/hub-endpoint.json';
     const HUB_ENDPOINT_GM_KEY = 'scm_hub_endpoint_v1';
 
     const PAGE_SIZE = 100;

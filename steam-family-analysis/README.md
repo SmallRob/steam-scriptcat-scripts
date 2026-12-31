@@ -927,7 +927,7 @@ v2.36 收成一个一级标签，内部二级切换，默认落在可共享列�
 
 参考 `sglv-game-collection.lib.js` 的年度大作标签页实现，新增独立的 GOTY 数据加载模块：
 
-- **数据源**：`https://raw.githubusercontent.com/SmallRob/steam-namespace/refs/heads/main/data/YYYYMMDD.json`（JSON 格式：`[{ name, date, appid }, ...]`）。
+- **数据源**：`https://raw.githubusercontent.com/steamplus-kit/steam-namespace/refs/heads/main/data/YYYYMMDD.json`（JSON 格式：`[{ name, date, appid }, ...]`）。
 - **日期回退**：按当天日期回退最多 30 天查找最新可用文件，保证数据时效性。
 - **缓存策略**：GM 存储 12h TTL，同步缓存加载（`faLoadGotyFromCacheSync`）确保面板首次渲染即可使用；异步加载命中缓存后后台静默刷新。
 - **查询接口**：`faIsGoty(appId)` 快速判断某游戏是否为年度大作；`faGotyDateShort(appId)` 获取发售日期短格式。

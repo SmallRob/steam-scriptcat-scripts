@@ -53,7 +53,7 @@ data-hub/skills/hub-skill/SKILL.md        ← 唯一手写的地方
 
 降级到 ③ 时**读正文会明确报错**（「正文暂时取不到」），不返回空白冒充成功。
 
-> `@resource` 声明在 userscript 头部，指向公开仓 `SmallRob/steam-namespace` 的
+> `@resource` 声明在 userscript 头部，指向公开仓 `steamplus-kit/steam-namespace` 的
 > `data/saa-skills.json`（**已发布**：raw 与 jsDelivr 双源实测 200，且与本地源**字节一致**）。
 >
 > 该资源取不到时**脚本照常运行**（这是选 `@resource` 而不是 `@require` 的原因：

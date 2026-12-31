@@ -92,7 +92,7 @@
 // ⚠️ v2.45.0：saa-auth / hub-relay（数据回流层）随「数据回流」功能整体下线一并移除 ——
 //          本脚本不再把任何数据发往自建数据中心，也不再需要登录态自证 / 出箱链路。
 //          保留 plugin-host 是因为它承担的是「别的脚本读本插件版本号」，与回流无关。
-// @require https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/libs/sglv-plugin-host.lib.js
+// @require https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/libs/sglv-plugin-host.lib.js
 //
 // 【D. 内联依赖】无远程发布版，直接内联进本文件（见下方对应 INLINE 块）
 //   shelf           暂存箱        libs/sglv-libs-shelf.lib.js（版本号未维护）
@@ -102,8 +102,8 @@
 //                   （曾发布于 scriptcat lib 8411 —— 远程副本已停用，勿恢复）
 //
 // 【E. 数据资源】@resource · jsdelivr · @main 自动更新（纯数据，无执行风险）
-// @resource     gameDb https://fastly.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/game-db-v1.2.json
-// @resource     delistedData https://fastly.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/steam_delisted_apps.json
+// @resource     gameDb https://fastly.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/game-db-v1.2.json
+// @resource     delistedData https://fastly.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/steam_delisted_apps.json
 // @resource     psplusData https://fastly.jsdelivr.net/gh/oXnMe/psplus-steam-overlay@main/data/psplus-games.json
 // @resource     humbleChoiceData https://fastly.jsdelivr.net/gh/SmallFork/json@main/Humble_Choice.json
 
@@ -286,13 +286,13 @@
 - **L14349** 且这份数据**只有用户打开「绝版游戏」面板时才用得上**（唯一消费点是
 - **L14350** Host.getDelistedDb()）。改成惰性 getter：首屏不再背这笔账。
 - **L14363** ==================== 游戏系列数据（game_series.json） ====================
-- **L14364** 数据源: https://raw.githubusercontent.com/SmallRob/steam-namespace/main/data/game_series.json
-- **L14365** 经 jsdelivr CDN 加速: https://fastly.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/game_series.json
+- **L14364** 数据源: https://raw.githubusercontent.com/steamplus-kit/steam-namespace/main/data/game_series.json
+- **L14365** 经 jsdelivr CDN 加速: https://fastly.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/game_series.json
 - **L14366** （数据由 py_scripts/import_heybox_series.py 等脚本维护，与锁区数据同仓库）
 - **L14367** 兼容两种格式: 对象 { 系列名: [{序号, date, appid, name}] }（当前线上格式）
 - **L14368** 扁平数组 [{name, date, appid, 序号, 系列}]（旧格式，按"系列"字段分组）
 - **L14370** 互动影游数据源（steam_vediogame_selected.json，扁平数组 [{序号, date, appid, name}]）
-- **L14371** 数据源: https://raw.githubusercontent.com/SmallRob/steam-namespace/main/data/steam_vediogame_selected.json
+- **L14371** 数据源: https://raw.githubusercontent.com/steamplus-kit/steam-namespace/main/data/steam_vediogame_selected.json
 - **L14372** 经 jsdelivr CDN 加速（与系列数据同仓库同管线）
 - **L14374** GitHub 原始源（CDN 失败时回退；force 刷新绕过 jsdelivr 边缘缓存，确保拿到最新分类数据）
 - **L14377** 独立系列库 { seriesName: [{id, name, date}] }，与 GAME_DB（供应商）分开展示
@@ -3325,7 +3325,7 @@
 - **L36716** 桥接 PCC hydrate 供 init() 调用（_PCC_CACHE 定义在本子闭包内,init() 在外层作用域无法直接访问）
 - **L36725** ==================== 锁区游戏数据加载 ====================
 - **L36726** 数据源: steam-tracker.com API (Banned + Purchase disabled) + HTML 抓取 (Regional variant) + 手动导入
-- **L36727** 新增 GitHub 静态数据源（由 py_scripts/scrape_blocked_games.py 预先生成，存放于 SmallRob/steam-namespace），优先加载
+- **L36727** 新增 GitHub 静态数据源（由 py_scripts/scrape_blocked_games.py 预先生成，存放于 steamplus-kit/steam-namespace），优先加载
 - **L36730** 静态数据源（jsdelivr CDN 加速），数据由 scrape_blocked_games.py 生成后存放于 steam-namespace 仓库
 - **L36732** 过滤的 category_id: 3=Purchase disabled, 20=Banned
 - **L36735**

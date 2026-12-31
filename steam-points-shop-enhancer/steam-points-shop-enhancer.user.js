@@ -21,7 +21,7 @@
 // @connect      shared.fastly.steamstatic.com
 // @require      https://scriptcat.org/lib/7517/1.1.0/SGLV%20%E6%8B%BC%E9%9F%B3%E5%AD%97%E5%BA%93%20(Library).js
 // @require      https://scriptcat.org/lib/8510/0.1.2/SGLV%20Plugin%20Host.js
-// @require      https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/libs/sglv-plugin-host.lib.js
+// @require      https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/libs/sglv-plugin-host.lib.js
 // @grant        GM_xmlhttpRequest
 // @grant        GM_addStyle
 // @grant        GM_getValue

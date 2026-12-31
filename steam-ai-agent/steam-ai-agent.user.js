@@ -42,10 +42,10 @@
 // @require https://scriptcat.org/lib/8636/1.3.0/Steam%20AI-%E6%B8%B8%E6%88%8F%E5%A4%B4%E6%9D%A1%E7%83%AD%E7%82%B9.js
 
 // AI 搜索浮窗（关键字匹配 + 分组结果 + 浮窗 UI）—— 独立库，主脚本只注入数据源并挂入口按钮。
-// @require https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/libs/saa-search.lib.js
+// @require https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/libs/saa-search.lib.js
 
 
-// @resource     saaSkills https://raw.githubusercontent.com/SmallRob/steam-namespace/refs/heads/main/data/saa-skills.json
+// @resource     saaSkills https://raw.githubusercontent.com/steamplus-kit/steam-namespace/refs/heads/main/data/saa-skills.json
 // ==/UserScript==
 
 (function () {
@@ -2999,7 +2999,7 @@
     //  解析优先级:远程JSON缓存 > 内置快照
     // ============================================================
     const RULES_REMOTE_URL_DEFAULT =
-        'https://raw.githubusercontent.com/SmallRob/steam-namespace/refs/heads/main/data/saa-rules-knowledge.json';
+        'https://raw.githubusercontent.com/steamplus-kit/steam-namespace/refs/heads/main/data/saa-rules-knowledge.json';
 
     const RULES_SNAPSHOT = {
         version: '1.1.0-snapshot',
@@ -6399,7 +6399,7 @@
     //    用 appid % 8 会让一半分片永远为空（离散度 99.9%）。见 build-index.js。
     // ⭐ story 必须用 Float64Array —— Float32 精度只有 ~7 位有效数字，
     //    3.12 会被存成 3.119999885559082，导致 SCI 分档边界错档。
-    const PC_HLTB_BASE = 'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data';
+    const PC_HLTB_BASE = 'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data';
     const PC_HLTB_SHARDS = 8;
     const PC_HLTB_STATE = { ready: false, loading: false, err: '', shards: [], manifest: null };
 

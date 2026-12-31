@@ -11,7 +11,7 @@
 // @require      https://cdn.jsdelivr.net/npm/jszip@3.9.1/dist/jszip.min.js
 // 插件版本清单注册用（共享宿主 v0.3.0）—— 让 Steam AI Agent 能读到本插件版本号。
 // ⚠️ 库缺失时静默跳过，绝不影响本插件主流程。
-// @require https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/libs/sglv-plugin-host.lib.js
+// @require https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/libs/sglv-plugin-host.lib.js
 // @grant        GM_xmlhttpRequest
 // @grant        GM_download
 // @grant        GM_addStyle
