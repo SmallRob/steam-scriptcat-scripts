@@ -1,0 +1,4464 @@
+# SGLV 源码注释存档
+
+> 生成于 2026-11-19。源版本 2.47.0 → 2.47.1 注释精简变换时归档。
+> 行号为**精简前** steam-game-library-viewer.user.js 的行号，仅作历史定位用。
+> 内联同步区（SHELF / COVER-FALLBACK / GAME-COLLECTION）与 libs/ 逐字节同步，其注释保留在源文件中，不在此档。
+
+## 头部依赖清单（原文）
+
+```
+﻿// ==UserScript==
+// @name         Steam 游戏库收藏分析
+// @namespace    steam-game-library-viewer
+// @author       Github: SmallRob，SteamID: Healer007
+// @version      2.47.0
+// @description  给 Steam 商店页和个人主页加一个「游戏库分析」面板，一屏看清你的游戏资产。🏆 我的成就：同步你在 Steam 上的真实成就，按完成率、稀有度浏览每一款游戏，看得见哪款已完美通关、哪些是全球稀有成就、还差哪几个。🎮 游戏收藏：绝版游戏、锁区（你所在地区无法购买）、Epic / PS 限时免费、DLC 与捆绑包、年度佳作清单。💰 跨区比价：自动对比美 / 日 / 俄 / 土等多区售价，标出最便宜的国家。📊 统计图表：游玩时长、玩得最久的游戏、最近入库、年度曲库曲线。☁️ 云存档：查询各游戏的云存档状态。💗 愿望单：整理愿望单并识别家庭共享。全部数据只存在你自己的浏览器里，不上传任何服务器。完整更新日志见项目 README。
+// @description:en  Adds a "Game Library" panel to Steam's store and profile pages so you can see your whole game collection at a glance. 🏆 Achievements: syncs your real Steam achievements and lets you browse every game by completion rate and rarity — see which ones you've perfected, which contain globally rare achievements, and what's still missing. 🎮 Collection: delisted games, region-locked titles, Epic/PS giveaways, DLC and bundles, and Game of the Year picks. 💰 Price comparison: compares prices across US / JP / RU / TR regions and flags the cheapest country. 📊 Charts: playtime, most-played games, recent purchases, yearly library growth. ☁️ Cloud saves: check cloud-save status per game. 💗 Wishlist: tidy up your wishlist and spot family-shared titles. Everything stays in your own browser — nothing is uploaded. Full changelog in the project README.
+// @homepageURL  https://github.com/SmallRob/steam-scriptcat-scripts/blob/main/steam-game-library-viewer/README.md
+// @supportURL   https://github.com/SmallRob/steam-scriptcat-scripts/issues
+// @license      MIT
+// @match        https://store.steampowered.com/*
+// @match        https://steamcommunity.com/id/*/home/
+// @match        https://steamcommunity.com/id/*/home
+// @match        https://steamcommunity.com/profiles/*/home/
+// @match        https://steamcommunity.com/profiles/*/home
+// @connect      api.steampowered.com
+// @connect      store.steampowered.com
+// @connect      steamcommunity.com
+// @connect      cdn.akamai.steamstatic.com
+// @connect      cdn.cloudflare.steamstatic.com
+// @connect      shared.akamai.steamstatic.com
+// @connect      shared.fastly.steamstatic.com
+// @connect      fastly.jsdelivr.net
+// @connect      gcore.jsdelivr.net
+// @connect      jsdelivr.net
+// @connect      cdn.jsdelivr.net
+// @connect      leanisssharedstorage.blob.core.windows.net
+// @connect      api.augmentedsteam.com
+// @connect      open.er-api.com
+// @connect      flagcdn.com
+// @connect      api.isthereanydeal.com
+// @connect      api.cheapshark.com
+// @connect      steamcardexchange.net
+// @connect      api.deepseek.com
+// @connect      api.openai.com
+// @connect      open.bigmodel.cn
+// @connect      dashscope.aliyuncs.com
+// @connect      api.moonshot.cn
+// @connect      api.minimaxi.com
+// @connect      ark.cn-beijing.volces.com
+// @connect      playstation.com
+// @connect      store.playstation.com
+// @connect      bartervg.com
+// @connect      raw.githubusercontent.com
+// @connect      gamestatus.info
+// @connect      steam-tracker.com
+// @connect      api.xiaoheihe.cn
+// ============================================================================
+// 依赖清单 —— 改任何引用之前，先读这一段
+// ============================================================================
+// 【规范】四条，改 @require / @resource 前先对照：
+//   ① 一条依赖只能有一种加载方式：@require（远程）或内联进本文件，**互斥**。
+//      同时存在 = 白下载 + 白解析 + 同名全局被赋值两次（v2.42.2 实测踩过）。
+//   ② @require 一律钉具体版本 / 提交号。@main、@latest 会静默漂移 ——
+//      上游一提交就换掉你正在跑的代码。@resource 例外（纯数据、无执行风险、需自动更新）。
+//   ③ 头部只指向**已发布且存在**的版本。core 缺失会让整个脚本致命早退
+//      （见下方「SGLVCore 依赖注入」一节），指向未发布版本 = 整脚本哑火。
+//   ④ 本地真源在 libs/，远程是发布产物。改库 → 发布 → 再改本头部，三步缺一即漂移。
+//      校验：node test-scripts/verify-remote-deps.js
+//           （头部 ↔ 清单 ↔ 本地真源 ↔ 远程实际内容，四方逐行比对）
+//      清单：test-scripts/remote-deps.config.json
+//
+// 【A. 基础层】@require · scriptcat.org · 已发布
+//   core   v2.0.6  基础能力：IDB / 负缓存 / StageProgress / 并发池 / gmFetch / 通知
+//          本地真源 libs/sglv-libs-core.lib.js
+//   theme  v2.1.4  全局 token 与基座样式（幂等：root.SGLVTheme 已存在则不重复注入）
+//          本地真源 libs/sglv-libs-theme.lib.js
+// @require https://scriptcat.org/lib/7432/2.0.8/SGLV%20Core%20Library.js
+// @require https://scriptcat.org/lib/7493/2.1.4/%20SGLV%20Shared%20CSS%20(Library).js
+//
+// 【B. 浮窗层】@require · scriptcat.org · 已发布
+//   ptw-framework v3.0.0  浮窗外壳：Tab 注册表 / 懒挂载 / 生命周期 / 拖拽 / 降级卡 / 诊断卡
+//   ptw-tabs      v3.1.1  10 个功能 Tab：总览 / 全部 / 日历 / 家庭组 / 成就 / 价值 / 足迹 / 库 / 玩 / 行情
+//                  （3.1.x：成就 Tab 双源化 —— 无 key 走 ACH_REAL 全库数据，稀有度五档对齐，重试/导出/全库概览）
+//          本地真源 libs/sglv-libs-ptw-framework.lib.js · libs/sglv-libs-ptw-tabs.lib.js
+//          框架库内嵌了一份 token 层副本 → PTW 自带样式，不依赖上面独立 theme 库也能浮窗
+// @require https://scriptcat.org/lib/8427/3.0.0/SGLV%20PTW%20Framework.js
+// @require https://scriptcat.org/lib/8430/3.1.1/SGLV%20PTW%20Tab%20All.js
+//
+// 【C. 共享宿主层】@require · jsdelivr · 钉 commit（坏推送不会连带打挂本插件）
+//   plugin-host v0.3.0  插件宿主：别的脚本接入本插件能力的桥（window.__PLUGIN_HOST__）
+//          本地真源：steam-namespace 仓 shared/
+// ⚠️ v2.45.0：saa-auth / hub-relay（数据回流层）随「数据回流」功能整体下线一并移除 ——
+//          本脚本不再把任何数据发往自建数据中心，也不再需要登录态自证 / 出箱链路。
+//          保留 plugin-host 是因为它承担的是「别的脚本读本插件版本号」，与回流无关。
+// @require https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/libs/sglv-plugin-host.lib.js
+//
+// 【D. 内联依赖】无远程发布版，直接内联进本文件（见下方对应 INLINE 块）
+//   shelf           暂存箱        libs/sglv-libs-shelf.lib.js（版本号未维护）
+//   cover-fallback  v2.0.3  封面降级链路  libs/sglv-libs-cover-fallback.lib.js
+//                   （曾发布于 scriptcat lib 7495 —— 远程副本已停用，勿恢复）
+//   game-collection v2.9.9  收藏模块     libs/sglv-libs-game-collection.lib.js
+//                   （曾发布于 scriptcat lib 8411 —— 远程副本已停用，勿恢复）
+//
+// 【E. 数据资源】@resource · jsdelivr · @main 自动更新（纯数据，无执行风险）
+// @resource     gameDb https://fastly.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/game-db-v1.2.json
+// @resource     delistedData https://fastly.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/steam_delisted_apps.json
+// @resource     psplusData https://fastly.jsdelivr.net/gh/oXnMe/psplus-steam-overlay@main/data/psplus-games.json
+// @resource     humbleChoiceData https://fastly.jsdelivr.net/gh/SmallFork/json@main/Humble_Choice.json
+
+// @grant        GM_xmlhttpRequest
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_addStyle
+// @grant        GM_getResourceText
+// @grant        GM_listValues
+// @grant        GM_notification
+// @grant        unsafeWindow
+// @grant        GM_info
+// @run-at       document-idle
+// @tag          Steam
+// @tag          games
+// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b5cf6'/%3E%3Cstop offset='0.5' stop-color='%233b82f6'/%3E%3Cstop offset='1' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cg fill='%23fff'%3E%3Crect x='13' y='13' width='17' height='17' rx='3.5' opacity='.96'/%3E%3Crect x='34' y='13' width='17' height='17' rx='3.5' opacity='.78'/%3E%3Crect x='13' y='34' width='17' height='17' rx='3.5' opacity='.78'/%3E%3Crect x='34' y='34' width='17' height='17' rx='3.5' opacity='.96'/%3E%3C/g%3E%3Cpath d='M38 39 L47 44.5 L38 50 Z' fill='url(%23g)'/%3E%3C/svg%3E
+// ==/UserScript==
+```
+
+## 正文注释（按原行号）
+
+### L1 – L1000
+
+- **L117** 游戏收藏模块为独立 GreasyFork 库（sglv-game-collection）
+- **L119** 收藏模块核心实现（供应商分类 / 绝版收藏 / PS会免 / Epic赠送 / 锁区游戏
+- **L120** 年度大作 / DLC收藏 / 捆绑包 / Humble Choice 月包分析 + 收藏浮窗管理）经
+- **L121** 上方 @require 外部加载；库缺失时走降级链路：菜单项置灰 + 警告日志。
+- **L122** 主脚本仅保留收藏基本界面：子菜单入口 / 心型按钮 / SGIS 侧边栏按钮
+- **L123** CollectionHost 数据桥 / init 握手（见下方"游戏收藏模块"桥接区）。
+- **L124** 本地开发库源码: script_libs/sglv-game-collection.lib.js
+- **L125** （与 GreasyFork 发布版同步维护，apiVersion=1 桥接契约不变）。
+- **L128** 游戏数据浮窗（PTW）三层架构——浮窗框架与 8 个功能 Tab（总览 / 全部游戏 / 日历
+- **L129** 家庭组 / 成就分析 / 价值分析 / 游玩足迹，游玩足迹基于本地每日快照 IDB 滚动 90 天）
+- **L130** v2.32.0：Tab 栏引入「分组」机制（概览/分析/明细/垂直），Tab 数量增长后仍可扫读；
+- **L131** 总览瘦身（HERO + Top20），新增「游玩分析」Tab（时长分档 / 5 维雷达 / 最近两周
+- **L132** 时长集中度 / 活跃度分层 / SCI 剧情完成度）；PTW_HOST 补挂 calcPlaytimeDist
+- **L133** isDlc / computeInsightData（此前已实现但从未挂到 host，Tab 库够不着）。
+- **L134** 位于独立库经上方 @require 加载，主脚本退化为薄壳（仅保留 PTW_HOST 桥接与 2 个入口）。
+- **L135** 框架含设置与诊断卡、Tab 熔断器（连续 3 次 mount 失败自动停用）、无障碍 tablist
+- **L136** 键盘导航与窄屏适配。如需临时回退内联，运行 node test-scripts/build-ptw-inline.js
+- **L137** 重新生成（该脚本会同时停用远程 @require 并切到内联模式，不会留下双载）。
+### L13001 – L14000
+
+- **L13921** PTW（游戏数据浮窗）加载方式
+- **L13923** ★ 当前加载方式：远程 @require —— 见头部【B. 浮窗层】
+- **L13924** v2.42.2：PTW 此前内联在本文件里（框架库 + Tab 集库，8,500+ 行 / 480 KB），
+- **L13925** 同时头部又留着两条 @require → 同一份代码下载两遍、解析两遍、同名全局赋值两次。
+- **L13926** 现状：两库已发布到 scriptcat（8427/3.0.0 框架、8430/3.0.0 Tab 集），且与 libs/ 真源
+- **L13927** 逐行一致（verify-remote-deps.js 实测 sha 相同）→ 改为纯远程加载，内联块整体移除。
+- **L13928** 本文件因此减少约 480 KB（-15%）。
+- **L13930** ⚠️ 应急回退（scriptcat 不可达时）：node test-scripts/build-ptw-inline.js
+- **L13931** 会重新生成内联块**并自动停用远程 @require**（两者必须互斥，不能只做一半）。
+- **L13932** 切回远程：node test-scripts/build-ptw-inline.js --remote
+- **L13933** 两种形态都会由 verify-remote-deps.js 的「加载方式互斥」检查守住。
+- **L13942** 顶层环境守卫 — keylol 等论坛帖子内的 Steam 商店链接卡片以 iframe 形式嵌入
+- **L13943** store.steampowered.com 页面,@match 会命中 iframe 内脚本上下文,导致侧边栏侧滑按钮(sgis-fab)
+- **L13944** 检测 window.self !== window.top 时直接退出,跳过所有 UI 初始化。
+- **L13949** v2.32.0 插件版本清单注册（共享宿主 v0.3.0）—— 让 Steam AI Agent 能读到本插件版本号。
+- **L13951** ⚠️ 共享宿主缺失时静默跳过，绝不影响本插件主流程。
+- **L13965** ignore
+- **L13967** 主题层——启动日志移至 init()（需读 storage.getUiTheme，此处尚在 TDZ 之前）
+- **L13969** ==================== Toast 非阻塞通知系统 ====================
+- **L13992** ==================== 全局 HTML 转义函数（防 XSS） ====================
+- **L13993** 统一 HTML 转义工具，所有 innerHTML 拼接外部数据时必须调用
+### L14001 – L15000
+
+- **L14003** 货币代码→符号映射（参考 steam-family-game-analysis faCurrencySymbol）
+- **L14004** SGLVAppDetail.loadDetail 用 cc=cn 请求 appdetails，但 Steam 可能对登录用户忽略 cc= 参数，
+- **L14005** 返回用户实际所在地区的价格(如 INR)，需根据 d.cnPrice.currency 字段选择正确符号，
+- **L14006** 而非旧代码硬编码的 ¥。置于主作用域，供搜索详情浮窗(_renderDetailContent)直接调用。
+- **L14007** 起优先委托 sglv-currency.lib.js 的 SGLVCurrency.symbolOf，lib 缺失时回退下方内置 map（行为不变）。
+- **L14008** 注意: 本函数定义早于下方 CUR 探测声明，故在函数内部直接探测全局，不依赖外层变量。
+- **L14026** ==================== SGLVCore 依赖注入 ====================
+- **L14027** @require 外部库加载失败即终止核心功能（无内置降级实现），
+- **L14028** 不再尝试用内置最小化实现以减少同步成本。
+- **L14029** 业务代码继续按原 const/function 名字使用,零改动。IDB / 负缓存 / StageProgress
+- **L14030** concurrentPool / gmFetch / notifyNetFail 统一来自 sglv-core.lib.js。
+- **L14033** SGLVCore 缺失时优雅早退。用户实测场景:ScriptCat(脚本猫)下 @require 的
+- **L14034** sglv-core.lib.js 拉取失败/被网络拦截 → C === undefined → 原代码 `C.notifyNetFail`
+- **L14035** 顶层抛 TypeError("Cannot read properties of undefined (reading 'notifyNetFail')"),
+- **L14036** 整个主 IIFE 崩溃,导航栏菜单/入库按钮全不加载且报错文案看不出根因。
+- **L14037** 改为:明确的致命日志 + return 早退(不初始化 UI,不产生错误风暴)。
+- **L14043** 终态失败通知包装——保留兜底以兼容 core 旧版本 < 1.0.5 (远端发布滞后场景),
+- **L14044** 缺失时回退到 console.warn 静默输出,保证 catch 块内调用永不抛错。
+- **L14049** SGLV Currency 货币库软降级探测（增强能力，非基础设施：缺失仅降级不早退）
+- **L14054** ----- 命名空间 -----
+- **L14057** ==================== v2.45.0: API Key 同意门 ====================
+- **L14058** 为什么要这道门（三条纪律）：
+- **L14059** ① 开场不催填 —— 首次使用就弹窗催 API Key 属于打扰，v2.45.0 已移除开场引导卡片；
+- **L14060** ② 但 Key 是敏感凭据 —— 用户有权在**知道用途与风险**的前提下，自己决定要不要填；
+- **L14061** ③ 所以改成「按需触发」：只有当用户点了需要 Key 的功能（拉库存 / 看成就），
+- **L14062** 才当场把「为什么需要 · 数据流向 · 有无风险」摊开讲，勾选同意后才允许填 Key。
+- **L14063** 状态机（GM 键 sglv_apikey_consent_v1）：
+- **L14064** ''       未判定
+- **L14065** 'legacy' 存量用户（升级前就在用）→ 直接放行，一个字都不打扰
+- **L14066** 'agreed' 用户已勾选同意 → 放行
+- **L14067** 'pending' 全新用户且尚未同意 → 需要 Key 的操作会被门拦住
+- **L14070** 同意后送去设置页 → 填好 Key 保存后自动续跑那次加载
+- **L14080** ignore
+- **L14082**
+
+  ```
+  *
+    * 存量用户识别 —— 升级前就在用的老用户不该被同意门拦住。
+    * 判据只有一个：**GM 存储里已经存在任意 sglv_* 键**（配过 Key / 换过主题 / 写过缓存）。
+    *   · 老用户几乎必然有键（缓存键前缀 sglv_cache_*，配置键 sglv_api_key …）→ 判为 legacy；
+    *   · 全新安装一个键都没有 → 判为 pending，走同意门。
+    * ⚠️ 只判定一次并落盘：否则新用户自己产生的缓存键会反过来把门「洗掉」——
+    *   判定必须发生在**本脚本任何一次 GM 写入之前**，所以这个函数在模块加载期就跑。
+    
+  ```
+- **L14098** ignore
+- **L14104** 是否已获授权（用户勾过同意，或存量用户直接放行）
+- **L14110**
+
+  ```
+  *
+    * 同意弹窗 —— 把「为什么需要 / 数据流向 / 有无风险」摊开讲，用户勾选同意才放行。
+    * @returns {Promise<boolean>} true=同意，false=不同意
+    
+  ```
+- **L14117** ignore
+- **L14187** ignore
+- **L14188** ignore
+- **L14207** 跳到设置页并聚焦 Steam API Key 输入框
+- **L14209** ⚠️ openGlobalSettings 定义在**嵌套 IIFE**（设置/取数区）内 —— 本模块在外层作用域，
+- **L14210** 直接调用会是 ReferenceError（verify-main-scope.js 会拦）。走 SGLV_API 桥接，
+- **L14211** 这也正是本仓处理跨闭包访问的既有约定（见 SGLV_API.openGlobalSettings 导出）。
+- **L14217** ignore
+- **L14221**
+
+  ```
+  *
+    * 需要 API Key 的操作统一走这道门。
+    * 放行规则（三档，缺一不可）：
+    *   ① 已有 Key                → 放行；
+    *   ② 'legacy' 存量用户       → 放行，**完全保持旧行为**（免 Key 抓取照旧），升级不改变任何东西；
+    *   ③ 'agreed' 已同意未填 Key → 放行（用户已拿到授权，剩下的由他决定填不填；免 Key 降级路径仍在）；
+    *   ④ 'pending' 全新未同意    → 弹同意门：同意则送去设置页填 Key（填好保存后自动续跑这次加载），
+    *                              不同意则**中止加载**，既不给设置入口也不继续取数。
+    * @returns {Promise<boolean>} true=可以继续；false=已被门拦住，调用方必须中止后续动作。
+    
+  ```
+- **L14241** 已同意 → 送去设置页填 Key；填好保存后自动续跑这一次加载
+- **L14247** ----- 捆绑包数据库 GM 缓存键 -----
+- **L14248** v2.42.2：从 SGLV 子闭包（21920 IIFE）提升到主闭包顶层。
+- **L14249** 原先定义在子闭包内，而主闭包的 init() 要用它清理旧版本缓存 → 跨闭包引用
+- **L14250** → ReferenceError 被空 catch 吞掉 → CACHE_VERSION.bundle_db 升级到 2 时
+- **L14251** 旧 GM v2 缓存**不会被失效**（版本号升了但缓存没清）。
+- **L14252** { data, appIds, all, timestamp }
+- **L14254** ----- IDB KV 库 -----
+- **L14257** ----- 缓存 schema 版本号(业务特定默认值,本脚本独有) -----
+- **L14259** 旧版大体积缓存需要 v2 精简
+- **L14268** ----- 负缓存(直接转发 core 暴露的 API) -----
+- **L14273** ----- 阶段进度 / 节流 / 并发 / 抓取 / 占位 -----
+- **L14277** ----- GM 网络包装(原 sglvGmFetchRetry / sglvGmFetchTextRetry) -----
+- **L14281** ==================== 通用 UI 组件函数 ====================
+- **L14282** spinner 段生成器——默认形态(#a78bfa/自带自旋动画)与
+- **L14283** 专属 class 形态(currentColor/圆角端点,尺寸与动画交给配套 CSS,如 .sglv-wl-spin);
+- **L14284** 供 createLoadingHtml 工厂与详情弹窗加载态共用,消除手写 svg 重复
+- **L14292** 阶段条段生成器——自 SGIS renderProgressLoading 收编
+- **L14293** (class 序列逐字节等价,含非激活态 class 属性的尾随空格;wrapId 供增量更新器按 id 定位)
+- **L14301** 加载态工厂扩展——单一加载态入口,opts 全部可选
+- **L14302** cls 外层附加 class(如 'sglv-wl-loading';给定时外层不再输出内联布局样式,布局交给 CSS)
+- **L14303** svgCls spinner 段专属 class(如 'sglv-wl-spin',currentColor 形态,尺寸由 CSS 决定)
+- **L14304** spin 'none' 时不渲染 spinner 段
+- **L14305** textCls 文案附加 class(给定时文案用 <div class>,否则维持内联 <span style>)
+- **L14306** stages [{key,label}] + activeStage(+可选 stagesId) → 阶段条(数组长度即阶段数,label 预留)
+- **L14307** progress {pct} 或 {current,total} → 进度条(total=0 除零保护为 0%;宽度公式与愿望单现状一致)
+- **L14308** sub 进度条下副文案
+- **L14309** 进度条/副文案复用愿望单 .sglv-wl-loading-bar/-fill/-sub 既有 class 体系(CSS 不动)
+- **L14332** ==================== 供应商-系列-游戏数据库 ====================
+- **L14333** 从远程 @resource 加载，数据源：Azure Blob Storage
+- **L14334** 数据升级 game-db-v1.2.json——光荣特库摩重编为 19 个系列分类（数据源小黑盒帖子），
+- **L14335** 游戏条目新增可选 genres 字段（Steam appdetails 类型标签），由收藏模块 渲染展示
+- **L14339** 移除 _meta 元数据，避免被解析为供应商分类
+- **L14346** v2.42.2 性能修复：绝版游戏库改为**惰性解析**。
+- **L14347** 原先是顶层 IIFE：脚本求值期就 JSON.parse(GM_getResourceText('delistedData'))，
+- **L14348** 而该 @resource 实测 3.46 MiB —— 解析一次 ≈ 6~21 ms + 约 10 MB 堆，
+- **L14349** 且这份数据**只有用户打开「绝版游戏」面板时才用得上**（唯一消费点是
+- **L14350** Host.getDelistedDb()）。改成惰性 getter：首屏不再背这笔账。
+- **L14363** ==================== 游戏系列数据（game_series.json） ====================
+- **L14364** 数据源: https://raw.githubusercontent.com/SmallRob/steam-namespace/main/data/game_series.json
+- **L14365** 经 jsdelivr CDN 加速: https://fastly.jsdelivr.net/gh/SmallRob/steam-namespace@main/data/game_series.json
+- **L14366** （数据由 py_scripts/import_heybox_series.py 等脚本维护，与锁区数据同仓库）
+- **L14367** 兼容两种格式: 对象 { 系列名: [{序号, date, appid, name}] }（当前线上格式）
+- **L14368** 扁平数组 [{name, date, appid, 序号, 系列}]（旧格式，按"系列"字段分组）
+- **L14370** 互动影游数据源（steam_vediogame_selected.json，扁平数组 [{序号, date, appid, name}]）
+- **L14371** 数据源: https://raw.githubusercontent.com/SmallRob/steam-namespace/main/data/steam_vediogame_selected.json
+- **L14372** 经 jsdelivr CDN 加速（与系列数据同仓库同管线）
+- **L14374** GitHub 原始源（CDN 失败时回退；force 刷新绕过 jsdelivr 边缘缓存，确保拿到最新分类数据）
+- **L14377** 独立系列库 { seriesName: [{id, name, date}] }，与 GAME_DB（供应商）分开展示
+- **L14379** 最近一次成功拉取/缓存的合并原始数据——某一数据源失败时，
+- **L14380** 从内存兜底恢复，避免系列侧边栏因单源失败而塌缩/丢系列
+- **L14382** 供应商数据远程覆盖（运行时检查 @resource gameDb 远程版本，有更新时覆盖 GAME_DB）
+- **L14384** 供应商数据 GitHub 原始源（CDN 失败回退）
+- **L14389**
+
+  ```
+  *
+   * 将 game_series.json 规范化为独立系列库（不做二级分类，不与供应商合并）
+   * 兼容对象格式 { 系列名: [{序号, date, appid, name}] } 与扁平数组 [{name, date, appid, 序号, 系列}]
+   * 返回: { seriesName: [{id, name, date, order}, ...] }（系列内按序号升序）
+   
+  ```
+- **L14400** 同系列内按 appid 去重
+- **L14407** 保留数据源 poster 字段（预验证封面URL，为空时走 CDN 降级链）
+- **L14413** 扁平数组格式：按"系列"字段分组
+- **L14419** 对象格式：键即系列名
+- **L14427** 系列内按序号升序（无序号的排后，保持稳定排序）
+- **L14434**
+
+  ```
+  *
+   *合并系列数据源——互动影游数据（扁平数组）作为独立"互动影游"系列并入 game_series 数据
+   * 归一为 groupSeriesData 可直接消费的格式（对象 { 系列名: [...] } / 旧扁平数组打"系列"标记），
+   * 使互动影游走与既有系列完全相同的缓存/签名/事件管线（7 天 TTL、签名对比、强制刷新、状态三态）。
+   * @param {any} mainData - game_series.json 原始数据（对象或旧扁平数组）
+   * @param {any} vedioData - steam_vediogame_selected.json 原始数据（扁平数组）
+   * @returns {any} 合并后的原始数据（未归一化）
+   
+  ```
+- **L14445** 旧扁平数组格式：给条目打上"系列"标记后并入（与旧数据兼容）
+- **L14450** 影游专用文件为互动影游权威数据源，覆盖主文件同名键（若有）
+- **L14454** 主数据源为空/异常但影游数据有效：包装成对象格式兜底
+- **L14458**
+
+  ```
+  *
+   *djb2 轻量哈希——将 appid 列表折叠为紧凑签名，避免超长字符串
+   
+  ```
+- **L14467**
+
+  ```
+  *
+   *计算系列数据内容签名（用于检测远程数据是否有变化）
+   *签名从"系列数:游戏总数"粗粒度升级为逐系列 appid 集合哈希——
+   * 此前互动影游等分类的条目级变更（游戏新增/移除/跨系列移动而总数恰好不变）无法检测，
+   * 导致手动刷新后分类数据"看似成功实则未更新"
+   
+  ```
+- **L14491**
+
+  ```
+  *
+   *GM GET JSON（无重试）——raw.githubusercontent 原始源回退用
+   *迁移至 sglvGmFetchRetry（retries:0 保持无重试语义，Accept 头透传）
+   
+  ```
+- **L14499**
+
+  ```
+  *
+   *收藏分类数据源抓取——CDN 主源 + GitHub 原始源回退
+   * force 时附加时间戳查询参数绕过 jsdelivr 边缘缓存（不同查询串为不同缓存键，
+   * 强制回源拉最新数据，解决手动刷新拿到 CDN 旧快照导致互动影游等分类不更新的问题）；
+   * 非 force 走普通 URL 复用 CDN 缓存（快、省流量）。
+   * @returns {Promise<any>} 解析后的 JSON
+   
+  ```
+- **L14515**
+
+  ```
+  *
+   * 异步加载游戏系列数据（带缓存，先读缓存同步分组，再后台拉取最新）
+   *添加 force 参数 + 内容签名比较，避免无变化时重复写缓存/派发事件
+   *force 时先移出过期缓存，返回结果状态 { status: 'updated'|'nochange'|'error', msg }
+   *缓存策略重写——
+   * ① force 不再先删缓存：拉取失败时旧缓存原样保留（此前先删后拉，失败即丢缓存，
+   * 内存兜底 _lastSeriesRaw 页面刷新后即失效）
+   * ② 拉取成功且签名变化时 cacheSet 覆盖写缓存（旧版本缓存被新版本替换）
+   * ③ force 附加时间戳绕 CDN 边缘缓存 + raw.githubusercontent 回退，确保拿到最新分类数据
+   * @param {boolean} force - 强制刷新（跳过缓存读取，始终拉取远程数据，绕 CDN 缓存）
+   * @param {function} onProgress - (text) 进度回调
+   * @returns {Promise<{status:string, msg:string}>}
+   
+  ```
+- **L14530** 1. 非强制刷新时先读缓存，同步分组（确保 UI 首次渲染即有系列数据）
+- **L14543** 2. 拉取最新远程数据（game_series.json 与 steam_vediogame_selected.json 并行，
+- **L14544** 互动影游并入同一 seriesDb，共享缓存/签名/事件管线，更新逻辑与既有系列完全一致；
+- **L14545** 网络层统一走 SGLVCore gmFetchJson（自动重试 + 状态码校验 + JSON 解析），
+- **L14546** 失败回退 raw.githubusercontent 原始源）
+- **L14560** 主源失败：优先复用缓存主数据，其次内存兜底
+- **L14568** 影游源失败：复用缓存/内存兜底中的互动影游数据（保留上次成功拉取内容，避免刷新导致该系列消失）
+- **L14577** 内存兜底随每次成功拉取更新（后续单源失败时可用）
+- **L14579** 内容签名比较——签名相同时仅刷新TTL，不派发事件（避免不必要的UI重渲染）
+- **L14580** 签名为逐系列 appid 哈希，条目级变更也能检测；force 与否均按签名判定
+- **L14586** 成功获取最新版本：新数据覆盖写缓存（旧版本缓存被替换清除）
+- **L14595** 签名相同，仅刷新缓存TTL，不派发事件
+- **L14603** 拉取失败：缓存不动（旧缓存保留，UI 继续用缓存/内存数据）
+- **L14605** v2.9.114: 终态失败系统通知(60s 节流)
+- **L14610**
+
+  ```
+  *
+   *异步加载供应商数据（远程版本检查，有更新时覆盖 @resource GAME_DB）
+   *force 时先移出过期缓存，返回结果状态 { status: 'updated'|'nochange'|'error', msg }
+   *缓存策略与系列数据同步重写——force 不再先删缓存（失败保留旧缓存）、
+   * 附加时间戳绕 CDN 边缘缓存 + raw.githubusercontent 回退
+   * @param {boolean} force - 强制刷新（跳过缓存读取，始终拉取远程数据，绕 CDN 缓存）
+   * @param {function} onProgress - (text) 进度回调
+   * @returns {Promise<{status:string, msg:string}>}
+   
+  ```
+- **L14621** 非强制时检查缓存
+- **L14625** 缓存命中：检查是否已有 override 或 GAME_DB 签名一致
+- **L14635** 拉取最新远程数据
+- **L14639** 移除 _meta 元数据
+- **L14656** 拉取失败：缓存与 override 不动
+- **L14658** v2.9.114: 终态失败系统通知(60s 节流)
+- **L14663** 计算供应商数据内容签名（供应商数:游戏总数）
+- **L14678** ==================== SVG 图标 ====================
+- **L14694** 家庭共享图标（双人群组,用于愿望单家庭共享标签）
+- **L14702** 即将发售 KPI 图标（火箭，区别于日历图标的年份卡片）
+- **L14704** 横板封面视图图标（宽横幅卡片）
+- **L14706** PlayStation 四符号图标（三角/圆/叉/方）用于 PS 会免标签页
+- **L14707** 真实 PlayStation 标识（官方蓝紫色 P + S 经典组合），替代原 4 符号简笔
+- **L14709** Epic 赠送标签页图标（"E" 字形）
+- **L14710** Epic Games 盾形标识（深色盾形 + 白色 EPIC/GAMES 文字），替代原"E"字简笔
+- **L14712** 集换式卡牌图标
+- **L14714** 年度大作标签页图标（奖杯）
+- **L14716** 资料受限图标（用户轮廓 + 警告三角）
+- **L14718** 我的成就标签页图标（奖杯 + 星芒）
+- **L14720** 云存档标签页图标（云+下载箭头）
+- **L14722** DLC 收藏标签页图标（拼图块）
+- **L14724** 全局搜索图标（放大镜）
+- **L14726** 主题层——外观设置卡调色板图标
+- **L14728** 搜索结果跳转图标（外链箭头）
+- **L14730** 个人展柜标签页图标（展柜/陈列窗）
+- **L14732** 展柜编辑图标（铅笔）
+- **L14734** 徽章图标（六角勋章 + 飘带）
+- **L14738** ==================== CSS 样式 ====================
+- **L14739** CSS 经 @require 外部库 sglv-shared-css 加载，库未加载时为空字符串（UI 无样式但功能可用）
+- **L14743** ==================== 分散 CSS 集中提取 ====================
+- **L14744** GM_addStyle(`...`) 块统一提取为命名常量,
+- **L14745** 一次性合并注入(CSS_INLINE)。
+### L16001 – L17000
+
+- **L16715** ==================== v2.45.0: API Key 同意门弹窗 ====================
+### L17001 – L18000
+
+- **L17242** 游戏别名 (Steam EN + 小黑盒中文别名) —— 行内样式
+- **L17281** 主题层——原 CSS_SGIS_OVERRIDE（无条件注入的紫色全局覆盖）重构为典雅紫主题层,
+- **L17282** 由 applySglvTheme() 按用户主题动态注入,不再进入 CSS_INLINE。内容保持不变(默认主题零视觉回归)。
+- **L17954** 经典蓝主题层——由 scripts/gen-sglv-theme-blue.js 生成（典雅紫层色值镜像映射
+- **L17955** + 主脚本 CSS 常量/共享库中原生紫色规则的换色覆盖），请勿手改，重新运行生成器即可再生。
+### L18001 – L19000
+
+- **L18981** 列表视图固定 2 列等宽修复 —— 共享库 .sglv-list-view 用 repeat(2, 1fr)，
+- **L18982** 1fr 轨道的自动最小尺寸为 min-content，长游戏名/不可收缩徽章会把轨道撑破，
+- **L18983** 导致两列宽度不等、整行溢出容器（右列被面板边缘裁切）。
+- **L18984** minmax(0,1fr) 将轨道下限钉死为 0，配合 .sglv-list-item min-width:0 + overflow:hidden，
+- **L18985** 列宽恒等且永不超出容器；内部文字经既有的 ellipsis 规则正常截断。
+### L19001 – L20000
+
+- **L19010** 导航栏二级菜单——点击接管 + fixed 停靠（修复"游戏收藏二级菜单无法打开"）
+- **L19011** 根因: ① 共享库纯 CSS :hover 下拉在触屏/Steam 客户端 CEF 无 hover 事件不可达, fab 也无下拉
+- **L19012** 箭头零可供性; ② 降级分支(无 .supernav_container 的社区页/React 新布局)曾用
+- **L19013** style.cssText 写 position:fixed, 被共享库 .sglv-menu-wrap{position:relative!important}
+- **L19014** 完全覆盖(stylesheet !important 胜 inline 非 important), 菜单被钉在文档流末尾。
+- **L19015** 方案: 点击 ▾ 开关切换 .sglv-open 类显隐; 停靠态 position:fixed 摆脱祖先 overflow 裁剪;
+- **L19016** !important 冲突用 CSS 自定义属性绕开(var 供值, !important 留在样式表侧);
+- **L19017** 开态的 (0,4,0)/(0,3,0) 特异性均不低于 hover 关闭规则, 开+悬停不会闪隐。
+- **L19054** 游玩数据页样式 —— 总览（HERO + Top20）/ 游玩分析（集中度/活跃度/分档/雷达）共用基础面板
+- **L19055** 全部游戏排行全屏浮窗。注意: 浮窗样式必须写在主脚本(共享库 .sglv-overlay 为 display:none,
+- **L19056** 且库经 GreasyFork @require 加载,本地改库文件不生效)。
+- **L19331** ==================== 主题层运行时（注册表 + 应用函数） ====================
+- **L19332** 设计: token 基座(sglv-libs-theme.lib.js，已内联进 PTW 库 → <style id="sglv-theme-base">)
+- **L19333** → 共享库蓝基底(:root --sglv-*) → CSS_INLINE 模块样式
+- **L19334** → 主题覆盖层(本函数注入, <style id="sglv-theme-style"> 挂 head 末尾)。
+- **L19335** ⚠️ v2.22.6 id 分工（曾发生线上样式塌陷）：本函数整体替换 id="sglv-theme-style" 的内容，
+- **L19336** 因此该 id 归「主题覆盖层」独占；token 基座另用 id="sglv-theme-base"。
+- **L19337** 二者曾共用一个 id → applySglvTheme() 把基座（:root 全量 token + PTW 基座样式）整体抹掉，
+- **L19338** padding/gap/border-radius/font-size/transition/box-shadow 集体失效，浮窗整体塌陷。
+- **L19339** getThemeId 依赖 storage(定义于下方 L~5800),仅在调用时求值——boot 调用位于 storage 定义之后。
+- **L19362** 每次应用都重挂 head 末尾——收藏库(sglv-game-collection)首次开面板才懒注入
+- **L19363** 其 <style>(物理位置晚于本元素),appendChild 移动节点保证主题层在层叠顺序上始终最后
+- **L19370** 我的成就标签页 — 左右布局重构（参考设计图3）
+- **L19371** 参考成就优化版设计,增强玻璃态/渐变/微光动画/稀有度边框
+- **L19372** CSS 已提取到顶部: CSS_ACHIEVEMENT
+- **L19374** 个人展柜标签页样式
+- **L19375** CSS 已提取到顶部: CSS_SHOWCASE
+- **L19377** 云存档标签页样式
+- **L19378** CSS 已提取到顶部: CSS_CLOUDSAVE
+- **L19380** StageProgress 多阶段进度条样式
+- **L19381** CSS 已提取到顶部: CSS_STAGE
+- **L19383** 紧凑页头 + tabs 移入 header（参考 steam-friend-manager sfd-tab-bar / sfd-tab-btn 风格）
+- **L19384** CSS 已提取到顶部: CSS_HEADER
+- **L19386** SGIS 侧边栏视觉增强（tab 动画 + 标题图标精致化 + 状态点）
+- **L19387** CSS 已提取到顶部: CSS_SGIS_ENHANCE
+- **L19389** Toast 通知 + spinner 动画样式
+- **L19390** CSS 已提取到顶部: CSS_TOAST
+- **L19392** ==================== 设置页（集成在游戏库主面板内）样式 ====================
+- **L19393** CSS 已提取到顶部: CSS_SETTINGS
+- **L19395** 进包/卡牌 KPI 卡片颜色 + badge 样式
+- **L19396** 卡片一行不换行 + 可点击筛选 + active 高亮
+- **L19397** CSS 已提取到顶部: CSS_KPI
+- **L19399** CSS 已提取到顶部: CSS_SUBSTATUS
+- **L19401** 游戏橱窗——横版封面视图 + 卡片增强 + 排版优化
+- **L19402** CSS 已提取到顶部: CSS_COVER
+- **L19404** ==================== I18N ====================
+- **L19409** 个人展柜标签页
+- **L19413** 入库趋势动态（趋势图 + 入库时间线）
+- **L19417** 入库频率分析
+- **L19486** 游玩时长标签页
+- **L19489** 我的成就标签页 — 重构版
+- **L19516** 全局游戏搜索（中文/拼音缩写/英文子串）
+- **L19529** 游戏详情浮窗
+- **L19549** 统计仪表新增 KPI 卡片——游玩率 + 完成度
+- **L19556** 游玩数据页重构——HERO 摘要 / 时长集中度 / 活跃度分层 / 全屏排行浮窗
+- **L19561** 中位数改按已游玩口径(全库中位在未游玩过半的真实库恒为 0),sub 标注样本量
+- **L19572** ──── v2.32.0 「游玩分析」Tab 文案（PTW 分析层） ────
+- **L19588** ──── v2.32.0 「库分析」Tab 文案 ────
+- **L19607** 全部游戏浮窗「入库月历」Tab
+- **L19617** 年份 chips 上「今年」胶囊的 title（当前年即使无数据也固定占位）
+- **L19620** 导航栏二级菜单「游戏数据」入口（直接打开全部游戏浮窗）
+- **L19622** 取消 ▾ 箭头后, 面板入口迁入下拉首项(默认选中高亮)
+- **L19627** 月历下方常驻「当月入库时间线」——默认展示当月、按日倒序（月末→月初），
+- **L19628** 点日历色块即高亮对应日期分组（高亮底色 = 该日入库数量色阶）
+- **L19642** 全部游戏排行过滤 chips + 排序方向切换
+- **L19647** 入库月历「仅个人游戏」过滤（排除家庭共享入库）
+- **L19651** 全 0 时长列表的排序兜底说明 + 入库时间缺失回退
+- **L19656** 持久缓存 / 按周增量 / 家庭成员 Top20
+- **L19680** 入库热力图与家庭组占位
+- **L19691** 热力图按年分割
+- **L19693** 热力图右下角近6月入库增量
+- **L19695** 新增：刷新与分类
+- **L19703** 进包/卡牌筛选与 KPI
+- **L19713** DLC 分离统计与仅 DLC 筛选
+- **L19732** KPI 卡片子文本
+- **L19737** 游玩率/完成度 KPI 副标题
+- **L19759** AI 翻译总结
+- **L19771** AI 配置与 Steam AI Agent 插件共享
+- **L19775** 外观主题切换（典雅紫/经典蓝，主题名取自 SGLV_THEMES 注册表）
+- **L19780** 设置集成进主面板——返回按钮文案
+- **L19783** ITAD 价格增强配置
+- **L19799** AI 价格预测
+- **L19824** ====== 愿望单标签页 ======
+- **L19841** ====== 打折曲线弹窗 + 新史低预测（借鉴 steam-friend-manager） ======
+- **L19884** ====== 愿望单仪表盘增强 ======
+- **L19889** 混合币种聚合提示(部分条目缺汇率被排除时在 KPI 副文案提示)
+- **L19908** ====== 愿望单我的类别统计 ======
+- **L19920** ====== PS 会免标签页 ======
+- **L19922** ====== Humble Choice 月包分析（借鉴 steam-friend-manager） ======
+- **L19958** ====== 通用：Steam 在库标识（区分 PS 在库状态） ======
+- **L19960** ====== Epic 赠送标签页 ======
+- **L19989** ====== 年度大作标签页 ======
+### L20001 – L21000
+
+- **L20013** ====== 锁区游戏标签页 ======
+- **L20043** ====== 云存档标签页 ======
+- **L20082** 后台静默刷新状态
+- **L20085** ====== DLC 收藏标签页 ======
+- **L20117** ==================== 状态管理 ====================
+- **L20122** v2.4.5: 库存排序方式（默认 AppID 升序）
+- **L20131** ====== 愿望单标签页状态 ======
+- **L20135** v2.9.47: 加载阶段 0=未开始 1=页面抓取 2=API补全 3=资料富集
+- **L20136** v2.9.47: 加载进度百分比
+- **L20138** 'all' | 'discount' | 'inlibrary' | 'coming' | 'category'
+- **L20142** v2.3.23: 用户自定义类别 ID -> 名称映射（我的类别）
+- **L20143** v2.8.0: 当前选中的类别筛选 ID（null=未筛选，'__uncat__'=未分类）
+- **L20145** ====== 我的成就标签页状态 ======
+- **L20146** 主视图：'steam'(真实成就) / 'custom'(自定义成就) / ''=自动（v2.44.0 起默认 Steam）
+- **L20147** 自定义成就分类（仅底部徽章架内部使用）
+- **L20148** 真实成就深度面板当前标签 ('perfect'/'rare'/'gap')
+- **L20149** v2.44.0：Steam 成就子视图 'games'(游戏成就矩阵) / 'insights'(聚合分析)
+- **L20150** v2.44.0：左栏游戏维度导航 'all'/'perfect'/'rare'/'gap'/'private'/'unsynced'
+- **L20151** v2.44.0：自定义成就徽章架是否展开
+- **L20152** v2.44.0：用户是否手动操作过徽章架（手动过就以用户为准）
+- **L20153** v2.44.2：游戏成就矩阵工具栏（借鉴收藏模块的「完成度 / 排序 / 视图」工具栏）
+- **L20156** 排序键：rate/rare/recent/count/name
+- **L20157** 视图：list(行) / card(卡片)
+- **L20158** 矩阵内搜索词
+- **L20160** ====== 锁区游戏标签页状态 ======
+- **L20161** 锁区游戏列表 [{appid, name, category, categoryId, type, source, changedAt}]
+- **L20165** 'api' | 'html' | 'manual' | 'mixed'
+- **L20167** ====== 云存档标签页状态 ======
+- **L20168** [{appid, name, fileCount, totalSize, sizeBytes, _status}]
+- **L20172** 'web' | 'cache'
+- **L20173** 上次更新时间戳
+- **L20175** 'sizeDesc' | 'sizeAsc' | 'filesDesc' | 'nameAsc'
+- **L20176** {new:[], changed:[], removed:[]} 增量比对结果
+- **L20177** v2.9.39: 后台静默增量刷新中（已有缓存数据时使用）
+- **L20178** v2.9.39: 上次后台静默刷新尝试时间戳（节流 2 天）
+- **L20179** v2.9.67: 文件数后台填充中
+- **L20180** v2.9.74: 上次文件数填充时间戳（5天 TTL,从 IDB 缓存恢复）
+- **L20182** ====== 个人展柜标签页状态 ======
+- **L20183** { avatar, name, level, steamId } 玩家档案缓存
+- **L20185** 上次获取时间戳（30 分钟 TTL）
+- **L20186** { selectedAppIds: [appid,...], selectedBadgeIds: [{appid,badgeid,isFoil}] } 用户自定义展柜
+- **L20188** 封面选择器弹窗状态
+- **L20189** 徽章图标缓存（从社区徽章页面抓取）
+- **L20190** { "appid|foil": iconUrl } 徽章图标URL映射
+- **L20192** 上次获取时间戳（1 小时 TTL）
+- **L20193** 合并后的徽章数据缓存 [{ appid, badgeid, level, xp, iconUrl, name, badgeType, isFoil }]
+- **L20194** 展柜 SWR 缓存状态 — 持久化跨 session 复用，未变化不失效
+- **L20195** 移除死字段 showcaseCacheHash/showcaseCacheReady(从未被读取,
+- **L20196** 缓存有效性实际由每次渲染时 _computeShowcaseCacheHash 现算签名保证)
+- **L20199** 渲染令牌，防止并发渲染竞态
+- **L20202** ==================== 通用工具模块（借鉴 steam-friend-manager） ====================
+- **L20203** 轻量级 DOM 构建函数 h()：替代 innerHTML 拼接，支持事件绑定/CSS变量/布尔属性，降低 XSS 风险
+- **L20235** 统一 GM 存储 JSON 读取容错（替代 storage 内多处重复的 try{JSON.parse}catch）
+- **L20242** 选择器快捷函数
+- **L20245** 统一 debounce 工具函数——避免搜索框每次按键触发完整重渲染
+- **L20256** 缓存 Intl.Collator 实例，避免每次 renderGamesList 重新构造
+- **L20259** KPI 卡工厂——统一 5 套同构 KPI 体系的卡片拼装
+- **L20260** 结构: header(icon+label) + value(+unit) + sub；wl 体系顺序不同(icon+value+label+sub)；
+- **L20261** sgis 体系 icon 带渐变底色(val 类名无 -ue 后缀,sub 可选)。
+- **L20262** 迁移来源(命名冻结,CSS 不动):
+- **L20263** dash → sglv-stat-dash-card (owned 统计仪表板 7 卡,含 active/data-filter)
+- **L20264** trend → sglv-trend-kpi-card (入库趋势 8 卡)
+- **L20265** playtime → sglv-playtime-kpi-card (游玩仪表 6 卡/成就 4 卡/云存档 4 卡)
+- **L20266** wl → sglv-wl-kpi-card (愿望单 6 卡)
+- **L20267** sgis → sgis-insight-kpi (SGIS 社交 6 卡 + 用户成就 6 卡)
+- **L20268** 文本字段(label/value/unit/sub)经 escHtml;icon/grad/suffixHtml 为内部受信 HTML 原样输出。
+- **L20301** 空态工厂——统一 31 处内联 `<div class="sglv-empty">` 拼接
+- **L20302** text 经 escHtml;opts.style 透传内联样式(如 padding:8px/font-size:11px);
+- **L20303** 专属空态外壳(sglv-gs-empty/sglv-cs-list-empty/sgis-state)为独立 class 体系,保持原样不经本工厂
+- **L20309** ==================== 骨架屏统一工厂 ====================
+- **L20310** createSkeleton(kind, arg) 唯一骨架入口,6 种 kind 表驱动映射,原 5 个独立构建器实现整体迁入本表:
+- **L20311** showcase 展柜骨架(固定形态) heatmap 入库热力图骨架(SVG 灰格)
+- **L20312** monthly 近6月入库增量骨架(SVG) family 家庭对比骨架行(arg=行数,默认4)
+- **L20313** wishlist 愿望单整页骨架(arg=wrap 容器;DOM 副作用型:仅填充空容器,返回 undefined)
+- **L20314** sgis SGIS 侧栏骨架行(arg=行数,默认8,自 renderProgressLoading 收编)
+- **L20315** 本表位于外层共享区:子闭包 A(SGLV UI)与 B(SGIS)均可访问;表内实现引用 T/isZh/state
+- **L20316** 均在调用时求值,不受定义顺序影响
+- **L20371** 单年最多 53 周
+- **L20372** 骨架占位色（GitHub theme-1），比 #161b22 略亮以区分背景
+- **L20373** topH 去掉 yearH，与实际单年渲染一致（showYearRow=false），消除加载完成时 14px 垂直跳动
+- **L20378** 月份标签：每 4 周一个（避免重叠）
+- **L20385** 灰格：7 行 × totalWeeks 列
+- **L20393** 顶部骨架图例（与真实渲染图例位置一致）
+- **L20413** 与 renderMonthlyAcquireChart 完全一致的尺寸（加高 SVG 减少留白）
+- **L20433** 结构与实际渲染一致——inner + title + chart + summary
+- **L20445** 不同宽度的 bar 让骨架看起来更接近真实数据分布（最上面"我"略长，其他成员递减）
+- **L20461** 愿望单首次加载骨架屏——KPI 数字 + 8 section + 游戏网格,避免页面紧缩(DOM 副作用型)
+- **L20462** KPI 区:4 个数字骨架
+- **L20473** 8 个 section:每 section 一行骨架
+- **L20483** 右侧 content:12 个卡片网格骨架
+- **L20512** ==================== 水平条形行工厂 ====================
+- **L20513** 收编 15 处 name+track+fill(+val) 结构重复;
+- **L20514** 前缀表驱动各命名空间现状 class 映射(不改 CSS);row 缺省的命名空间产裸三段(外层行由调用方持有);
+- **L20515** 宽度归一化/锚定公式与内容转义(wlEscape/escHtml)留在调用方——各处管线现状不一,工厂不二次转义。
+- **L20516** 豁免清单(非数据条形行): 骨架灰块(family skel)、加载动画条(wl-loading/sgis-load)、
+- **L20517** 竖向柱(cs-dist height 布局 / wl-vbar val 上 label 下)——竖柱结构与水平行不同构,不强行收编。
+- **L20547** 三视图统一渲染器——card/list 骨架全文唯一份（owned/wishlist 双消费）。
+- **L20548** 插槽: imgHtml 头图 / bodyHtml 正文(list 为信息列) / trailingHtml 列表尾部徽章串 / itemAttrs 卡片
+- **L20549** 额外属性(wl: data-appid+onclick) / wrapAttrs 容器属性(wl: data-ids-key)。
+- **L20550** cover 视图豁免: owned(sglv-cover-* 带 gradient/时长角标) 与 wishlist(sglv-wl-cover-* 带价格浮层)
+- **L20551** DOM 结构与 CSS 命名空间均不同,参数化合并收益为负,各自保留(等价基线见 TASK-001 验证记录)。
+- **L20552** 事件绑定遵循「渲染后绑定」现状: 工厂只产 HTML,owned 侧渲染后 querySelectorAll 循环
+- **L20553** addEventListener(文档序=map 生成序),wl 侧经 itemAttrs 注入内联 onclick。
+- **L20554** card 分支扩展位(时间线卡第三类消费): gridCls/cardCls/bodyCls
+- **L20555** 自定义命名空间(默认值与 owned/wishlist 现状逐字节一致)、bareImg 裸头图(不包 img-wrap)、
+- **L20556** itemPrefixHtml 项前插槽(时间线日期分隔线,divider 为 grid 直接子元素故置于卡片之前)。
+- **L20557** list 分支不扩(无消费方,避免推测性设计)。
+- **L20582** list 分支参数化(listItemCls/listInfoCls,云存档行消费)+
+- **L20583** rowsOnly 挂载模式——调用方持有容器时只产出行序列(云存档 .sglv-cs-game-list 为 listWrap
+- **L20584** 直接 flex 子元素承担 flex:1 滚动区,工厂包裹层会成为额外孙节点破坏该布局)
+- **L20594** 列表工具栏工厂——搜索/排序/视图切换/尾部插槽按配置注入,
+- **L20595** 事件经 onChange({type:'input'|'sort'|'view', value}) 分发(input 走共享 debounce 200ms,与各处现状一致)。
+- **L20596** listToolbarHtml 纯字符串构建器(A13 快照断言直接消费);buildListToolbar 负责 createElement+渲染后绑定
+- **L20597** (SGLV 工具栏均为面板构建期一次性 DOM,非每次渲染重建);当前值由调用方 state 提供。
+- **L20598** 签名扩展位(供 FEAT-014 SGIS 侧消费): filters 按钮组等后续按需增配。
+- **L20599** 现状差异保留: owned sort 选中值走「渲染后 .value=」路径(不传 sort.value 则 option 无 selected 属性,
+- **L20600** owned 形态保持此行为);云存档传 sort.value 走内联 selected(与其现状一致)。
+- **L20601** views.idPrefix(wl 形态: id=前缀+mode)与 views.useDataView(owned 形态: data-view 属性)二选一。
+- **L20604** {id, cls, placeholder, value, style}
+- **L20605** {id, cls, title, options:[{value,label}], value}
+- **L20606** {modes:[{mode,title,icon}], value, idPrefix, useDataView}
+- **L20654** 通用选择器弹窗工厂——封面/徽章选择器两份骨架重复实现收敛为单实现。
+- **L20655** pickerModalHtml 纯字符串构建器(A14 快照断言直接消费);openPickerModal 负责 DOM 挂载与事件绑定。
+- **L20656** 骨架契约(与原两实现逐字一致): overlay 点击关闭/搜索 debounce 200ms/已选计数 <strong>N</strong> / max
+- **L20657** 保存/关闭按钮/ESC 关闭/打开 100ms 后自动聚焦搜索框;ESC/关闭/保存统一走 close() 集中解绑(修复原保存后
+- **L20658** keydown 监听悬挂)。差异经插槽注入: getItems(过滤+分页在调用方)/renderItem(条目模板)/itemKey+keyFromItem
+- **L20659** (选中键: 封面 appid / 徽章 appid|badgeid|foil 复合键)/onGridRendered(渲染后钩子: 封面链/徽章分页条)
+- **L20660** bindExtra(自定义区块事件: 徽章分类 tabs)/canSave/buildResult(保存载荷映射)。
+- **L20664** 内部元素 id 前缀: sglv-sc-picker | sglv-sc-badge
+- **L20668** header 与 body 之间插槽(徽章分类 tabs)
+- **L20670** body 内 grid 之后插槽(徽章分页条)
+- **L20701** (searchValue) => 条目数组(过滤/分页由调用方负责)
+- **L20702** (item) => 选中集合键
+- **L20703** (item, isSelected) => 条目 HTML(外层 class 自带 selected 注入位)
+- **L20704** '.sglv-sc-picker-item' | '.sglv-sc-badge-pick-item'
+- **L20705** (el) => DOM 取键(封面 parseInt(dataset.appid) / 徽章 dataset.key)
+- **L20706** (grid, rerender) => 渲染后钩子(封面 _applyCoverChain / 徽章分页条)
+- **L20707** (overlay, rerender) => 自定义区块事件(徽章 tabs)
+- **L20709** (selectedSet) => onSave 载荷
+- **L20762** 搜索(debounce 200ms,与原两实现一致)
+- **L20768** 关闭路径集中: 按钮/overlay 点击/ESC/保存后均经 close() 解绑 keydown,避免监听泄漏
+- **L20791** 愿望单加载阶段计算——消除 renderWishlistLoadingHtml
+- **L20792** 与 renderWishlistGamesList 增量更新两处重复的阶段表;progress>0 时优先用实际进度
+- **L20803** 愿望单加载块——改经 createLoadingHtml 工厂(cls/svgCls/textCls/progress/sub 全量透传)
+- **L20815** 统一 Tab 切换函数——消除 5 处重复的 "设置 activeTab + 更新 DOM active 类 + renderBody" 逻辑
+- **L20816** 调用方：_gsJumpToGame(owned/wishlist 跳转)、tab click handler、_onOpenModal 事件
+- **L20817** 本函数位于子闭包之外，panelEl/renderBody 处于子闭包内，故经 SGLV_API 桥接访问
+- **L20831** ==================== 全局游戏搜索（中文/拼音缩写/英文子串匹配） ====================
+- **L20832** 参考 https://github.com/sys1em/Steam_Buff 的搜索联想思路，结合中文名 + 拼音首字母 + 英文子串，
+- **L20833** 本实现完全本地运行，索引从已加载的 state.ownedGames + state.wishlistGames + gameDb 离线数据库 + 持久化自定义别名构建。
+- **L20835** 1) 启动时一次性构建 _searchIndex（每条 {appid, name, nameLower, nameNoSpace, pinyinAbbr, pinyinAbbrNoSpace, type, sources}）
+- **L20836** 2) 搜索时按子串+拼音子串 双向匹配，排序时优先 substring 完全匹配 > 拼音完全匹配 > 短名称
+- **L20837** 3) 命中渲染在浮层中，每条带"类型徽章"（已拥有/愿望单/商店），点击按来源跳转到对应 tab + 滚动定位
+- **L20838** 4) 中文/英文字符串小写化 + 去空格预存，搜索时同样预处理；空格和特殊字符被忽略
+- **L20840** 常用汉字→拼音首字母查表已抽到独立脚本 sglv-pinyin.lib.js（@require 引入）。
+- **L20841** 主脚本通过 _getPinyinLib() 委托 searchByPinyin,不再需要本地 toPinyinAbbr 包装。
+- **L20842** - 查表来源：SGLVPinyin._TABLE（~3857 常用汉字，ASCII 数字/英文直通）
+- **L20843** - 行为契约：空格/标点保留、英文小写、CJK 查表、未收录字符保留原字符（允许 substring 兜底匹配）
+- **L20844** 从一次性求值的 const 改为实时求值函数 _getPinyinLib(),
+- **L20845** 解决 @require 脚本因网络延迟晚于主脚本执行时拼音库永久不可用的问题
+- **L20851** 移除 toPinyinAbbr 包装函数——buildSearchIndex 不再预计算 pinyinAbbr 字段,
+- **L20852** searchByPinyin 内部通过 getName(it) 实时调用 _getPinyinLib().toPinyinAbbr,包装层已无调用方
+- **L20854** 搜索索引项: {appid, name, type: 'owned'|'wishlist'|'store', owned, wishlist, store, _scoreBias}
+- **L20855** 所有游戏条目(去重,优先级 owned > wishlist > store)
+- **L20856** appid -> index entry(用于去重)
+- **L20859** 统一标点/空格剥离正则——与 sglv-pinyin.lib.js 的 _PUNCT_STRIP_RE 保持一致
+- **L20860** 消除 buildSearchIndex 和 highlightMatch 中 5 处重复的内联正则字面量
+- **L20862** 非 global 版本供 .test() 使用——避免 g 标志在循环中 lastIndex 状态泄漏
+- **L20865** 提取已加载 game-db 数据库的所有游戏项(供"商店"维度匹配)
+- **L20866** game-db 格式: { "publisher": { "series": [{id, name}, ...] } }
+- **L20868** 优先从 _gameDbCache 拿(如果已加载),否则解析当前 game-db
+- **L20874** ignore
+- **L20897** 构建/重建搜索索引
+- **L20902** 1) 已拥有(优先级最高)
+- **L20903** 保留 _gameObj 引用,渲染时通过 isGameOwnedByMe(_gameObj) 区分"自己拥有"与"家庭共享"
+- **L20913** v2.9.53: 供徽章渲染时区分 mine/shared
+- **L20917** 2) 愿望单
+- **L20924** 优先 owned
+- **L20934** 3) game-db 数据库(商店维度)
+- **L20946** 4) 转数组,仅预计算来源权重 _scoreBias
+- **L20947** 移除 nameLower/nameNoSpace/pinyinAbbr/pinyinAbbrNoSpace 预计算——
+- **L20948** searchByPinyin 内部通过 getName(it) 实时重算这些字段,预存值从未被读取(死代码)
+- **L20957** 搜索:返回匹配项数组(按优先级排序),最多 30 条
+- **L20958** 优化:4 级匹配逻辑(100/95/80/75)+ 来源权重(_scoreBias)+ 名称长度排序
+- **L20959** 全部委托给 sglv-pinyin.lib.js 的 searchByPinyin(),sglv-pinyin.lib.test.js 已覆盖 10 个 case。
+- **L20960** 降级路径:拼音库未加载时(理论不会发生,@require 强制)返回空数组并 console.warn。
+- **L20963** v2.9.64: 惰性注入 host API,确保 getOwnershipBadge 可用
+- **L20975** 高亮匹配片段:用 <mark> 包裹
+- **L20976** 增加拼音首字母匹配高亮——用户输入"wzry"匹配"王者荣耀"时高亮对应字符
+- **L20982** 优先匹配原文字符串(忽略大小写),再尝试拼音首字母
+- **L20997** 反推原始字符串中的大致位置
+### L21001 – L22000
+
+- **L21013** 拼音首字母匹配高亮——toPinyinAbbr 与原名字符 1:1 对应,可直接映射位置
+- **L21017** 先尝试直接子串匹配(含空格)
+- **L21024** 再尝试去空格后的拼音缩写匹配
+- **L21047** ==================== 全局游戏搜索 - 事件绑定/下拉渲染/键盘导航/游戏跳转 ====================
+- **L21048** 设计：搜索框绑定防抖输入/键盘/外部点击事件；下拉浮层渲染前 30 条匹配项，
+- **L21049** 支持 ↑↓ 选择、Enter 跳转、Esc 关闭；游戏条目带 owned/wishlist/store 徽标。
+- **L21050** 跳转策略：owned → 切到 owned tab 并滚动定位；wishlist → 切到 wishlist tab 并定位；
+- **L21051** store-only → 直接打开 Steam 商店页。
+- **L21052** 当前键盘聚焦的项索引
+- **L21053** 最近一次搜索结果
+- **L21054** 最近一次搜索关键词
+- **L21057** 整个搜索容器
+- **L21060** 标记搜索索引需重建（数据变化时调用）
+- **L21065** 切换搜索下拉浮层显隐
+- **L21066** 用 classList.toggle 简化 if/else
+- **L21072** 关闭搜索下拉（清空聚焦索引）
+- **L21078** Steam 商店搜索建议 (异步合并到本地搜索结果)
+- **L21079** 竞态保护: 每次新查询递增, 旧请求返回时丢弃
+- **L21081** ---- 商店搜索增强（借鉴 GreasyFork #576594「Steam 链接助手」）----
+- **L21082** ① demo/prologue 排污：非 demo 查询下把 demo/prologue 项降权排尾（借其 selectBest
+- **L21083** 思路；下拉是列表不是单选，故降权不直接过滤 —— 搜得到，只是不让它挤掉本体）
+- **L21084** ② cc/l 区域：跟随页面自身商店语言/地区（#application_config data-config），
+- **L21085** 不再硬编码 l=schinese&cc=cn（非国区账号看到的价格/结果会错）
+- **L21086** ③ 删词回退：0 结果才放宽，最多 2 级（对齐 mv-search.shrinkQuery）。
+- **L21087** 只剥掉尾部标点，或删掉最后一个空白分隔的词。响应异常不回退。
+- **L21088** 中文 / 日文 / 连字符整体算一个词。v2.46.0 用 \w 判断，CJK 每个字都不是 \w，
+- **L21089** 「艾尔登法环」会被逐字削成「艾」并把不相干的商店结果灌进下拉。
+- **L21105** 词边界匹配，避免 Demolition 之类误伤（参考脚本用 includes('demo') 会误伤）
+- **L21112** 用户本就在搜 demo, 不动
+- **L21140** 旧请求, 丢弃
+- **L21141** 响应异常, 不回退
+- **L21143** 原查询 + 最多 2 级，对齐 mv-search.shrinkQuery
+- **L21167** 商店搜索失败, 静默降级
+- **L21171** 合并本地+商店搜索结果 (去重, 本地优先)
+- **L21178** 检查是否已在已拥有/愿望单中 (更新标志)
+- **L21181** 本地已有, 跳过
+- **L21190** 精准匹配检测 (查询为纯数字时匹配 AppID)
+- **L21194** 先检查搜索索引
+- **L21199** 不在索引中, 也返回一个 store-only 精准匹配项
+- **L21203** 搜索结果项单一构建器——renderSearchResults 与
+- **L21204** renderSearchResults_merged 原各自内联 ~50 行项模板 + 页脚 + 事件绑定逐字重复,
+- **L21205** 抽取 buildSearchItem/gsFooterHtml/renderGsResults 三件套共用。
+- **L21206** 差异清单(2026-08-18 通读原 L4872-5086 实测): 两路径的项模板/页脚/事件绑定三段
+- **L21207** 完全一致,唯一差异在调用侧——主路径多 searchGames/精准匹配置顶/空态/商店异步合并,
+- **L21208** _merged 路径仅对既有结果列表重渲染(不触发商店搜索,防递归)。
+- **L21209** 纯字符串拼装零 DOM 查询,不增加 200ms debounce 高频交互开销
+- **L21212** 多个来源时主徽标优先: owned > wishlist > store
+- **L21221** 精准匹配徽章
+- **L21223** 拥有/共享状态徽章(基于 SGLVAppDetail.getOwnershipBadge)
+- **L21224** 直接传 entry._gameObj(O(1) 替代库内 Array.find,30 条结果渲染 30x 提速)
+- **L21225** _gameObj 仅在 owned 条目上存在,wishlist/store-only 跳过即可
+- **L21231** 家庭共享:紫色徽章 + tooltip 显示共享者
+- **L21237** ignore
+- **L21240** getGameIconUrl 定义于下方渲染子闭包(7718 行 IIFE)，此处 bare 引用不可见——
+- **L21241** 旧 typeof 守卫恒为 false，缩略图从未真正接通过 capsule 兜底；改经 SGLV_API 桥接
+- **L21242** (渲染子闭包求值时已填充，全局搜索渲染时必可用)
+- **L21244** 外链图标仅在 store-only 时显示(owned/wishlist 是面板内跳转)
+- **L21246** 商店搜索结果附加价格/评测信息
+- **L21250** ¥ 硬编码替换为 sglvCurrencySymbol，优先走 SGLVCurrency lib（sp.currency 缺失时 fallback '¥'）
+- **L21274** 搜索页脚键盘提示(两路径共用)
+- **L21289** 头部+列表+页脚渲染与条目事件绑定(两路径共用;调用方保证 _gsPopEl 与结果数组就绪)
+- **L21295** 绑定每项点击
+- **L21310** 渲染搜索结果下拉
+- **L21315** 清空后，在途的商店响应不得把下拉再弹出来
+- **L21323** 精准匹配检测
+- **L21326** 精准匹配项放在第一位 (去重: 如果已在结果中则提升到第一位)
+- **L21336** 空结果先出空态，但不 return：0 条同样要问商店
+- **L21337** （v2.46.0 及更早在这里 return，库里没有的游戏永远不会发商店请求）
+- **L21345** 头部+列表+页脚渲染与事件绑定经 renderGsResults 共用(原内联段删除)
+- **L21348** 本地结果不足 8 条时,异步合并 Steam 商店搜索建议（含 0 条）
+- **L21352** 用户已输入新查询, 丢弃旧结果
+- **L21354** 无新增, 不重渲染
+- **L21357** 重新渲染合并后的结果 (递归调用, 但此次 results.length >= 8 不会再次触发商店搜索)
+- **L21363** 合并后重渲染 (不触发商店搜索, 避免递归)
+- **L21369** 更新键盘聚焦项高亮
+- **L21377** 滚动到可视区
+- **L21383** 游戏详情浮窗 —— 点击搜索结果后弹出详情卡片
+- **L21384** 依赖 SGLVAppDetail.loadDetail() 获取 appdetails 数据(内存5min+磁盘24h缓存)
+- **L21386** v2.9.64: 异步竞态保护——快速连续点击不同搜索结果时丢弃旧请求结果
+- **L21389** 使任何在途的详情请求失效
+- **L21404** 覆盖式绑定,避免重复
+- **L21414** v2.9.64: 惰性注入 host API,确保 loadDetail 可用
+- **L21415** 每次打开递增,旧请求 resolve 后比对发现不一致则丢弃
+- **L21432** 已被新请求取代
+- **L21438** 已被新请求取代,丢弃旧结果
+- **L21442** 已被新请求取代
+- **L21459** 异步填充资料受限状态徽章到搜索详情浮窗
+- **L21460** 参考 Nailoooooong/steam-restricted-game-realtime-userscript 的状态检测逻辑:
+- **L21461** 获取商店页 HTML → 解析 .game_area_details_specs_ctn.learning_about → 判断资料受限/正在了解/正常
+- **L21472** 1. 先看缓存
+- **L21475** 2. 异步获取商店页 HTML
+- **L21476** 经 sglvGmFetchTextRetry 发送（headers 透传依赖 core 1.0.6；
+- **L21477** 年龄验证 Cookie/Accept-Language 是功能正确性依赖——丢失则返回年龄验证页/本地语言页致误判）
+- **L21488** 已被新请求取代
+- **L21507** 静默失败,不影响浮窗正常使用
+- **L21508** 补终态失败通知(60s 节流,此前完全静默)
+- **L21521** 修复货币符号 — 优先使用 entry._gameObj 中的用户地区价格(detectWlPriceSymbol 符号),
+- **L21522** 其次根据 d.cnPrice.currency 选择正确符号(Steam 可能对登录用户忽略 cc=cn,
+- **L21523** 返回用户实际所在地区价格如 INR,但旧代码硬编码 ¥ 导致符号与价格不符)
+- **L21539** Metacritic
+- **L21567** AI 对话入口（检测到 SteamAgent 插件时显示）
+- **L21595** 跳转到游戏库/愿望单按钮
+- **L21613** 问 AI 按钮
+- **L21624** 异步获取资料受限状态并填充到浮窗 (参考 steam-restricted-game-realtime-userscript)
+- **L21625** 搜索详情浮窗不在游戏商店页,需通过 GM_xmlhttpRequest 获取商店页 HTML 检测
+- **L21629** 跳转游戏核心逻辑
+- **L21630** 统一弹出游戏详情浮窗(owned/wishlist/store-only 均显示详情)
+- **L21631** 浮窗内提供"跳转到游戏库/愿望单"按钮实现原有跳转功能
+- **L21635** 关闭下拉后清空输入框
+- **L21643** 在已渲染的列表中滚动定位 appid
+- **L21648** 尝试多种选择器（cover/card/list 三种视图）
+- **L21674** 列表里没找到——可能受分页/搜索过滤影响,提示用户
+- **L21686** 绑定全局搜索框全部事件
+- **L21688** v2.9.61: panelEl 在子闭包内,经 SGLV_API 桥接
+- **L21697** 切换清除按钮显隐
+- **L21710** 焦点聚焦 → 如有内容则打开下拉
+- **L21762** 点击外部关闭下拉
+- **L21768** 用 mousedown 比 click 早,避免点击下拉项后被外部关闭抢断
+- **L21771** 切换 tab 时关闭下拉
+- **L21779** 暴露搜索函数到全局,便于其他模块(如侧边栏)调用
+- **L21785** 由 appid 跳转（兼容调用方）
+- **L21793** 把主脚本的拥有/共享判定 API 注入到 sglv-app-detail 库,
+- **L21794** 这样搜索结果下拉和其他上层都能用 SGLVAppDetail.getOwnershipBadge(appid) 拿到统一状态
+- **L21795** 从 IIFE 改为惰性注入——@require 脚本可能因网络延迟晚于主脚本执行,
+- **L21796** 启动时注入会静默失败。改为在 searchGames/showGameDetailPopup 首次调用时尝试注入。
+- **L21811** ignore - lib 未加载时静默,下次调用会重试
+- **L21814** 分页切片纯函数（统一各标签页分页计算）
+- **L21822** ==================== 智能并发池（借鉴 steam-friend-manager _concurrentPool） ====================
+- **L21823** 429 限流自动降速（并发 ×0.7、下限 1）+ 指数退避重试 + in-flight 动态闸门 + 幻影任务复查。
+- **L21824** tasks: [() => Promise<any>]；resolve 后返回 results 数组（成功位为返回值，最终失败位为 undefined）。
+- **L21825** 错误对象 message 需含 "429"/"rate" 才会触发降速（requestSteamAPI 的 reject 为 `HTTP 429` 格式，天然兼容）。
+- **L21843** 最终失败：结果位保持空，不污染进度
+- **L21844** 退避重试：首次 1s、二次 2s；429 额外 +1s 并立即降并发
+- **L21853** 动态闸门：429 降速后在途数须低于当前上限才取新任务
+- **L21855** 唤醒后复查：等待期间任务可能已被其他 worker 取完（避免 undefined 幻影任务）
+- **L21867** 资源清理机制：统一收集事件监听器/MutationObserver/定时器，卸载时清理，避免内存泄漏
+- **L21872** 封面图成功 URL 缓存：记录已成功加载的封面地址，下次优先使用，减少回退探测请求
+- **L21873** 缓存键按图片种类（poster/capsule/header）隔离，避免竖版海报 URL 被横版封面复用导致裁切变形
+- **L21874** 三级持久缓存（借鉴 steam-friend-manager）——内存 Map 即时生效 +
+- **L21875** GM_setValue 整体镜像（防抖 2s 批量写 + beforeunload 冲刷防丢）+ 启动惰性恢复，
+- **L21876** 刷新页面后无需对 CDN 404 封面重新逐个探测 Store API。
+- **L21879** GM 配额保护上限（2MB）
+- **L21890** v2.31.2: 只跳过 data:/blob: 垃圾条目（历史版本可能写入过占位图），
+- **L21891** http(s) 条目一律恢复 —— 旧缓存能用的绝不重新探测
+- **L21898** 备份损坏时静默重建
+- **L21907** 超限：仅保留最近 8000 条（Map 迭代序≈插入序，老旧条目先淘汰）
+- **L21908** v2.31.2: 4000 → 8000 —— 大库(2000+ 游戏 × poster/header/capsule)
+- **L21909** 4000 条会在 LRU 边缘反复淘汰仍在用的 URL；8000 条约 1MB，仍在 2MB 保护线内
+- **L21916** 配额/序列化失败静默
+- **L21922** 非页面环境忽略
+- **L21925** v2.31.1: 只记录 http(s)。占位用的 data:image/svg+xml / blob: 一旦进缓存，
+- **L21926** 下次渲染就以占位图作为初始 src（永远"加载成功"但永远没有封面）。
+- **L21930** v2.31.2: URL 未变化则不重复调度整表落盘 —— 每次 onload 都写会放大 GM 写入量
+- **L21938** v2.31.1: 历史版本可能把 data: 占位图写进过持久缓存 —— 读到也当没有，强制重新探测
+- **L21941** 暴露给内联 onload 使用
+- **L21944** v2.31.2: 横版图额外写 header 槽位 —— 收藏/受限/PS/Epic 视图可以直接复用，
+- **L21945** 同一张 header.jpg 不再在每个面板各探一次链
+- **L21950** ignore
+- **L21953** AI 配置共享 — 优先读取 steam-ai-agent 插件的配置，避免重复配置 apiKey
+- **L21983** ---- 小对象：保持 GM_setValue（同步、零延迟、几 KB 级别）----
+- **L21990** ---- 数据回流（relay）：v2.45.0 已整体下线，存储开关一并移除 ----
+- **L21991** ---- API Key 同意门（v2.45.0）----
+- **L21992** '' = 未判定；'agreed' = 用户已勾选同意；'legacy' = 存量用户（升级前就在用）直接放行。
+- **L21993** 为什么要有第三种：老用户升级不该被同意门拦住，判定只做一次并落盘（见 _initApiKeyConsent）。
+- **L21996** ---- 库存排序偏好 ----
+- **L21999** ---- UI 主题偏好（典雅紫 purple / 经典蓝 blue，默认典雅紫） ----
+### L22001 – L23000
+
+- **L22002** ---- 价格比价目标货币偏好（价格 Tab 多地区低价排行，默认 CNY，记忆最近一次选择） ----
+- **L22005** ---- AI 模型配置 (优先共享 Steam AI Agent 插件配置) ----
+- **L22012** ---- ITAD API Key 配置 (价格增强) ----
+- **L22015** ---- AI 价格预测模式配置 ----
+- **L22021** ---- 大对象存储于 IndexedDB（容量无 5MB 限制）----
+- **L22022** 旧 GM key 兼容：第一次读取时若 IDB 无值，尝试从 GM_setValue 迁移
+- **L22024** ★ v2.42.2 性能修复：改为**惰性兜底**。
+- **L22025** 原写法 `sglvIDB.get(k, parseStored(k, parseStored(k2, dflt)))` 的实参是**先求值**的：
+- **L22026** 每次调用都会先跑 2 次 GM_getValue + 对整份旧数据的 JSON.parse，
+- **L22027** 然后在 IDB 命中时把算好的兜底**整个丢弃** —— 白算。
+- **L22028** 现在改成「先取、没取到才兜底」，命中 IDB 时零额外开销。
+- **L22041** ---- 云存档数据（大对象，IDB 存储）----
+- **L22050** 主题层 boot——storage 定义后立即同步应用用户主题（早于任何面板渲染）;
+- **L22051** 异常时兜底注入默认典雅紫，保证布局类规则（雷达图区块/7列 grid 等，现已随主题层下发）不缺失
+- **L22058** 启动时一次性把老 GM 大对象迁到 IDB，避免下次升级重复走 fallback
+- **L22080** ==================== TTL 缓存层 ====================
+- **L22081** 基于 GM_setValue 的带 TTL 缓存，支持侧边栏各标签页数据缓存
+- **L22083** 概览：24h（DOM 提取，刷新页面即变）
+- **L22084** 多地区价格：2h
+- **L22085** ITAD 历史价格：6h
+- **L22086** 成就数据：1h
+- **L22087** 全球成就：12h
+- **L22088** 新闻动态：30min
+- **L22089** 家庭共享支持：6h
+- **L22090** v2.3.16: appdetails 增强信息（工坊/截图/分类/捆绑包等）：24h
+- **L22091** v2.3.8: 好友完整数据（列表+摘要+VAC）：6h
+- **L22092** v2.3.8: VAC 封禁状态：24h（变化慢）
+- **L22093** v2.3.8: 好友等级：7天（等级变化慢）
+- **L22094** v2.6.0: PS 会免数据（远程 json）：6h
+- **L22095** v2.7.9: Epic 赠送名单（其乐抓取）：12h
+- **L22096** v2.9.27: 年度大作名单（jsdelivr CDN json）：6 天（数据基本不变，偶尔新增待发售游戏，5-7 天缓存足够）
+- **L22097** v2.8.0: 游戏评测数据：1h
+- **L22098** v2.8.0: 跨区送礼推荐：2h（依赖价格数据）
+- **L22099** v2.9.10: gamestatus.info 破解状态：6h
+- **L22100** v2.9.93: 资料受限状态（Profile Features Limited）：24h
+- **L22101** v2.9.12: steam-tracker.com 锁区数据：24h
+- **L22102** v2.9.27: 游戏系列 + 供应商数据（GitHub json）：6 个月（数据极低频变化，靠供应商视图的刷新按钮手动强刷）
+- **L22103** v2.9.30: 愿望单数据：3 天（价格/折扣等动态字段后台静默刷新，6h 节流）
+- **L22104** v2.9.39: 云存档数据：2 天（后台静默增量更新，6h 节流；只增不减，保留已有游戏列表）
+- **L22105** v2.11.48: 游戏别名（Steam EN + 小黑盒中文名）：30 天（极低变化，限流友好）
+- **L22106** v2.11.48: 游戏别名 miss 缓存：6h（限流保护，成功后才走 30 天长缓存）
+- **L22108** 云存档后台静默刷新节流（与 wishlist 一致，6h）
+- **L22110** 云存档文件数填充节流（12h → 5天,云存档相对固定,避免频繁请求单App页面）
+- **L22124** 过期也不删。价格页要先画出上次结果再后台刷新，失败时还得留着旧数据。
+- **L22137** ignore quota errors
+- **L22139** 删除指定缓存项（移出过期缓存）
+- **L22141** ignore
+- **L22152** ignore
+- **L22155** ==================== AI 翻译总结 ====================
+- **L22158** ==================== AI 价格预测 ====================
+- **L22161** ==================== AI 深度分析 ====================
+- **L22164** 内置预测提示词模板 (远程加载失败时的 fallback)
+- **L22167** 预测模式定义
+- **L22176** ---- 统一提示词模板加载器（带缓存 + 可选 fallback）----
+- **L22178** 迁移至 sglvGmFetchRetry（retries:0 保持原无重试快速降级语义——
+- **L22179** 3 个调用点均带 fallback，网络失败立即兑底；非 2xx 原不检查状态码直接 parse（失败→fallback），
+- **L22180** 新 404 确定性立即 reject→fallback，语义等价）
+- **L22195** 翻译模板也增加 fallback, 防止远程加载失败时翻译功能完全不可用
+- **L22200** 深度分析提示词模板 (远程加载 + fallback)
+- **L22204** ---- 统一 AI API POST 调用 ----
+- **L22205** 新增 maxTokens (默认 4096, 可按场景提高) 和 returnMeta (返回 {content, finishReason, truncated})
+- **L22206** 经 sglvGmFetchRetry 发送（POST/headers/data 透传，依赖 core 1.0.6
+- **L22207** onHttpError 回调保留非 2xx 服务端错误详情提取；401/400 确定性 4xx 立即失败不重试）
+- **L22216** 非 2xx 时提取实际错误信息, 避免 "AI 返回为空" 误导（经 core 1.0.6 onHttpError 定制错误消息）
+- **L22230** 记录完整响应便于排查空内容问题
+- **L22244** 修复被截断的 JSON (AI 响应因 max_tokens 限制被截断, 缺少闭合括号)
+- **L22245** 策略: 1. 关闭未闭合的字符串 2. 移除尾部不完整的元素 3. 关闭所有未闭合的括号
+- **L22248** 1. 正向扫描: 跟踪字符串状态、括号栈, 记录最后一个"安全边界"位置
+- **L22249** 安全边界 = 数组内最后一个完整元素 (} 或 ]) 之后的位置, 可在此处安全截断
+- **L22263** 弹出后若栈顶是 '[', 说明刚闭合的是数组内一个完整元素
+- **L22270** 2. 关闭未闭合的字符串
+- **L22272** 3. 如果截断在元素中间, 裁剪到最后一个安全边界 (移除不完整的尾部元素)
+- **L22282** 4. 移除尾部逗号
+- **L22284** 5. 关闭所有未闭合的括号 (重新扫描获取当前栈状态)
+- **L22303** 鲁棒 JSON 解析 (处理 AI 返回的 markdown/截断/未转义)
+- **L22304** 增加 max_tokens 截断修复 (第 3 次尝试: repairTruncatedJson)
+- **L22305** 流程: 剥离 markdown -> 提取最外层 { ... } -> 清理尾部逗号 -> JSON.parse -> 截断修复
+- **L22308** 1. 去除 <think>...</think> 块
+- **L22310** 2. 剥离 markdown 代码块 ```json ... ``` 或 ``` ... ```
+- **L22312** 3. 提取最外层 JSON: 根据 expectKey 找匹配的 { 或 [
+- **L22317** 保存从起始符到字符串末尾的完整内容 (用于截断修复)
+- **L22319** 4. 用括号配对法找匹配的闭合位置 (处理字符串/转义)
+- **L22331** 找不到匹配闭合符 — 极可能是 max_tokens 截断
+- **L22332** 先尝试用 repairTruncatedJson 修复完整内容
+- **L22336** 标记为截断恢复结果 (括号配对失败 = 确定被截断)
+- **L22342** 修复仍失败, 回退到贪婪匹配
+- **L22349** 5. 清理 JSON 中常见错误
+- **L22350** 移除尾部多余的 }, ] (AI 经常多打)
+- **L22352** 移除 // 单行注释
+- **L22354** 移除 /* */ 注释
+- **L22356** 修复未闭合的字符串(去除末尾未闭合的引号)
+- **L22361** 修复 trailing comma
+- **L22363** 修复单引号为双引号 (字段名必须是双引号)
+- **L22369** 7. 二次尝试: 用更激进的清理
+- **L22371** 修复模型: 去掉控制字符
+- **L22378** 三次尝试 — 截断修复 (max_tokens 限制导致响应被截断)
+- **L22379** 典型症状: "Expected ',' or ']' after array element" 且错误位置 ≈ 字符串末尾
+- **L22383** 标记为截断恢复结果 (调用方可据此提示用户)
+- **L22395** 调用 AI API 进行翻译总结
+- **L22396** newsItems: [{ title, contents, ... }], gameName: string, appId: string
+- **L22397** 返回: [{ title, summary, is_translated, _truncated? }]
+- **L22398** max_tokens 提升至 8192 防截断; 限制最多 15 条新闻降低 token 压力;
+- **L22399** 通过 returnMeta 检测 finish_reason=length; 截断时通过 repairTruncatedJson 恢复部分结果
+- **L22402** 限制最多 15 条新闻 (原 20 条), 减少 token 消耗防止输出截断
+- **L22410** maxTokens 8192 + returnMeta 检测截断
+- **L22416** 截断标记: API 层 (finish_reason=length) 或 JSON 修复层 (_truncated) 任一触发即标记
+- **L22419** 部分结果恢复成功 — 在首条 item 上打标记供 UI 提示
+- **L22425** 调用 AI API 进行价格预测
+- **L22431** 获取用户选择的预测模式
+- **L22438** 构建折扣记录文本
+- **L22439** 安全数值转换, 修复 price?.toFixed is not a function
+- **L22448** 构建价格历史文本
+- **L22455** 填充提示词模板
+- **L22469** maxTokens 提升至 8192 防止多模型预测结果被截断 (与翻译函数一致)
+- **L22473** 使用鲁棒 JSON 解析 (处理 markdown/截断/未转义)
+- **L22479** ==================== 跨产品共享数据访问层（供 SGLV/SGIS 共用） ====================
+- **L22480** 事件总线契约：SGLV 通过 document.dispatchEvent(new CustomEvent("sglv:games-updated")) 通知 SGIS 刷新
+- **L22482** --- 中文名缓存 ---
+- **L22483** ==================== 游戏中文名获取（参考 steam-friend-manager fetchGameZhName） ====================
+- **L22484** 通过 store.steampowered.com/api/appdetails?l=schinese 获取简体中文名称，
+- **L22485** 带跨会话持久缓存（30天 TTL）和内存级防重复请求（pending Map），
+- **L22486** 供游戏橱窗列表、游玩仪表、家庭愿望单、绝版游戏等面板异步替换英文名。
+- **L22487** 仅在中文环境（isZh）下生效，非中文环境直接返回空字符串。
+- **L22493** ==================== v2.31.5 Steam AI Agent 缓存桥（saa-bridge）====================
+- **L22494** GM 存储按脚本沙箱隔离，别的脚本读不到；但同源 localStorage 是共享的。
+- **L22495** 这里把「汇率 + 游戏中文名」两个 GM 键镜像到 store 域的 localStorage，
+- **L22496** 供 Steam AI Agent 的 readPluginCache 工具只读消费（省一次网络请求、不耗 Steam API 配额）。
+- **L22498** 铁律：桥永远不能影响宿主。
+- **L22499** - 全程 try/catch 静默，任何异常都不得冒泡到 SGLV 主流程；
+- **L22500** - names 可能 MB 级，写入前先估体积，超阈值或 QuotaExceeded 时降级为 names=null
+- **L22501** 并标 namesSkipped='quota'，绝不因为桥挤爆 SGLV 自己的 localStorage 配额；
+- **L22502** - 2s 防抖合并高频写入（中文名缓存是逐个 appid 增量写的）。
+- **L22504** 桥内中文名体积上限，超出只带汇率
+- **L22511** 桥失败静默，绝不影响宿主
+- **L22519** 汇率：GM 键 'sgis-rates'（1 外币 = X CNY）+ 时间戳，体量小（~2KB）原样放行
+- **L22524** 汇率读不到就不带，不影响 names
+- **L22526** 中文名：全量尝试，超体积阈值直接跳过（宁可没有，也不要挤占宿主配额）
+- **L22542** 写入：先试带 names 的完整包，QuotaExceeded 则退化为仅汇率再试一次
+- **L22550** 顶层兜底：桥不影响宿主
+- **L22552** 启动补调一次：把上次会话未落盘的更新（页面关闭前的最后一批写入）补上
+- **L22566** v2.31.5：同步触发 AI Agent 桥（2s 防抖，中文名逐个写入已合并）
+- **L22569** 中文名获取失败负缓存 TTL（30 分钟）——失败结果短期内直接返回，
+- **L22570** 防止增量渲染（每次资料补全批次都会重渲列表）反复重发单 appid 请求触发 Steam 限流，
+- **L22571** 这曾是中文名大面积获取失败（停留在英文名）的根因
+- **L22573** 获取游戏中文名（异步，返回 Promise<string>，空字符串表示非中文环境或获取失败）
+- **L22582** 负缓存命中：近期已失败过，不再重发请求
+- **L22587** filters=name 是无效过滤值，appdetails 返回 data:[]（空），导致中文名始终获取不到
+- **L22588** （库存页因自带英文名未暴露此问题，Epic赠送页仅有 appid 无名称故大面积显示 "App xxxxxx"）。
+- **L22589** 改用 filters=basic（含 name 字段，响应约 3KB，远小于无过滤的 15KB）。
+- **L22592** 成功/失败均落缓存（空名=负缓存）
+- **L22597** 使用统一 API 调用层（带重试），失败时走负缓存
+- **L22612** 异步加载中文名并更新 DOM 元素（参考 steam-friend-manager loadGameZhName）
+- **L22613** el: 显示游戏名的元素；appid: 游戏ID；originalName: 当前显示的名称
+- **L22624** 获取游戏英文名（参考 Steam_Show_English_Name.js，filters=basic 含 name 字段）
+- **L22632** 使用统一 API 调用层（带重试）
+- **L22650** 异步加载游戏名称——默认显示中文名（如有），原始英文名作为灰色别名追加在后
+- **L22651** 逻辑：① 主名是 "App xxx" 占位符 → 获取中文名替换主名，英文名作为别名（需额外请求）
+- **L22652** ② 主名是英文名 → 获取中文名替换主名，原始英文名作为灰色别名
+- **L22653** ③ 中文名与主名相同（主名已是中文）：不追加别名
+- **L22654** ④ 无中文名（主名为英文且无中文名）：不追加别名，避免英文名重复/雷同
+- **L22655** ⑤ 占位符主名 + 无中文名 → 获取英文名替换主名，不追加别名
+- **L22656** 参考steam-friend-manager：静默失败不显示任何别名
+- **L22663** 获取到中文名 → 主名替换为中文
+- **L22666** 仅当原始名是真实名称（非 App xxx 占位符）时才作为灰色别名
+- **L22672** 中文名为空或与主名相同
+- **L22674** 主名是 App xxx 占位符且无中文名 → 尝试获取英文名替换占位符
+- **L22679** 不追加别名（已是英文名，无中文名可对照）
+- **L22692** 中文名回填统一入口——收编 9 处重复的
+- **L22693** 「querySelectorAll('[data-sglv-appid]') → loadGameZhName(el, appid, textContent)」循环
+- **L22694** 差异矩阵(2026-08-18 grep 实测):
+- **L22695** 常规 7 处: 趋势时间线/游玩 top/游玩全部/愿望单主列表/愿望单增量(existView)/SGIS 最近游玩/SGIS 动态/SGIS 市场洞察
+- **L22696** → 全部走 loadGameZhName(textContent 替换 + title 拼原始名)
+- **L22697** 橱窗列表 1 处: .sglv-list-name 元素走 loadGameNameAlias(中文名+灰色别名+App 占位符英文回退),其余 loadGameZhName
+- **L22698** SGIS 3 处容器为 document: 选择器需 '#sgis-body ' 前缀限定作用域
+- **L22699** opts.aliasFor: CSS 选择器,匹配元素改走 loadGameNameAlias(橱窗列表视图语义)
+- **L22700** opts.scope: 作用域选择器前缀(如 '#sgis-body'),配合 container=document 使用
+- **L22701** 每元素经 data-sglv-alias-done 标记幂等:二次调用(愿望单增量更新场景)零新增请求;
+- **L22702** 失败负缓存由 fetchGameZhName 层承担(30 分钟 TTL),本工厂不重试
+- **L22718** --- getActiveSteamId ---
+- **L22726** --- isGameOwnedByMe ---
+- **L22734** --- 家庭组成员名（appid → 拥有者昵称列表）---
+- **L22735** v2.42.2：从 SGLV 子闭包（21920 IIFE）提升到主闭包顶层。
+- **L22736** 原先它定义在子闭包内，而 injectSGLVAppDetailHost（主闭包）要把它注入给
+- **L22737** 外部的 sglv-app-detail 库 → 跨闭包引用 → ReferenceError 被 catch 吞掉，
+- **L22738** 表现为「归属人名永远不显示」且毫无报错。
+- **L22739** 它只依赖 storage（主闭包顶层），提升后对子闭包内的调用点同样可见。
+- **L22747** --- localStorage 写入助手（主闭包自带）---
+- **L22748** v2.42.2：原先误用 shelf IIFE 的私有 lsSet → 跨闭包 ReferenceError，
+- **L22749** 被外层 catch 吞掉后，SAA 数据桥的写盘率恒为 0（桥从未落地过）。
+- **L22754** 获取排除家庭组共享游戏和 DLC 后的游戏列表（用于个人信息面板和洞察页面统计准确性）
+- **L22755** 修复 isDlc 跨作用域不可见问题——isDlc 定义在 SGLV 子闭包内，通过 SGLV_API 桥接访问
+- **L22756** 加 session 内缓存 + 持久化缓存(签名:dlcReady + ownedGames count)
+- **L22757** - session 内:已加载的 isDlc 结果直接复用
+- **L22758** - 跨 session:游戏数 + dlcReady 未变时直接命中(避免每次开面板都遍历全库存)
+- **L22773** DLC 数量缓存（避免个人信息面板每次渲染都重新 filter + isDlc 遍历）
+- **L22774** 缓存 key 基于 ownedGames 数量 + dlcDbData 是否已加载，任一变化时自动失效
+- **L22780** 缓存 key 需区分 DLC 数据库加载前后（加载前 isDlc 恒返回 false，DLC 计数为 0）
+- **L22790** --- ownedAppIds缓存变量 ---
+- **L22791** 缓存 getActiveOwnedAppIds 结果，避免供应商分类标签页重复计算导致卡死
+- **L22795** --- getActiveOwnedAppIds ---
+- **L22813** --- invalidateActiveOwnedAppIdsCache ---
+- **L22814** 当 ownedGames 或家庭组开关变化时，使缓存失效
+- **L22820** --- Token&SteamID检测 ---
+- **L22821** ==================== Token & SteamID 自动检测 ====================
+- **L22831** ignore
+- **L22835** ignore
+- **L22839** 迁移至 sglvGmFetchTextRetry（永不 reject 语义保留——
+- **L22840** 解析失败/非 2xx/网络错误/超时均 resolve(null)，调用方 getAccessToken 继续下一级兑底）
+- **L22853** ignore
+- **L22867** g_steamID may not exist in all page contexts
+- **L22874** ignore
+- **L22879** --- showToast ---
+- **L22880** showToast 升级为委托 sglvToast（保持向后兼容）
+- **L22885** --- 剪贴板工具 ---
+- **L22886** 复制文本到剪贴板（Clipboard API + textarea 兜底）
+- **L22893** ignore
+- **L22905** ignore
+- **L22908** --- fetchDynamicStoreOwnedAppIds ---
+- **L22909** Set<number> | null（模块级缓存）
+- **L22910** 迁移至 sglvGmFetchRetry（非 2xx/parse 失败统一进 catch，补终态失败通知）
+- **L22922** v2.11.36: 终态失败通知(60s 节流)
+- **L22927** --- getDynamicStoreAppIds ---
+- **L22928** 参考 SteamPeek标记库存状态：从页面 GDynamicStore 读取愿望单/库存 appid 集合（即时、零请求）
+- **L22941** ==================== SGLV 子模块（子闭包封装，仅导出 initUI/autoScan） ====================
+- **L22944** ==================== SGLV 专属工具函数 ====================
+- **L22945** ==================== 工具函数 ====================
+- **L22947** 增加 timeout（30s）和 ontimeout 处理，避免请求挂起导致 loading 卡住
+- **L22948** 检测 HTML 响应（未登录/API Key 失效时 Steam 返回登录页），提前抛出清晰错误
+- **L22949** 迁移至 sglvGmFetchTextRetry——文本通道保留 HTML 检测与本地 JSON.parse
+- **L22950** （core 文本通道 2xx 才返回，非 2xx/网络错误/超时均 reject；HTML 检测文案冻结）
+- **L22952** 检测 HTML 响应（登录页/错误页），避免 JSON.parse 报模糊错误
+- **L22960** 解析 Steam 游戏库页面中的时长文本（参考 steam-activity-modern.js）
+- **L22991** 无 API Key 时抓取 Steam 社区游戏库页面获取时长（参考 steam-activity-modern.js）
+- **L22992** 迁移至 sglvGmFetchTextRetry（原非 2xx resolve {ok:false}→空结果，
+- **L22993** 新非 2xx reject→catch→空结果，语义等价）
+### L23001 – L24000
+
+- **L23027** 注：getGameOwnerNames 已提升到主闭包顶层（见主闭包 isGameOwnedByMe 附近）——
+- **L23028** v2.42.2 修复跨闭包不可见问题。
+- **L23030** 通用计算缓存(持久化版)— 内存镜像 + IDB 持久化(通过 SGLVCore.PersistentComputeCache)
+- **L23031** 旧实现仅 session 内 Map,关闭浏览器/升级脚本即全部失效。
+- **L23032** 新增 PCC IDB 持久化层,关键计算结果(年度统计 / 家庭组累计 / 成就指标 / wishlist 统计)跨 session 复用。
+- **L23035** 1) getCached(key, computeFn) — 同步读 _computedCache,未命中则 compute 后写内存 + 异步落 PCC
+- **L23036** 2) hydrateComputedCache() — 启动时从 PCC IDB 同步预填充到 _computedCache
+- **L23037** 3) clearComputedCache() — 清内存 + 清 PCC
+- **L23039** 精简: 复用外层主闭包已探测的 SGLVCore 实例 C,移除重复的全局探测(行为不变)
+- **L23041** 通用计算缓存 schema 版本(对应 _computedCache 这层,business 单独用自己 schema 升级)
+- **L23053** 同步写内存 + 异步落 PCC(IDB 持久化,跨 session 复用)
+- **L23060** 启动时从 PCC IDB 同步预填充到 _computedCache(必须在 sglvIDB.loadAll() 完成后调用)
+- **L23061** 返回:已 hydrate 的 key 数量
+- **L23087** 按"游戏库版本"选择性地失效 PCC 缓存(避免整个 clear 导致其他无关数据丢失)
+- **L23088** 旧逻辑:_computedCache.clear() 把所有内存缓存清空,下次渲染全部重算
+- **L23089** 新逻辑:仅失效 sig 与 ownedGames 关联的 key,其他不依赖 ownedGames 的(搜索结果等)保留
+- **L23090** 当前简单实现:游戏库变化时整体清空(保持安全),但仍通过 PCC 落盘给下次复用
+- **L23095** ignore
+- **L23097** 已清,无需再 hydrate
+- **L23102** v2.9.50: 同步失效 getStatFilteredGames 缓存
+- **L23111** 业务级持久化计算结果工具(给 computeYearlyStats / computeInsightData 等大数据用)
+- **L23112** 与 getCached 不同:不依赖 _computedCache 内存层,而是单独命名空间(biz_xxx)便于跨域管理
+- **L23113** key: 业务名,如 'biz_yearly_stats'
+- **L23114** schemaVer: schema 版本号,升级时强制重算
+- **L23115** inputSig: 输入签名(如 "123|456" = 游戏数 + 总acquiredTime)
+- **L23116** computeFn: 同步重算函数,返回新值
+- **L23117** 返回:同步值(命中缓存直接返回,未命中同步重算并落盘)
+- **L23120** 1) 同步从 PCC 读 + 元数据
+- **L23125** 2) 同步重算 + 落盘
+- **L23127** ignore
+- **L23142** Steam 社区小图标 CDN 路径迁移适配
+- **L23143** 新游戏（含未发售，如 app 4292950）的社区图标仅存在于新路径
+- **L23144** shared.{fastly,akamai}.steamstatic.com/community_assets/images/apps/{appid}/{hash}.jpg，
+- **L23145** 旧路径 cdn.{cloudflare,akamai}.steamstatic.com/steamcommunity/public/images/apps/… 对其 404；
+- **L23146** 实测新路径对老游戏同样可用（TF2/440 新旧均 200）= 超集 → 新路径优先，旧路径留作网络兜底。
+- **L23147** 另：此类新游戏常无任何商店封面资产（capsule/header 全 404），社区图标是唯一可用图。
+- **L23155** 新路径（超集，新老通吃）
+- **L23157** 旧路径（老游戏；shared.* 不可达时兜底）
+- **L23160** 无 hash / hash 全 404 → 商店小胶囊（多 CDN）
+- **L23168** 命中成功缓存直接返回；否则新路径优先（注释见 communityIconChainUrls）
+- **L23174** 小图标统一回退链（对齐封面 _sglvPosterFallback 三段式）
+- **L23175** 成功缓存 → communityIconChainUrls 链式回退 → header.jpg 兜底 → 隐藏；成功 onload 记录缓存避免重复试错
+- **L23181** 缓存 URL 仍失败时重新进入本函数，此时 good===cur 会落入链式回退，无死循环
+- **L23188** 当前 src 已是链中某个 URL（初始加载失败触发）→ 从其下一个继续，避免重复请求
+- **L23192** 最后一搏：header.jpg（几乎所有已发售游戏都有）
+- **L23203** 暴露给内联 onerror 使用（页面上下文）
+- **L23206** 多 CDN 封面回退链（参考 steam-family-game-analysis faLoadCover 多 CDN fallback）
+- **L23207** 修复 cdn.cloudflare.steamstatic.com 不可达（部分网络环境被阻断/抽风）时封面大面积获取不到的问题：
+- **L23208** 依次尝试 cloudflare → cdn.akamai → shared.akamai → shared.fastly(store_item_assets)，全部失败再走 appdetails API
+- **L23209** 新增 shared.fastly.steamstatic.com 作为第四 CDN 源（部分新游戏仅 fastly 有图）
+- **L23216** 补充 shared.akamai store_item_assets 路径的 library_600x900（部分新游戏仅在此路径有图）
+- **L23217** 追加 shared.fastly store_item_assets 路径
+- **L23221** Akamai HD 竖版
+- **L23222** Akamai 标准竖版
+- **L23223** shared.akamai HD 竖版
+- **L23224** shared.akamai 标准竖版
+- **L23225** v2.9.106: shared.fastly HD 竖版
+- **L23226** v2.9.106: shared.fastly 标准竖版
+- **L23227** 宽版（几乎所有游戏都有）
+- **L23235** 大横幅封面（最清晰）
+- **L23240** shared akamai store_item_assets
+- **L23242** v2.9.106: shared fastly store_item_assets
+- **L23246** header
+- **L23249** API 图片回退：当所有 CDN 路径都失败时，通过 Steam Store API 获取真实图片 URL（含 hash）
+- **L23250** 重构：成功/进行中/失败三态分离——旧实现用同一 Map 的 '' 同时表示"请求中"与"失败"，
+- **L23251** 导致同 appid 并发回退时后者直接占位、且瞬时失败后永不再重试（封面获取不到的另一根因）
+- **L23252** 缓存键按 kind 隔离（poster/capsule/header），避免横版 URL 被竖版 poster 复用导致裁切变形
+- **L23253** appid:kind → API 获取成功的图片 URL
+- **L23254** appid:kind → 进行中的 API 请求 Promise（并发共享）
+- **L23255** v2.31.2: appdetails 失败负缓存 —— 避免同一游戏每次渲染都重打 API（重试风暴）。
+- **L23256** 10 分钟后再试：瞬时网络抖动很快恢复，也不会永久拉黑一个游戏。
+- **L23257** appid:kind → 失败时间戳
+- **L23279** 占位替换仅替换 <img> 节点本身，不再覆盖父容器 innerHTML——
+- **L23280** 封面视图中父容器还含有徽章浮层（sglv-wl-cover-badges），需保留
+- **L23281** 继承原 img 的 className（sglv-list-icon / sglv-card-img），
+- **L23282** 使占位 div 获得与原图相同的固定尺寸（92x43 / 100%×100%），避免布局塌陷
+- **L23291** kind 感知——poster 优先 header_image（更宽，适合竖版裁切），
+- **L23292** capsule 优先 capsule_image（横幅原生），header 优先 header_image
+- **L23293** 迁移至 sglvGmFetchRetry（永不 reject 语义保留——
+- **L23294** parse 失败/非 2xx/网络错误/超时均 resolve('')；pending map 清理收敛到 .finally）
+- **L23295** kind 感知——poster 优先 header_image（更宽，适合竖版裁切），
+- **L23296** capsule 优先 capsule_image（横幅原生），header 优先 header_image
+- **L23297** 迁移至 sglvGmFetchRetry（永不 reject 语义保留——
+- **L23298** parse 失败/非 2xx/网络错误/超时均 resolve('')；pending map 清理收敛到 .finally）
+- **L23300** v2.23.1 重构：原实现引用未声明的 _coverNegCache / _coverBatchEnqueue / COVER_NEG_TTL
+- **L23301** （v2.22.2 引入负缓存/batch 队列时声明被遗漏），API 兜底触发即 ReferenceError，
+- **L23302** 导致所有 CDN 链失败后无法走 Steam appdetails / steamui.com hash 渠道。
+- **L23303** 现统一委托 sglv-cover-fallback.lib.js：resolveCover 已自带负缓存(确认无资产/网络
+- **L23304** 抖动双 TTL)+ 并发去重(pending Map) + steamui hash URL 直通 + 语言变体链，按 kind 选图。
+- **L23305** 参考 steam-friend-manager 1.5.3 dashFetchCapsuleFromStore 同架构（pending 去重 +
+- **L23306** 双 TTL 负缓存 + 三层持久化）。
+- **L23309** 同步 good 缓存命中直接 resolve —— 避免每次重渲染都重复打 appdetails
+- **L23312** v2.31.1 关键修复：cover-fallback v2.0.x 的 resolveCover 是纯同步实现
+- **L23313** （good 缓存 → 否则链首），根本不做网络解析。旧实现把它当"API 兜底"，
+- **L23314** 拿回来的 URL 就是刚刚 404 的那个链首 → img.src 被重设成同一个坏 URL →
+- **L23315** 立刻再次 error → 直接进「无图片」占位。这就是"封面全都加载不出来"的直接原因。
+- **L23316** 这里一律走真实的 appdetails 查询（in-flight 去重 + 成功结果缓存）。
+- **L23319** 内联 appdetails 直查兜底（保留原 v2.22 语义：永不 reject；不引用任何未声明变量）
+- **L23320** 仅在 SGLVCoverFallback 不可用时启用，正常路径不会进入
+- **L23326** v2.31.2: 负缓存命中 → 直接返回空，不再打 API（10 分钟后自动重试）
+- **L23337** v2.31.1: 只缓存成功结果。旧实现失败/空也写 '' →
+- **L23338** 一次瞬时网络抖动就让该 appid 在整个会话内永远拿不到 API 兜底。
+- **L23342** 方向归一：按 URL 本身的形态写槽位（竖版 → poster，横版 → header），
+- **L23343** 既不会把 460x215 的 header_image 写进 poster 槽位污染竖版视图，
+- **L23344** 又能让受限/PS/Epic/收藏视图共享同一份横版 good URL。
+- **L23350** ignore
+- **L23361** 传递 kind 参数，使 API 兜底能按图片类型选择最佳 URL
+- **L23362** v2.31.1: ① cover-fallback 已接管（data-sglv-cover + bindErrorHandler）时直接返回，
+- **L23363** 否则会用 resolveCover 拿到的同一个坏 URL 抢 src，打断 lib 的链推进；
+- **L23364** ② API 也给不出新 URL 时直接占位，不再重设同一个 src 形成"error→同 URL→error"死循环。
+- **L23372** ignore
+- **L23377** API URL 加载仍失败 → 占位（先替换 onerror，防止链式 handler 死循环）
+- **L23389** 统一封面 <img> 标签生成：成功URL缓存 → 多 CDN 直链回退 → API 获取 → 占位
+- **L23390** 增加成功URL内存缓存；多 CDN 回退链 + 按 kind 隔离缓存
+- **L23391** ① 传递 kind 给 _sglvPosterFallback 使 API 兜底按类型选图
+- **L23392** ② onerror 链跳过 chain[0]（与初始 src 相同，避免重复请求）
+- **L23394** v2.23.1: 优先使用 SGLVCoverFallback.getCoverUrl() 作为初始 src——
+- **L23395** 1) 命中 good 缓存同步返回（跨视图跨会话）;2) steamui hash URL 直通免 CDN 探测;
+- **L23396** 3) 语言变体（如 schinese）链前部插入,优先返回中文变体;
+- **L23397** 4) data-sglv-cover 属性 + bindErrorHandler 接管 error 链（替代内联 onerror 字符串,
+- **L23398** URL 长度不再受 HTML 属性限制,且 lib 内部维护 CDN 全链+steamui+API+placeholder）;
+- **L23399** 5) 双缓存层（_posterGoodUrl 旧会话缓存 + SGLVCoverFallback 跨会话缓存）协同,
+- **L23400** 一次加载成功后两个缓存同时写入,下次访问秒开。
+- **L23404** lib 可用 = 链式回退由 panelEl 上的 bindErrorHandler 全权接管
+- **L23407** 初始 src：宿主 good 缓存(已验证/跨会话) → lib good 缓存(跨会话) → 宿主 CDN 链首
+- **L23408** v2.31.2: 宿主缓存必须放第一位 —— getCoverUrl 无缓存时会返回链首，
+- **L23409** 若放在前面，sglv_bk_cover_map 里几千条已验证 URL 永远读不到（旧缓存等于白存）
+- **L23411** 横版类共享 header 槽位（收藏/PS/Epic/受限视图写入的横版 URL）
+- **L23414** ignore
+- **L23422** v2.31.1 关键修复：lib 已接管时绝不能同时挂内联 onerror。
+- **L23423** 旧实现两条链路互相抢 src：内联 onerror → _sglvPosterFallback → 拿回同一个坏 URL
+- **L23424** → 立刻再次 error → 把 img 换成「无图片」div，链上后面本可成功的 URL 全被掐断。
+- **L23427** lib 不可用 → 保留旧的内联 API 兜底（仅此一条链路）
+- **L23431** 横版封面图片（header.jpg），用于游戏橱窗列表
+- **L23433** 横板封面图片（capsule 大横幅），用于愿望单封面视图
+- **L23436** 注册 SGLVCoverFallback 全局 error 委托——用于主脚本自渲染的封面（CS 模块等）
+- **L23437** 仅注册一次,多次调用幂等（lib 内部维护注册表）
+- **L23438** 委托函数职责：捕获带 data-sglv-cover / data-kind / data-appid 的 img,自动走 CDN 链
+- **L23439** → steamui → appdetails → SVG placeholder 全链路,无需每张图单独写 onerror
+- **L23456** 分页导航——仅保留 首页|上页|下页|末页 + 跳页输入，无快捷页码按钮
+- **L23491** ==================== 数据获取 ====================
+- **L23492** 方式1: 通过 access_token 获取家庭共享库（含自身游戏，include_own=true）
+- **L23493** onProgress(stage, percent, text) 进度回调，UI 可选接入避免"界面不动"
+- **L23497** 阶段 1：获取家庭组基本信息
+- **L23505** 阶段 2：拉取共享库（主耗时 API，amount 不可知，给个递进动画）
+- **L23533** 方式2: 获取拥有游戏（优先 API Key，尝试 access_token，最后 fallback 页面抓取）
+- **L23537** 优先 API Key
+- **L23562** 尝试用 access_token 调用 IPlayerService（部分账号可用）
+- **L23587** fallback：抓取社区游戏库页面（无需 Key，可获取时长）
+- **L23642** ignore
+- **L23658** 获取 dynamicstore/userdata——Steam 商店动态数据，返回完整 owned appids 列表
+- **L23659** 该端点比 GetOwnedGames 更可靠：包含 CD key 激活、促销许可、免费领取等所有类型的已入库游戏
+- **L23660** 参考 Steam-License-Classifier 的思路：license 数据是入库的 ground truth
+- **L23662** 合并两种数据源
+- **L23665** 进度回调——sub-step 1-3 映射到阶段 1 的 0-100%
+- **L23672** 步骤1：优先获取个人拥有游戏（含时长）
+- **L23693** 步骤2：通过 access_token 获取家庭共享库（补充共享游戏和归属信息）
+- **L23715** 用家庭组数据补充 owners 和 acquiredTime
+- **L23720** 个人入库时间校准——家人新入库共拥游戏会刷新 rt_time_acquired，
+- **L23721** 趋势图年度柱/今年入库 KPI/SGIS 面板均消费 ownedGames.acquiredTime，须按个人许可页修正
+- **L23733** 我拥有但家人后买的共拥游戏（非末位拥有者）且无许可页日期 → 时间戳
+- **L23734** 是家人的购买时间，清零回退到 lastPlayed 估算口径，趋势/年度统计不再错误计入
+- **L23735** 家人购买日。家人独有的共享游戏不受影响（保留家庭组时间）
+- **L23756** 步骤3：通过 dynamicstore/userdata 补充 GetOwnedGames API 遗漏的游戏
+- **L23757** 某些通过 CD key 激活、促销许可或免费领取的游戏可能不在 GetOwnedGames 返回结果中
+- **L23758** dynamicstore/userdata 是 Steam 商店客户端使用的真实入库数据，包含所有许可类型
+- **L23787** 动态页专用数据源——始终拉取完整家庭组库（含个人 acquiredTime/owners，10 分钟会话级缓存）。
+- **L23788** 原因：acquiredTime 仅家庭组 API 提供；state.ownedGames 可能是缺少入库时间的缓存数据，
+- **L23789** 导致个人入库动态为空。此处与"显示家庭共享"开关无关，保证两个入库动态都能正确加载。
+- **L23790** { games, ts, appidSet }
+- **L23791** 入库热力图渲染缓存——避免每次切换游玩仪表标签页都重新计算 SVG
+- **L23792** 缓存结构扩展为 { signature, html, ts, views }——views 预存各年份/全部视图 HTML，供年份切换直接复用
+- **L23794** ==================== 个人许可页入库时间校准 ====================
+- **L23795** GetSharedLibraryApps 的 rt_time_acquired 是每个 app 的单一时间戳：家庭成员新入库一款
+- **L23796** 自己已拥有的游戏时，该时间会被刷新为家人的入库时间。"个人入库动态/入库趋势/热力图"
+- **L23797** 等"我的入库"语境若直接采信，会把很早购买的游戏统计到家人的入库日期上（当天展示并未
+- **L23798** 购买的共拥游戏）。修复参考 steam-friend-manager crossVerifyLicenses：抓取个人许可页
+- **L23799** （store.steampowered.com/account/licenses，仅精确到日）的真实入库日期做日级覆盖。
+- **L23800** 家庭组入库动态保持原始 rt_time_acquired 不校准（家人入库事件时间本就是家庭组时间）。
+- **L23801** 许可页入库日期基本不变，24h 会话级缓存
+- **L23802** AjaxLoadMoreLicenses 分页上限（与 steam-friend-manager 一致）
+- **L23803** { map, ts }，map: appid -> { ts(ms 本地零点), dateStr }
+- **L23805** 解析许可页日期字符串为本地零点时间戳（ms）；无法识别返回 0
+- **L23808** 中文格式: "2024年6月13日"（l=schinese）
+- **L23812** 英文格式: "13 Jun 2024"
+- **L23815** 英文格式: "Jun 13, 2024"
+- **L23821** 从许可页 HTML 片段解析 .license_row 行到 map（appid -> { ts, dateStr }）
+- **L23842** 抓取个人许可页全量入库日期（首屏 + AjaxLoadMoreLicenses AJAX 分页）。
+- **L23843** 未登录（重定向登录页）/网络失败返回空 map，调用方按"无法校准"降级保留家庭组时间。
+- **L23876** 网络异常不缓存，下次调用自动重试；未登录（重定向登录页）属稳定态，空 map 也缓存 24h
+- **L23877** 避免每次渲染个人入库动态都重打许可页
+- **L23887** 校准核心（纯函数，供单测）：许可页日期与 rt_time_acquired 不同日的条目 → 许可页日期（秒）。
+- **L23888** 许可页仅列本人许可，appid 命中即为"我的游戏"，无需再比对 owners；同日保留家庭组时间（真实时刻）。
+- **L23903** 判断 rt_time_acquired 是否为"我的购买事件"。
+- **L23904** GetSharedLibraryApps 的 owner_steamids 按入库顺序排列：末位=最新入库者（购买者），
+- **L23905** 首位=最早购入者——参考 steam-family-game-analysis 购买动态的购买者归属
+- **L23906** （其购买者筛选即 owners.at(-1)）。家人后买一款自己已拥有的游戏时
+- **L23907** owners=[我,家人]、rt_time_acquired=家人的购买时间，该时间戳不是"我"的购买事件。
+- **L23910** 无归属信息（回退路径）视为自己
+- **L23912** 不是我的游戏
+- **L23913** 独占拥有，时间即我的购买时间
+- **L23914** 末位=最新购买者
+- **L23917** "我的入库"语境统一出口：家庭组原始 rt_time_acquired + 个人许可页校准。
+- **L23918** 返回 { games, map, corrected }——map 含全部游戏的入库时间（秒，我的游戏已校准），
+- **L23919** corrected 为被校准 appid 集合。消费方：个人入库动态/入库趋势时间线/频率分析/排序补齐/热力图。
+- **L23927** 仅当存在共拥游戏（owners > 1）时才可能发生"被家人的新入库刷新"，才需要抓许可页；
+- **L23928** 无家庭组数据或全为单独拥有时 rt_time_acquired 就是自己的入库时间，零额外请求
+- **L23940** 我拥有但家人后买的共拥游戏（非末位拥有者）且无许可页日期 → rt_time_acquired
+- **L23941** 是家人的购买时间，从"我的入库"时间映射中移除（热力图/频率/趋势/排序不再按家人的购买日期
+- **L23942** 计数）。仅影响"本人拥有"的游戏；家人独有的共享游戏保留家庭组时间——热力图/趋势在开启
+- **L23943** "显示家庭共享"时本就统计它们，不受此清理影响
+- **L23961** onProgress(stage, percent, text) 进度回调，UI 可选接入避免"界面不动"
+- **L23962** 增量更新——缓存有效时先返回缓存数据，后台静默拉取最新记录合并（不清空已有数据）
+- **L23966** 缓存有效期内直接返回，不做增量更新（10 分钟 TTL）
+- **L23972** 缓存已过期但仍有数据——先返回旧数据（秒开），后台增量拉取最新记录
+- **L23975** 立即返回旧数据，UI 秒开
+- **L23977** 后台静默增量更新（不阻塞 UI）
+- **L23982** 无缓存——首次加载，走完整流程
+### L24001 – L25000
+
+- **L24004** 后台增量刷新——拉取家庭组数据，与缓存合并（只新增不删除），更新时间戳
+- **L24019** 增量合并：新数据中 appid 不在旧缓存中的才新增（保留已有数据不清空）
+- **L24023** 更新旧缓存中已有游戏的数据（acquiredTime 可能更新）
+- **L24035** 无新增，仅更新时间戳
+- **L24040** 失败时仍更新时间戳，避免频繁重试
+- **L24045** 个人入库动态（优先使用已缓存的 state.ownedGames，不判断"显示家庭共享"开关，直接显示所有个人入库动态）
+- **L24047** 统一走动态页专用数据源（始终含完整家庭组 acquiredTime），与"显示家庭共享"开关无关
+- **L24048** 入库时间经个人许可页校准——家人新入库自己已拥有的游戏会刷新 rt_time_acquired，
+- **L24049** 个人入库动态须用自己的许可页日期，否则旧游戏会被当成家人入库当天的"我的购买"展示
+- **L24056** v2.3.15: 跳过无入库时间的游戏，避免显示无效条目
+- **L24057** 个人入库：owners 包含 mySteamId，或 owners 为空（视为个人拥有）
+- **L24060** 家人后买的共拥游戏，rt_time_acquired 是家人的购买时间（owner_steamids
+- **L24061** 末位=购买者）——不是我的购买事件：有个人许可页日期则展示我的真实购买日期
+- **L24062** （corrected），否则不出现在我的个人入库动态（宁缺毋错）
+- **L24073** 许可页校准的条目仅日级精度（本地零点），渲染时不显示伪 HH:MM 时刻
+- **L24081** 家庭组入库动态（优先使用已缓存的 state.ownedGames，不判断"显示家庭共享"开关，直接显示所有入库动态）
+- **L24082** onProgress(stage, percent, text) 进度回调，UI 可选接入避免"界面不动"
+- **L24083** 同时把循环拆成异步 yield，避免处理 1k+ 款游戏时阻塞主线程
+- **L24086** 统一走动态页专用数据源（始终含完整家庭组 acquiredTime），与"显示家庭共享"开关无关
+- **L24087** 阶段 1-4：token → 家庭组信息 → 共享库 → 整理（在 fetchTimelineFamilyGames 内部完成）
+- **L24093** 购买者归属——owner_steamids 末位=最新入库者（参考 steam-family-game-analysis
+- **L24094** 购买动态表的购买者列）。名称映射优先取已缓存的家庭组信息，缺失时拉取一次并持久化。
+- **L24107** 阶段 4：分批整理游戏数据，避免长任务阻塞渲染
+- **L24110** 每批 200 条，配合 requestAnimationFrame 让出主线程
+- **L24127** 购买者=owner_steamids 末位（最新入库者），名称缺失时留空仅显示时间
+- **L24131** 每批结束让出一次主线程（数据量大时保持 UI 响应）
+- **L24143** ==================== 游戏收藏模块（@require 外部库 sglv-game-collection） ====================
+- **L24144** 收藏模块核心实现位于独立库，
+- **L24145** 主脚本仅加载收藏基本界面——本桥接区 + 子菜单/心型/SGIS 三个入口 + 主题层 Part E。
+- **L24146** 供应商分类 / 绝版收藏 / PS会免 / Epic赠送 / 锁区 / 年度大作 / DLC收藏 / 捆绑包
+- **L24147** Humble Choice 全部实现位于库内，经 CollectionHost 桥访问主脚本数据/工具/i18n。
+- **L24148** 库未加载时（网络失败/TM缓存损坏），二级菜单项置灰提示，主浮窗功能不受影响。
+- **L24149** 桥接契约：宿主需 @grant GM_xmlhttpRequest/GM_getValue/GM_setValue，
+- **L24150** 并 @connect fastly.jsdelivr.net（PS会免数据）与 store.playstation.com（PS独占中文名）。
+- **L24154** ---- 库存数据访问（只读，尊重家庭组开关） ----
+- **L24160** ---- 收藏数据源（@resource 声明保留在主脚本 metadata） ----
+- **L24161** 供应商（GAME_DB）与系列（seriesDb）分离提供，不再合并
+- **L24162** getGameDb 优先返回远程覆盖版本（如有）
+- **L24165** 暴露 loadSeriesData 供收藏浮窗调用强制刷新
+- **L24167** 暴露 loadSupplierData + getSupplierFetchedAt 供收藏浮窗调用
+- **L24172** ---- 通用工具 ----
+- **L24181** v2.31.2: 收藏模块加载成功的封面也写入共享 good 缓存（跨面板复用，避免各探一遍）
+- **L24193** ---- TTL 缓存 ----
+- **L24198** ---- i18n / 图标 ----
+- **L24202** ---- 锁区游戏数据访问（供收藏模块调用） ----
+- **L24208** 暴露 fetchedAt 供收藏浮窗显示数据更新时间（延迟查找，因 SGLV_API.getBlockedFetchedAt 在锁区IIFE中赋值）
+- **L24211** ---- DLC 收集数据访问（供收藏模块调用，闭包直达无需 SGLV_API 中转） ----
+- **L24212** loadDlcDatabaseFromCacheSync 暴露给收藏模块——冷启动时同步预热 dlcDbData / appTypeMap 闭包,
+- **L24213** 避免 collection 库每次 await 异步加载导致"假卡死"
+- **L24217** v1.9.2: 新增,同步读 GM 缓存填充闭包
+- **L24222** v2.5.0: 捆绑包数据源就绪态 + 主动加载入口——
+- **L24223** 原先捆绑包 tab 只能被动消费 getBundleCount()（bundleDbData 为 null 时全返 0），
+- **L24224** 且没有任何地方暴露 loadBundleDatabase，导致「不先点『我的库存』tab 就打不开捆绑包」。
+- **L24225** 这里补两个桥接：isBundleDbReady 让收藏模块判断是否需要等待，loadBundleDatabase 让它能主动触发。
+- **L24232** 构建 父游戏 appID → 全部 DLC 数 反向映射（用于 DLC 收集完成度计算）
+- **L24245** 构建 父游戏 appID → [dlcAppId, ...] 反向映射（用于 DLC 收藏全量加载）
+- **L24264** 收藏模块经 @require 外部库加载，握手初始化
+- **L24274** 回写握手结果到库全局对象——侧边栏(SGIS)收藏快捷按钮无法访问主脚本闭包内
+- **L24275** 的 _collectionReady，经 window.SGLVCollection._hostReady 判定模块可用性
+- **L24278** ==================== 暂存箱模块（sglv-shelf）桥接 ====================
+- **L24279** 暂存箱与「Steam 购物车增强」(Steam-Cart-Enhanced.js) 共用 localStorage['sce_cart_shelf_v1']，
+- **L24280** 购物类记录（app/bundle/package）双向互通；愿望单/备忘等 SGLV 独享类型走独立桶，
+- **L24281** 避免被 SCE 的 saveShelf() 整体重写 items 时静默丢弃（详见库头注释）。
+- **L24282** 库以内联形式随主脚本同步执行（见 SGLV-SHELF-INLINE 区），加载失败则整块降级。
+- **L24290** 名称补全：优先走 app-detail 库，失败时库内回退 GetItems
+- **L24298** 回退库内实现
+- **L24308** 回写握手结果：侧边栏(SGIS)按钮在主闭包之外，需经 window.SGLVShelf._hostReady 判定可用性
+- **L24311** 云存档模块经 @require 外部库加载，握手初始化
+- **L24335** ITAD 价格增强库初始化
+- **L24336** 硬编码 Key 作为兜底 (用户未配置时使用共享额度)
+- **L24351** 每日快照历史常量与内存镜像上移（原位于本 IIFE 后段）——
+- **L24352** PTW_HOST 对象字面量的 maxDays 以及 _inspect() 的成员遍历都会**急切读取** PT_HISTORY_DAYS，
+- **L24353** 声明必须先于这些消费点，否则命中 TDZ 抛 ReferenceError → 主 IIFE 崩溃、UI 全不加载。
+- **L24354** 依赖：nsKey 在本 IIFE 前段（命名空间区）定义，先于此处 ✓
+- **L24357** v2.46.2 采样密度下限：每日采集前，时长本体（PT_SNAP_KEY）超过此年龄就先刷一次。
+- **L24358** 理由见 ptHistoryCollect：周刷新 + 逐日快照 = 六天差值恒 0、第七天爆发。
+- **L24359** 只在「今天还没采过」时才可能触发 → 最多 1 次/天。
+- **L24365** 通用颜色板(与现有 SGLV 视觉一致;purple/blue 等为命名色,供语义使用,不随主题切换)
+- **L24372** 主题层图表色——渲染时读当前主题(每次调用求值,主题热切换后下一次渲染即生效)
+- **L24384** 默认系列色:主题强调色优先,另一主题色作次色,语义绿/金/粉不变
+- **L24390** 实例自增序列——渐变/clipPath id 防同页多图冲突
+- **L24396** 通用 SVG 容器生成
+- **L24400** 网格线(横向); fmt 可选: 刻度值→标签字符串, 默认原样数字(向后兼容)
+- **L24401** minVal 域下限可选(价格历史图 y 域迁移引入); fmt 改收未取整刻度值(默认通道取整不变)
+- **L24402** opts 可选(combo 引入): {labelFill 刻度文本色覆写, rightMax/rightFmt/rightLabelFill 右轴刻度}
+- **L24425** 16 进制 → rgba
+- **L24430** 多档热力色阶(0..1 → 5 档)
+- **L24439** 折线图(单/多序列)
+- **L24440** 扩展: area(渐变面积)/dots(数据点)/rangeButtons(区间按钮组)
+- **L24441** title+yFormatter(轴与头部); 不传新 options 时保持默认输出(回归保护由单测固化)。
+- **L24442** 手法来源: area 渐变↔renderPlaytimeTrend(sglvTrendGradient 0.4→0.02), dots/rangeButtons↔
+- **L24443** renderPriceHistoryChart(sgis-chart-range-btn), 库保持无状态——按钮 data-range 由调用方绑事件。
+- **L24445** svgAttrs(svg 根属性透传)/gridCount(刻度数)/xLabelEvery+xLabelLast(末位标签)
+- **L24446** dots.stroke+strokeWidth(描边)/annotations(refLine 参考线 + point 数据点标注)
+- **L24448** xValues+xMinSpan(值域比例 x 轴,承接时间戳横轴与 86400000 跨度护栏)/yMin+yMax(y 域覆写)
+- **L24449** strokeWidth+strokeRound(折线描边)/xLabelAt(指定索引标签)/dots.fill+dots.itemStyle(逐点样式)
+- **L24450** wrapId(区间按钮容器 id)
+- **L24459** 双系列长度不一致: 以最短为准截断(warnOnMismatch:false 静默)
+- **L24469** y 域覆写(价格历史图 ±15% padding); 默认 0..maxV
+- **L24473** n=1 且 centerSinglePoint:true 时数据点水平居中(对齐 renderPlaytimeTrend 原语义);默认靠左不变
+- **L24475** xValues 提供时按值域比例映射 x(时间比例横轴, 长度不足 n 回退索引等距);
+- **L24476** xMinSpan 最小跨度护栏(承接 86400000 单日语义); 默认索引等距
+- **L24490** area: true → 系列色默认渐变(op 0.4→0.02); {fill, opacity} 可覆写; 非法类型宽容忽略
+- **L24494** dots: 默认画 r=3 无 title; false 关闭; {r, title(v,i,sIdx), stroke, strokeWidth} 定制
+- **L24495** 增补: fill(统一填充覆写)/itemStyle(v,i,sIdx)→{r?,fill?}(逐点样式, 最低价高亮迁移引入)
+- **L24505** 渐变 stop: 系列色为 #rrggbb 时 hexToRgba 融合透明度,否则(rgba()/命名色)用 stop-opacity
+- **L24530** strokeWidth/strokeRound 可配; 默认 2px
+- **L24547** annotations: refLine 画在数据下层(参考线), point 画在数据上层(标注),文本均转义
+- **L24572** X 轴标签(labelStep 除数与末位标签可配)
+- **L24573** xLabelAt 指定索引渲染(价格历史图智能取位迁移引入); 位置一律走 xOf(时间比例轴兼容)
+- **L24590** rangeButtons: 仅产出按钮 DOM(data-range),点击行为由调用方绑定(库无状态)
+- **L24627** 补齐手写 renderPlaytimeDonut 迁移缺口(全可选,默认形态不变):
+- **L24628** bg=false 关背景环 / title(sl,i) 每段 <title>(esc 转义) / segStyle 段 circle style 透传
+- **L24629** center {text,sub,fontSize,weight,fill,y,subFontSize,subFill,subY} 双行中心文本
+- **L24630** legend {value(sl)} 图例行 / wrap=true 产出 sglv-donut-wrap 布局
+- **L24635** v2.32.0 内环（双环对照）：outer = 主数据，inner = 参照数据
+- **L24636** 用途：年代分布要同时呈现「Steam 可用部分」与「HLTB 全量参考」，
+- **L24637** 单环会掩盖样本偏差（实测最大偏 37.7pt）→ 双环让差异肉眼可见。
+- **L24659** v2.32.0 内环：半径 = 外环半径 - 外环厚度 - 间隙
+- **L24709** 热力图(行 × 列)——「矩阵热力图」: 数值矩阵 + 连续单色色阶(heatColor 插值) + 静态轴标签。
+- **L24710** 分工边界: 与 renderAcquiredHeatmap(GitHub 风格「日历热力图」:
+- **L24711** 日期驱动周网格/离散5级绿阶+未来占位色/月边界动态标注+年份分隔线)为两种不同图表形态,
+- **L24712** 五维能力矩阵核查判定非重复实现,互不收编——勿再以"图表重复"为由合并(矩阵记录见 TASK-007 PRD)。
+- **L24746** 柱+折线组合图——趋势 Tab 年度组合图(renderTrendChart)收编。
+- **L24747** 双 y 轴(左轴=柱、右轴=线共用同一组网格线); 柱几何(v→高度)由库按 leftMax 计算,
+- **L24748** x 偏移/宽度属业务布局规则留在调用方 bars 回调; 系列按 rightAxis 缩放。
+- **L24753** (i, cx, gap) => [{ v, x, w, fill, rx=3, cls, opacity, attrs }] — v 按左轴
+- **L24754** [{ data, stroke, strokeWidth=2.5, polyAttrs, dots:{r=3, fill=stroke, attrs} }] — 按右轴
+- **L24755** (i, cx) => 文本|null
+- **L24786** 闭合符随有无 attrs 切换: (成员点 opacity=".8"/> 无空格)
+- **L24801** 暴露给 SGIS / Collection 库复用
+- **L24803** SGLVCharts 已整体上移至 PTW_HOST 之前（PTW_HOST 的 SGLVCharts/accent 成员会急切求值，
+- **L24804** 声明留在后段会命中 TDZ → ReferenceError → 主 IIFE 崩溃、UI 全不加载）。
+- **L24806** ==================== PTW_HOST 游戏数据浮窗桥接对象 ====================
+- **L24807** PTW = PlayTimeWindow，游戏数据浮窗框架（sglv-ptw-framework.lib.js）的唯一数据入口。
+- **L24809** 【设计约束 · 勿改】
+- **L24810** ① 本对象只做「转发」，不含任何业务逻辑 —— 主脚本借 PTW 实现的瘦身。
+- **L24811** ② SGIS 闭包能力一律经 SGLV_API 中转并用 `?.` + `typeof` 双重防御。
+- **L24812** 历史事故：getGameIconUrl(:19440) / xpPercent —— 均为裸引用他层闭包导致 ReferenceError。
+- **L24813** 本处所有 SGIS 来源均为可选调用，SGIS 闭包未就绪时返回 undefined 而非抛错。
+- **L24814** ③ services 层的取数函数**无内部限流保护**，Tab 库必须用 sglvSmartPool 约束并发 ≤3。
+- **L24815** ④ apiVersion 与框架库握手校验，不匹配即拒绝 init（框架侧降级提示）。
+- **L24816** ⑤ 新增 Tab 一律在此挂能力，禁止让 Tab 直连 SGLV_API 或主 IIFE 内部变量。
+- **L24817** ═══ v2.32.0 HLTB 索引加载器（发行年份 + 剧情时长）═══
+- **L24818** ⚠️ 刻意放在 PTW_HOST **之外**：PTW_HOST 只引用主 IIFE 内部定义的符号
+- **L24819** （框架纪律：桥接层不直接依赖 GM API）。GM_xmlhttpRequest / GM_getValue
+- **L24820** 在这里用是安全的 —— 主脚本全篇都是这么调的。
+- **L24821** PTW_HOST 内只做「hltb: PTW_HLTB」的暴露。
+- **L24824** v2.34.2 多源回落链：cdn.jsdelivr.net 在部分网络（如大陆）被阻断（SSL 握手失败），
+- **L24825** 而同仓镜像 fastly/gcore 通常可达。逐源用 manifest 探测，成功源固定给本次会话。
+- **L24826** GM 值 'sglv_hltb_base' 仍是最优先（用户显式换源/自建镜像）。
+- **L24834** [{ids:Int32Array, years:Int32Array, story:Float64Array}]
+- **L24835** 参考分布（人口基准）
+- **L24837** v2.34.2 部分成功诊断：missingShards=缺失分片序号；lastProbe=各源探测结果
+- **L24862** 逐源探测 manifest，返回 { base, manifest }；全失败抛出最后一次错误
+- **L24866** GM 显式配置排在最前；去重避免重复探测
+- **L24891** ① 探测可用源（v2.34.2：不再写死单一 CDN）
+- **L24894** ② 参考分布（失败不阻断主索引）
+- **L24901** 数据新鲜度提示：manifest.builtAt 是构建时刻，超过 30 天说明索引陈旧
+- **L24902** ⚠️ jsDelivr 对 @main 分支有最长 12h 的 CDN 缓存；索引更新后可能拉到旧版。
+- **L24903** 需要立即生效时把 GM 值 'sglv_hltb_base' 指向 commit SHA 或 tag 的固定 URL。
+- **L24910** ③ 并行拉取分片 + 失败片重试一轮（v2.34.2：部分成功不再全盘失败）
+- **L24914** 单片重试一次
+- **L24925** ⚠️ story 必须用 Float64Array，不能用 Float32Array：
+- **L24926** Float32 精度约 7 位有效数字，3.12 会被存成 3.119999885559082。
+- **L24927** 实测端到端 16,439/35,272 条与构建产物比对"不一致"（全是精度问题），
+- **L24928** 且 SCI 分档边界（如 0.35）会因此错档 → 必须保 float64。
+- **L24929** 内存代价：35,272 × 8B = 282KB，相对 141KB 可忽略。
+- **L24935** 缺失片的 appid 查询自然返回 null
+- **L24961** 分片键与构建脚本一致：shard = (appid >> 1) % 8
+- **L24962** ⚠️ Steam appid 99.90% 是偶数，用 appid % 8 会让一半分片永远为空。
+- **L24989** v2.34.2 部分成功诊断
+- **L24999** ==================== 一、数据访问（只读） ====================
+### L25001 – L26000
+
+- **L25000** ---- 主 IIFE 原生能力（直连，零风险）----
+- **L25001** getOwnedGames 语义修正——原实现返回未过滤的全库，
+- **L25002** 而 renderPlaydataTab / openGameDataWindow 都要按 show_family_shared
+- **L25003** 过滤后使用。Tab 库若直连全库，会与迁移前口径不一致（多算家庭共享游戏）。
+- **L25004** 改为返回「口径正确」的游戏集，并保留 rawOwnedGames 供需要全库的调用方。
+- **L25017** ---- 每日快照历史（数据层职责，留主脚本）----
+- **L25018** 与 familyCache 同理：Tab 库只调collect/load，不自行持久化，保持格式单点维护。
+- **L25020** 采集今日快照（跨日才写；并发去重；滚动 90 天）
+- **L25022** 读取原始历史 { v, days: { 'YYYY-MM-DD': { appid: minutes } } }
+- **L25024** 采样日键，升序（旧 → 新）
+- **L25028** 设置卡「清除历史」入口（同步重置内存镜像 + IDB）
+- **L25038** ---- v2.32.0 HLTB 索引（发行年份 + 剧情时长）----
+- **L25039** ⚠️ 刻意**不用 @resource**：索引文件尚未托管到 jsDelivr 时，@resource 拉取失败会
+- **L25040** 连带影响整个脚本的元数据解析。改走 GM_xmlhttpRequest 远程加载 + 失败静默降级，
+- **L25041** 「库分析」Tab 检测不到就整块隐藏。
+- **L25042** 配置：GM 值 'sglv_hltb_base' 可覆盖 CDN 根路径（便于自建镜像 / 换源）。
+- **L25043** 加载器实现见 PTW_HLTB（主 IIFE 顶层，PTW_HOST 只做暴露）
+- **L25048** ---- 总览 Tab 依赖（探测发现，原契约未登记）----
+- **L25053** ---- v2.32.0「游玩分析」Tab 依赖（原契约未登记，Tab 拿不到）----
+- **L25054** ① calcPlaytimeDist：时长分档 donut 的数据源（count ⇄ hours 双模）。
+- **L25055** 早已实现（:28137）但从未挂到 host → Tab 库无法调用，一直是「写了没用」。
+- **L25057** ② isDlc：库分析/潜力清单算「大型游戏数」必须用它过滤 DLC，
+- **L25058** 否则与 computePlaytimeStats 的口径不一致（后者内部已过滤）。
+- **L25059** 挂在 SGLV_API 上（:22700），此前 PTW 侧够不着。
+- **L25061** ③ computeInsightData：5 维画像（收藏广度/沉浸深度/完成度/偏好多样性/活跃度）
+- **L25062** + 玩家画像（类型/稀有度/标签）。走 getBizCached 持久缓存，避免每次重算。
+- **L25065** ---- 家庭成员缓存（数据层职责，留在主脚本；Tab 库只调 load/save/isStale）----
+- **L25066** 设计：避免 Tab 库各自实现持久化，保持缓存格式单点维护。
+- **L25074** ---- 家庭组持久化读写 ----
+- **L25075** ⚠️ 修复的真实缺陷：sglv-ptw-tab-family 的 requires 声明了 'storage'，
+- **L25076** 但 PTW_HOST 从未挂出 storage → H.storage 为 undefined，
+- **L25077** Tab 内 `H.storage.getFamilyInfo()` 抛 TypeError。
+- **L25078** 由于该调用在 async loadFamily 里且被 try/catch 包裹，
+- **L25079** 冒烟的同步断言抓不到 → 家庭对比 Tab 一直静默空白（家庭组数据永远拉不到）。
+- **L25080** 这里按最小必要面挂出：Tab 只用到这3 个方法，不整体暴露 storage。
+- **L25086** 带 access_token 的家庭组实时拉取（fetchFamilyInfo 本身需要 token 实参）
+- **L25089** ---- SGIS 闭包能力（经 SGLV_API 中转 + 防御）----
+- **L25110** ---- v2.37.0「库价行情」Tab 依赖：ITAD 批量价格原语（白名单代理）----
+- **L25111** ⚠️ 刻意**不挂整包 window.SGLVITAD**：
+- **L25112** ① 整包暴露会让 Tab 摸到 fetchPriceHistory（逐游戏 GET /games/history/v2）。
+- **L25113** 对 2000 款库逐个拉历史既慢又必然撞 ITAD 限额（5 分钟 1000 次）——
+- **L25114** 库价行情的曲线一律靠「每天批量扫一次全库 → 本地日快照」自累积。
+- **L25115** ② 这里只代理两个**批量**端点 + 能力自检，Tab 拿不到逐游戏接口。
+- **L25116** ⚠️ 这几个成员在 ITAD 库未加载时**依然存在**（available() 返回 false / 返回空结果），
+- **L25117** 所以 Tab 能正常注册并给出「价格服务不可用」的明确说明，而不是整页签凭空消失。
+- **L25118** （若挂进 requires 且库缺失 → Tab 按钮不渲染，用户完全无从判断发生了什么。）
+- **L25132** ---- v2.37.0 Steam 区域探测（cookie steamCountry，缺失回落 CN）----
+- **L25133** 主脚本内已有两处同源的内联 cookie 读取（入库趋势 / 价值统计）；
+- **L25134** 这里挂成 host 能力，避免 Tab 自己摸 document.cookie（沙箱内不存在）。
+- **L25141** 徽章 / 卡牌
+- **L25142** 修复「配置了 API Key 仍提示需要 Key」——fetchUserBadges(steamId) 需要
+- **L25143** steamId 实参，原桥接无参调用 → !steamId 恒返回 null → 价值 Tab 恒走无 Key 分支
+- **L25146** 契约修正：底层 fetchBadgeMarkets(appIds, opts) 首行即 appIds.slice(0, maxApps)，
+- **L25147** 只接受数组；原桥接参数名单写 appId，直传单值会抛 TypeError。
+- **L25148** 这里做双向兼容归一：单值包成数组，数组透传，缺省值返回 {}。
+- **L25156** 社交 / 玩法数据
+- **L25163** ---- v2.47.0 批C：ACH_REAL / ACH_META 只读桥（打通「三套烟囱」）----
+- **L25164** 主面板免 key 抓的 851+ 款全库成就（IDB），此前 PTW_HOST 完全没暴露 →
+- **L25165** 成就 Tab 只能走 WebAPI（需 key），没 key 用户整个 Tab 空态。
+- **L25166** 只读面：summary/deep/detail/defOf/iconUrl + tierOf 口径统一（五档）；
+- **L25167** 唯一写动作 refreshOne（用户点击的逐款刷新，走既有 1 req/s 通路）。
+- **L25168** 绝不暴露 run/pending/clearAll——后台轮转与清库只属于主面板。
+- **L25180** ⚠️ 必须是 getter：ACH_PARSE 声明在 PTW_HOST 之后（主 IIFE 尾段），
+- **L25181** 立即求值会 TDZ（ReferenceError）—— verify-main-scope.js 守卫专抓这类引用
+- **L25185** ==================== 二、services（新增 Tab 自取数据） ====================
+- **L25186** ⚠️ 全部无内部限流保护 → Tab 库必须 sglvSmartPool 并发 ≤3
+- **L25187** ⚠️ 各源 TTL 建议见 ptw-host-contract.v1.json services.cache
+- **L25189** v2.42.2：原先用 fetchJson —— 它定义在 PTW_HLTB 子闭包内，
+- **L25190** PTW_HOST 所在作用域取不到 → ReferenceError（调用即炸）。
+- **L25191** 改用主闭包顶层的 sglvGmFetchRetry（= C.gmFetchJson），语义等价。
+- **L25215** ==================== 三、工具 ====================
+- **L25226** ---- 拼音搜索 ----
+- **L25227** 委托既有 sglv-pinyin.lib.js（@require），主脚本不重复实现查表逻辑。
+- **L25229** toPinyinAbbr(name) → 'csgo'（中文取首字母；英文/数字直通；空格标点保留）
+- **L25230** matchQuery(name, q) → 归一化后的「子串 OR 拼音首字母子串」双向匹配结果
+- **L25231** 库不可用时 matchQuery 退化为纯英文子串匹配（软降级，不阻断搜索）。
+- **L25238** 搜索统一入口：中文名 / 英文名 / 拼音首字母 三路匹配
+- **L25245** 拼音首字母匹配（如 "cs" 命中 "传送门"）
+- **L25251** ==================== 四、主题 ====================
+- **L25257** ==================== 五、能力自检 ====================
+- **L25258**
+
+  ```
+  *
+   * Tab 库注册与用户排障共用。列出 PTW_HOST 全部成员的值类型，
+   * 值为 function 的标记 `fn`，SGIS 来源标记 `sgis`（可能为 undefined）。
+   
+  ```
+- **L25268** 读取成员值加防御——任何成员命中 TDZ / 抛错时标记 unavailable，
+- **L25269** 不允许诊断函数自身炸掉主 IIFE（历史事故：PT_HISTORY_DAYS TDZ）
+- **L25282** ---- 能力探测（供框架与设置面板诊断）----
+- **L25286** ---- 框架库握手（起 window.SGLVPTW 存在）----
+- **L25298** 回写握手结果，供 SGIS / 设置面板判定浮窗可用性（无法访问本闭包 _ptwReady）
+- **L25301** 浮窗隐藏「总览」Tab——内容与主面板「游玩数据」页完全重复
+- **L25302** （两者共用 SGLVPTW.mountInto('overview') 同一份渲染实现，库仍需 @require 加载）。
+- **L25303** hideTab 只影响浮窗 Tab 栏与 view 恢复，mountInto 主面板路径不受影响。
+- **L25310** 隐藏失败不阻断
+- **L25312** PTW 面板标题/状态图标尺寸约束（覆盖层，随主脚本走）——
+- **L25313** ICONS 系列 SVG 仅有 viewBox 无 width/height，默认 width:100% 撑满整行；
+- **L25314** 除总览 Tab（复用 .sglv-playtime-section-title，共享 CSS 已约束）外，
+- **L25315** 其余 Tab 库的面板标题类均无 svg 尺寸规则 → 成就/价格/价值/足迹/日历/家庭图标全部炸开。
+- **L25316** 此处统一约束；stroke/fill 等外观属性已内联在 ICONS 的 ${_S} 中，无需重复声明。
+- **L25317** ★v2.42.0 补 .sglv-pt-quote-panel-title：库价行情 Tab（v2.37.0 新增）建好后没被加进这份名单，
+- **L25318** 结果曲线面板标题的折线图标被撑成 691×691（实测），整块版面变成一条巨大的「M」。
+- **L25319** ——新 Tab 上线时，记得把它的面板标题类补进这份名单。
+- **L25364** 样式失败不阻断功能
+- **L25366** ---- 降级路径：框架缺失时给用户明确提示，绝不静默白屏 ----
+- **L25367** 背景：受限网络下 @require 可能静默失败导致功能整体不可用且无任何提示。
+- **L25368** 此处保证「功能不可用」时用户一定看得到原因与处置方法。
+- **L25370** 拆出 ptwFallbackHtml() 供主面板「游玩数据」Tab 内联复用——
+- **L25371** showPtwFallback 是模态卡片形态，不适合塞进 Tab 面板。
+- **L25426** 降级再失败则静默，不阻塞主流程
+- **L25429** 延迟到 DOM 就绪后再提示，避免过早插入被后续 DOM 操作覆盖
+- **L25442** 修复 Steam 客户端中"测试 ITAD 连接"报
+- **L25443** ❌ 连接失败: Cannot read properties of undefined (reading 'match')
+- **L25444** 根因链: ① Steam 客户端 CEF 环境下 GM_xmlhttpRequest 网络层失败(浏览器正常)；
+- **L25445** ② SGLVCore.gmFetchJson 的 onerror(err) 在重试耗尽后 reject(err)——err 是 GM 传入的
+- **L25446** 原始响应/事件对象，没有 .message 属性；
+- **L25447** ③ SGLVITAD.testConnection 的 catch 里 e.message.match(/HTTP (\d+)/) 对 undefined 调
+- **L25448** .match 抛 TypeError，其消息被外层 catch 显示为上述报错。
+- **L25449** 修复两处（均在主脚本内做，覆盖层方式，不改 @require 库文件）：
+- **L25450** A) 包装 SGLVCore.gmFetchJson：任何非 Error 拒绝值归一化为带 message 的 Error（全局受益）；
+- **L25451** B) 主脚本侧 _sglvItadTestConnection：GM 网络层失败时用原生 fetch 直连兜底
+- **L25452** （ITAD API 返回 Access-Control-Allow-Origin: *，页面上下文 fetch 可用）。
+- **L25475** 包装失败不影响原链路
+- **L25482** GM 网络层不可用/网络错误 → 原生 fetch 直连 ITAD 兜底（Steam 客户端 CEF 场景）
+- **L25502** ==================== UI 构建 ====================
+- **L25505** 导航栏二级菜单构建器（修复"游戏收藏二级菜单无法打开" + 新增「游戏数据」入口）
+- **L25506** ——从 initUI 抽出为独立函数, 便于 vm 执行级回归(见单测 H 组)。
+- **L25507** 对齐 Steam 原生下拉——取消 ▾ 箭头开关,「游戏库」悬停展开、点击直接打开主浮窗,
+- **L25508** 菜单三项竖排(打开面板 / 游戏收藏 / 游戏数据), 首项 is-active 选中高亮, 停靠锚点仍是 fab。
+- **L25509** 历史坑: ① 纯 CSS :hover 下拉在触屏/Steam 客户端 CEF 无 hover 不可达, fab 无下拉箭头零可供性;
+- **L25510** ② 降级分支 style.cssText 的 position:fixed 被共享库 .sglv-menu-wrap{position:relative!important}
+- **L25511** 覆盖(stylesheet !important 胜 inline), 社区页菜单被钉在文档流末尾"打不开";
+- **L25512** ③ 箭头作为独立 .menuitem 受 Steam float:left 影响换行堆到 fab 上方, 且与菜单割裂。
+- **L25513** 方案: 有 hover 时「游戏库」点击直接 togglePanel, 悬停才展开菜单(打开有短延迟, 离开有宽限,
+- **L25514** 避免划过导航栏闪一下、或还没移到选项就收起); 无 hover(触屏/Steam 客户端 CEF)仍点击开合。
+- **L25515** 展开时子菜单 position:fixed 停靠到 fab 下方(滚动 rAF 节流重定位, resize 关闭);
+- **L25516** 外点/Esc/移出关闭; 降级分支改走 .sglv-menu-fixed class(class 选择器可与 !important 同权竞争)。
+- **L25517** 返回 menuWrap, 由调用方插入 supernav 或 body(本函数内已按 .supernav_container 是否存在自分流)。
+- **L25527** 不用 title：原生提示会盖在第一项「打开游戏库」上，鼠标追过去时菜单已经收起
+- **L25531** 二级菜单 —— 「打开游戏库面板 / 游戏收藏 / 游戏数据」三项竖排。
+- **L25532** 变更(对齐 Steam 原生下拉):① 取消 ▾ 箭头开关, 「游戏库」悬停开合、点击进主浮窗,
+- **L25533** 箭头曾因 Steam .menuitem{float:left} 换行堆到「游戏库」上方且与菜单割裂;
+- **L25534** ② 面板入口从 fab 移入菜单首项(带 is-active 选中高亮), 取消箭头后仍可一键开面板;
+- **L25535** ③ 停靠锚点仍是 fab(游戏库), 子菜单恒在其正下方。
+- **L25539** 首项: 打开游戏库面板(原先由 fab 点击承担, 取消箭头后迁入菜单, 默认选中高亮)
+- **L25559** 点击接管后 hover 不再自动收起子菜单, 菜单项点击需显式关闭
+- **L25561** 点击链路异常可见化——此前任何运行时错误只进控制台,用户感知为"点击无反应"。
+- **L25562** 握手失败(库已加载但 apiVersion 不匹配)时 Host 未注入,toggleCollection 渲染面板必然抛
+- **L25563** TypeError,统一在入口兜住并给出可操作的提示(模块状态+版本号),不再依赖用户开控制台排查。
+- **L25588** 「游戏数据」——位于游戏收藏下方, 点击直接打开全部游戏排行全屏浮窗
+- **L25589** (全部游戏 / 家庭对比 / 入库月历三 Tab), 无需先开面板再切游玩数据 Tab。
+- **L25604** 「游戏库」：有 hover 时点击直接进主浮窗，悬停才出菜单。
+- **L25605** 子菜单是 position:fixed，和按钮之间有一条缝；指针穿过缝时不算还在 menuWrap 里，
+- **L25606** 立刻 mouseleave 收起就是「还没点到就消失」。打开稍等一下，离开再留一段宽限，
+- **L25607** 移进菜单（含 ::before 热区）就取消收起。
+- **L25640** 无 hover 时点击仍负责开合，否则触屏进不了「游戏收藏 / 游戏数据」
+- **L25656** 停靠: 子菜单 position:fixed 到 fab 正下方——摆脱 Steam 头部/面板祖先 overflow:hidden
+- **L25657** 裁剪(共享库 absolute 定位在降级浮浮场景会被裁)。坐标经 CSS 自定义属性传值,
+- **L25658** 避开共享库 top/left 的 !important(CSS_MENU 内 var 供值 + !important 留样式表侧)。
+- **L25660** 锚点 = 游戏库(fab)本身, 子菜单因此恒停靠在「游戏库」正下方(而非 ▾ 或菜单容器右缘)。
+- **L25661** fab 尚未参与布局时(首帧 / 祖先 display:none)矩形全 0, 退回 menuWrap 自身矩形,
+- **L25662** 避免 --sglv-sub-* 拿到 0 把子菜单钉到视口左上角——即"加载位置有问题"的兜底。
+- **L25679** 页面滚动时子菜单跟着 fab 走(rAF 节流; passive 不阻塞滚动)
+- **L25685** 视口变化时停靠几何失效, 直接关闭避免错位
+- **L25687** 外点 / Esc 关闭（menuWrap.contains 在测试桩上不存在, 可选链兜底）
+- **L25695** 客服锚点：旧商店头走 .supernav_container；愿望单等 React 头没有这个节点，
+- **L25696** 顶栏是 nav > ul 里的 help.steampowered.com 链接（页脚「联系客服」和折叠菜单要排除）。
+- **L25811** 头部还没出来时先挂浮动按钮，避免入口消失；挂上后由 seatMenu 挪到客服后面。
+- **L25824** 主题热切换——CSS 即时生效,已渲染的 SVG 图表/条件色需重渲染取新主题色板;
+- **L25825** 设置视图打开时跳过（保存流程自身持有 DOM 引用,且设置界面随 CSS 已即时换肤）
+- **L25831** 库存展示按钮 + 二级菜单（游戏收藏 / 游戏数据）——插入到全局导航栏"客服"后方
+- **L25843** 页头紧凑化——移除"游戏库"标题，保留最左侧 Steam 图标作为品牌标识，tabs 移入 header 内部（参考 steam-friend-manager sfd-tab-bar 风格）
+- **L25844** tab 菜单紧凑化 + 愿望单 tab 右侧加入全局搜索框（中文/拼音缩写/英文子串匹配）
+- **L25878** v2.23.1: 注册 SGLVCoverFallback 全局 error 委托——data-sglv-cover 属性的 <img>
+- **L25879** 出错时由 lib 接管降级链(4 CDN → steamui hash → appdetails API → SVG placeholder),
+- **L25880** 覆盖所有 tab（owned/showcase/wishlist/cloudsave/...）和未来新增视图
+- **L25882** header 整行作为拖动手柄（参考 steam-friend-manager makeDraggable）
+- **L25889** 设置已集成进主面板——再点一次可退出设置视图
+- **L25893** 心型按钮 → 打开游戏收藏浮窗
+- **L25894** 同子菜单项——握手/异常可见化(见 collectionLink 点击处注释)
+- **L25909** ★v2.36.0 导出合并为一个下拉菜单（原 CSV/JSON 两个文本按钮）+ 新增数据分析直达入口
+- **L25944** 数据分析按钮——直达「游戏数据分析」全屏浮窗（库未加载时 toast 引导，与导航菜单同口径）
+- **L25952** 统一使用 switchToTab
+- **L25957** 绑定全局游戏搜索框事件（输入防抖/键盘导航/外部点击关闭/清除按钮）
+- **L25959** 首次绑定时也构建一次搜索索引（已有缓存的情况下,UI 即可用）
+- **L25964** 供侧边栏 KPI 卡片跨模块打开游戏库浮窗
+- **L25965** 注册到 addDisposer 确保卸载时清理，避免内存泄漏
+- **L25970** 监听 SGIS 侧边栏触发的事件, 支持跳转指定 tab
+- **L25975** 统一使用 switchToTab (内含 DOM 存在性检查)
+- **L25983** 加载缓存（GM_getValue 同步读取，体积小，不阻塞绘制）
+- **L25989** v2.9.51: 缓存恢复,索引需要重建
+- **L25990** 同步从 PCC IDB 预热已计算的 KPI 结果到 _computedCache
+- **L25991** 旧逻辑 clearComputedCache 把所有缓存清空,下次开面板全量重算(每次)
+- **L25992** 新逻辑 hydrateComputedCache 把已持久化的计算结果(年度统计/家庭组/insight 等)从 IDB 同步填充
+- **L25993** 启动时 IDB.loadAll 已完成,内存镜像 _mem 可用
+- **L25996** 首次使用/无缓存:确保缓存清空
+### L26001 – L27000
+
+- **L26000** DLC 数据库同步预加载延迟到下一事件循环，确保菜单入口优先渲染
+- **L26001** DLC 缓存体积较大（数万条），同步 JSON.parse 会阻塞浏览器首次绘制
+- **L26005** 异步加载游戏系列数据（game_series.json），合并到系列分类数据库
+- **L26006** 同时拉取 steam_vediogame_selected.json，作为"互动影游"系列并入同一管线
+- **L26008** 异步加载供应商数据远程版本检查（覆盖 @resource GAME_DB）
+- **L26011** v2.45.0：不再有「首次未配置 API Key」的开场引导卡片 ——
+- **L26012** 配置 Key 必须由用户在「需要它的功能」上主动触发，并先看到用途与风险说明（见 _openApiKeyConsent）。
+- **L26013** 页面加载阶段保持零打扰：不弹窗、不引导、不加载。
+- **L26025** renderBody 包裹 try-catch，渲染失败不阻断面板打开
+- **L26027** 展柜预热 — 面板打开时后台预取展柜数据，用户点击展柜标签时即可秒开
+- **L26028** ignore
+- **L26031** 展柜预热 — 在后台静默预取展柜数据并写入持久化缓存
+- **L26032** 不阻塞当前标签页渲染，仅在后台完成数据获取
+- **L26035** 无游戏库数据时不预热
+- **L26038** 异步预取，不阻塞 UI
+- **L26042** 先检查持久化缓存是否仍然有效
+- **L26045** 缓存有效，跳过预取，仅恢复内存缓存
+- **L26054** 与标签页渲染共享 in-flight 抓取,避免重复网络请求
+- **L26060** 失败仅复位 preheating,允许下次 openPanel 重试预热
+- **L26061** (旧实现失败后置 preheated=true,本 session 内永久跳过预热)
+- **L26067** 展柜数据 in-flight Promise 共享 — 预热与标签页渲染复用同一次抓取
+- **L26068** (Profile/成就/最近游玩/徽章),并发进入时只发一轮网络请求;结算后清空槽位允许重试
+- **L26103** 清理搜索/详情浮窗状态,防止面板重开后浮窗残留 + 监听器泄漏 + 防抖 timer 泄漏
+- **L26104** 关闭详情浮窗 + 移除 _detailEscHandler + 递增 _detailToken 使在途请求失效
+- **L26105** 关闭搜索下拉 + 重置聚焦索引
+- **L26106** 取消 pending 防抖 timer
+- **L26109** 同步关闭"全部游戏排行"全屏浮窗，避免面板关闭后浮窗残留（含 ESC 监听泄漏）
+- **L26114** 允许拖动面板（参考 steam-friend-manager makeDraggable）
+- **L26115** 用 !important 覆盖 shared CSS 中 sglv-panel 的 top/left 定位，
+- **L26116** 否则拖动后内联 top 会被样式表压制，导致窗口只能左右移动、无法上下移动。
+- **L26121** 忽略按钮 / 链接 / 输入控件 / label 上的 mousedown，避免与 tab/操作按钮冲突
+- **L26154** ==================== 真实成就数据层（S1）====================
+- **L26155** 通路：GET https://steamcommunity.com/profiles/<steamid>/achievements/<appid>?l=schinese
+- **L26156** → <script type="application/json" id="valve-ssr-data">
+- **L26157** → renderContext.queryData（多数页面是**字符串**，必须二次 JSON.parse）
+- **L26158** → queries[] 三条：schema / user_achievements / globalpercentages
+- **L26160** 实测口径（2026-10-25，勿凭印象改）：
+- **L26161** ① 三条 query **全部**以 internal_key（数字）为键；api_name 只存在于 schema。
+- **L26162** 必须先建 internal_key → api_name 映射，映射不上的点直接丢弃（绝不拿 internal_key 冒充主键）。
+- **L26163** ② user_achievements.achievements 的 value 形如 {internal_key, unlocked, unlock_time}，
+- **L26164** 字段是 unlocked / unlock_time（秒），不是 achieved / unlocktime；且只列已解锁项。
+- **L26165** ③ schema.archived 的成就必须从完成率分母剔除，否则「100% 完成」永远差几个。
+- **L26166** ④ user_achievements 整条 query 缺失 = 成就私密（unknown）；存在但为空 = 真的 0 解锁。
+- **L26167** unknown 绝不参与任何均值（unknown ≠ 0）。
+- **L26168** ⑤ 体积与成就数成正比：Portal 2（51 条）≈517KB，Wallpaper Engine（4096 条）≈2.0MB。
+- **L26169** 所以必须限速；已落库的条目永久保留（只增不减、永不过期），只补没同步过的游戏。
+- **L26170** ⑥ 部分游戏 schema 没有 name / description（如 NEW_ACHIEVEMENT_1_0），回退用 api_name。
+- **L26171** ⑦ ★ schema 的 queryKey kind 实测是 "**schema_v2**"（2026-11-06 真实 steamcommunity），
+- **L26172** 不再是 "schema" —— 定位靠 kindMatches（严格相等会永远 no-schema，整条链路失效）。
+- **L26175** 真实成就模块（S1 数据层 + S2 完美墙 / S3 稀有收藏 / S4 缺口 / S5 详情弹窗）
+- **L26176** 这一段被 test-scripts/build-preview.js 原样抽到本地预览页做视觉验证，保持自包含：
+- **L26177** 只依赖 esc / isZh / state / showToast / _formatAchTime / nsKey / sglvIDB / C / getActiveSteamId / getStatFilteredGames
+- **L26178** ⚠️ 这里的 sglvIDB / C 是**主 IIFE** 的绑定（sglvIDB = C.IDB）。
+- **L26179** 收藏模块 IIFE 里那个 _C 在这里不可见 —— 之前成就层误用 _C，导致数据层整体静默失效。
+- **L26180** 全球完成率低于此值算「稀有成就」
+- **L26181** 完美墙 / 缺口榜的最低成就数门槛。
+- **L26182** 不加这道闸，只有 1~2 个成就的小品游戏会把「差 1 个就完美」刷成噪音
+- **L26183** （实测 400 款里有 0/1、0/2 这种条目），而且它们和「51 个全解锁」混排会严重稀释价值感。
+- **L26184** 只影响墙和缺口榜，不影响 KPI 的 defs / unlocked / 稀有度分布。
+- **L26187** ---- 纯解析层：无外部依赖，可独立单测 ----
+- **L26191** ⚠️ 数字口径纪律：未知 ≠ 0
+- **L26192** Number(null) === 0 —— 若把「全球完成率未知」读成 0，tierOf(0) 会判成 mythic（<1%），
+- **L26193** 即「未知」被当成「全球 0% 拿到」的最稀有档。
+- **L26194** 所有 pct 读取一律走 numOrNull()：非数字 / null / 负数 / >100 → null（unknown）。
+- **L26202** ⚠️ 时间单位纪律：库内一律【毫秒】
+- **L26203** Steam SSR 的 user_achievements.unlock_time 是【秒】，而快照导入与内部缓存是【毫秒】。
+- **L26204** 历史上 parsePage 把秒原样写进 items[3]，UI 五处消费点全按毫秒读 →
+- **L26205** 实时抓来的成就显示 1970-01-22、相对时间「20736天前」、NEW 标签永不触发；
+- **L26206** 快照导入后日期正常、重新同步又变 1970（两条路写进同一份 IDB）。
+- **L26208** 归一用【量级判别】而非来源标记：存量 IDB 里两种单位混存，只有量级能区分。
+- **L26209** 阈值 1e11 —— 现在约 1.8e9 秒 / 1.8e12 毫秒；< 1e11 的毫秒值落在 1973 年之前（Steam 不可能有），
+- **L26210** ≥ 1e11 的秒值落在 5138 年（也不可能）。故该判别是安全的。
+- **L26212** 2000-01-01 之前的「解锁时间」不可信（Steam 成就体系 2007 年才上线）——
+- **L26213** 借鉴 Achievement Engine 的 946684800 阈值：脏时间直接归 0，绝不冒充真实解锁日期。
+- **L26223** 从整页 HTML 里取 SSR 数据对象；失败返回 null
+- **L26231** renderContext.queryData 可能是对象也可能是字符串（字符串需二次 parse）
+- **L26241** 兼容 payload 放在 queryData 或 state.data 两种形态
+- **L26249** queryKey 的 kind 段匹配
+- **L26251** ★ Valve 会给 queryKey 加版本后缀 —— 实测（2026-11-06，真实 steamcommunity）：
+- **L26252** 成就 schema 的 kind 从 "schema" 改成了 "**schema_v2**"。
+- **L26253** 原来用 `k[2] !== kind` 严格相等 → 每页都判 no-schema
+- **L26254** → defs 为空 → no-defs，整条 SSR 成就采集链路失效。
+- **L26256** 规则：精确匹配优先；只有 schema 家族接受 `schema` / `schema_vN`。
+- **L26257** 不做「前缀通配」—— user_achievements / globalpercentages 一旦被误配，
+- **L26258** 会把别的 appid 或别的数据类型当成 schema 写库。
+- **L26259** 同一套算法（kindMatches）在本仓另一处已跑通的成就采集器里也有，
+- **L26260** 跨仓出处见 README 的 v2.45.2 条目；此处不复述那个名字 ——
+- **L26261** 主脚本里不许出现任何指向自建数据中心的字样（test/sglv-apikey-consent.test.js 静态守卫）。
+- **L26270** 按 ["achievements", appid, kind] 定位 query
+- **L26285** 解析一页 → 精简切片。items 每项：[apiName, name, unlocked(0/1), unlockAt, pct(-1=缺), flags]
+- **L26286** flags: bit0 = hidden, bit1 = archived
+- **L26298** schema.groups 实测是数组；user_achievements.groups 是对象，这里只吃数组/对象两种防御
+- **L26310** 主键是 api_name，缺了跳过（绝不拿 internal_key 顶）
+- **L26311** 去重，防同 apiname 跨组重复
+- **L26319** v2.47.0：SSR schema 本来就带描述与图标（同源采集器一直有取），
+- **L26320** 此前解析时直接丢弃 → 全链路拿不到成就图标/描述。补上 = 0 新增请求。
+- **L26331** 全球完成率：key 是 internal_key，必须经 schema 映射
+- **L26338** 映射不上就放弃（不猜）
+- **L26344** 用户解锁：query 缺失 = 私密
+- **L26357** 映射不上就不认（宁少不错）
+- **L26358** unlock_time 是【秒】→ 统一归一成【毫秒】（v2.44.0：修「实时抓来的成就日期显示 1970」）
+- **L26373** v2.47.0：定义与状态分离 —— items 六槽形状不动，图标/描述按游戏共享存 defs 映射。
+- **L26374** 只收有内容的条目（多数游戏描述齐全，图标几乎必有），空定义不占存储。
+- **L26384** 含 archived
+- **L26393** 汇总多款游戏 → KPI。unknown 单独计数，不进 unlocked / rate / perfect
+- **L26395** ⚠️ v2.44.0：分母口径收敛到 computeItemsStats()（与 analyze() 共用同一份真源）。
+- **L26396** 历史问题：summarize() 与 analyze() 各自实现了一遍「从 items 重算分母、剔 archived」，
+- **L26397** 两处同源却不同步 —— 改一处忘一处就会原样重现「KPI 说完美 6、完美墙上只有 0」。
+- **L26398** 现在分母/分子/稀有度/未评级/通关日期全部收敛到一个纯函数，两处共用，不再各算一遍。
+- **L26411** 老数据没有 items 明细：只能用存储字段兜底
+- **L26431** ---- 单一分母口径（v2.44.0 新增）：KPI 与派生视图的唯一真源 ----
+- **L26432** 分母 = 非 archived 的有效成就数；分子 = 其中已解锁数。
+- **L26433** 绝不直接用 r.activeTotal / r.unlocked —— 那两个字段会把 archived 算进去
+- **L26434** （老数据 / 快照导入），于是 KPI 说「完美 6」而完美墙上只有 0。
+- **L26435** items 缺失的老数据由 summarize() / analyze() 各自回退到存储字段。
+- **L26446** v2.47.0：未来时间（客户端时钟错乱 / 脏数据）不当通关日期 ——
+- **L26447** 否则 completedAt 取 max 会被一条脏未来值顶到未来，通关日期悄悄失真。
+- **L26451** archived 不进任何统计
+- **L26458** 通关日期 = 最后一个已解锁成就的解锁时间（未来时间不可信，跳过）
+- **L26464** unknown ≠ 0：单列，不并进 common
+- **L26489** ---- 稀有度分桶（S3）：按全球完成率切五档 ----
+- **L26490** 阈值语义是「上一档上界」，判定用 pct < max；pct 未知(-1) 返回 null，
+- **L26491** 绝不并进 common（unknown ≠ 常见，否则稀有度分布会系统性偏高）。
+- **L26502** ⚠️ 必须走 numOrNull：Number(null) === 0，会把「未知」判成 mythic（<1%），
+- **L26503** 即「全球完成率未知」被当成「全球 0% 拿到」的最稀有档。
+- **L26510** 深度分析（S2 完美墙 / S3 收藏 / S4 缺口）：一次扫描出全部派生视图
+- **L26511** nameOf: appid → 游戏名（名册在数据层，解析层不碰）
+- **L26518** v2.44.0 新增派生字段：未评级数 / 已通关款数 / 最近通关时间
+- **L26521** v2.47.0：全库全球保守分位（中位口径，带截至时间）
+- **L26527** 所有已解锁且 pct 已知的条目 → 「最稀有收藏」
+- **L26528** 所有未解锁且 pct ≥ 60 的条目 → 「大家都拿了你没拿」
+- **L26529** v2.47.0：未解锁且 pct < 1 → 「最难啃」（先别碰）
+- **L26530** 所有已解锁且有解锁时间的条目 → 「最近解锁」（v2.44.0：真实时间，非合成时间）
+- **L26538** 私密：整款跳过，不参与任何派生统计，但【要记账】——
+- **L26539** v2.44.0 左栏新增「成就私密」导航项，用户需要知道有多少款是私密的。
+- **L26545** v2.47.0：定义映射（图标/描述，按游戏共享）—— 池子条目逐条带上，UI 直接消费
+- **L26549** ⚠️ 分母/分子/稀有度/未评级/通关日期 —— 一律走单一口径（与 summarize() 共用）
+- **L26550** 两处各算一遍是历史上「KPI 说完美 6、完美墙上只有 0」那个 bug 的复发路径。
+- **L26554** 分桶与猎手权重也从 st 取（避免同一份数据被算两遍、口径漂移）
+- **L26563** 两个池子要逐条明细（稀有收藏 / 缺口榜），仍走一次轻量扫描
+- **L26564** v2.47.0：临门一脚逐条标注（缺的是白送还是硬骨头）
+- **L26567** archived 不进分母
+- **L26581** v2.47.0：「最难啃」第三池 —— 全球 <1% 且未解锁（先别碰），与社交中心缺口三卡同口径
+- **L26586** v2.47.0：单款全球保守分位
+- **L26592** 通关日期（ms，0 = 未解锁过任何成就）
+- **L26593** null = pct 全未知（unknown ≠ 0）
+- **L26600** 小品游戏不上墙（见 ACH_WALL_MIN_ACTIVE 注释）
+- **L26603** v2.47.0：逐条标注缺的成就（按全球率降序 = 先易后难；未知 -1 垫底）
+- **L26609** 完美墙：最难的那个成就越稀有越值钱。pct 未知(-1) 排最后，
+- **L26610** 否则 -1 会小于任何真实百分比、被顶到榜首（unknown ≠ 最有价值）。
+- **L26617** v2.47.0：最难啃按 pct 升序（越稀有越靠前），与「最容易补」互为镜像
+- **L26620** 猎手指数：加权解锁分 / 理论满分，开方压到 0~100。
+- **L26621** 全「常见」≈14，全员「神话」=100 —— 用于横向比自己的收藏质量，不是绝对实力。
+- **L26628** 校验离线快照导入包（export-ach-seed.js 产出）。
+- **L26629** 逐条容错而不是整体拒绝：5 万条里混进几条脏数据不该让整包白导。
+- **L26630** items[i] = [apiName, name, unlocked(0/1), unlockAt(ms), pct(-1=缺), flags?]
+- **L26650** 没有 apiName 的条目直接丢：它是成就的唯一稳定主键，
+- **L26651** 用 internal_key 或名字顶替会在 schema 变更后对错行。
+- **L26658** pct 缺失必须落 -1（未知），不能落 0（0 是「几乎没人拿到」，语义完全不同）
+- **L26660** v2.47.0 修复：第 6 槽 flags（bit0 hidden / bit1 archived）此前被丢弃 ——
+- **L26661** 种子包明明带 hidden，导入后却全丢；archived 信息缺失还会让分母偏大。
+- **L26668** v2.47.0：种子 v2 可带定义映射（图标/描述）—— 逐条净化成纯字符串，脏字段不进库
+- **L26687** 存量迁移（v2.44.0）：把历史落库的【秒】值归一成【毫秒】。
+- **L26688** 只在值落在「秒量级」(< 1e11) 时才乘 1000 —— 已是毫秒的值原样返回，迁移幂等。
+- **L26689** 迁移脚本必须区分来源，**绝不能「一律乘 1000」**（会把已经正确的毫秒值再乘一次）。
+- **L26706** ---- v2.47.0：全球保守分位（移植自社交中心 Core 2.10.0，口径见 docs/sglv-achievement-upgrade-analysis-2026-11-19.md §3 P1-2）----
+- **L26707** 语义：你解锁了全球完成率 p% 的成就 ⇒ 你是那 p% 之一 ⇒ 位于前 p%，至少击败 (100−p)% 玩家。
+- **L26708** 单款取已解锁里最稀有一条（最保守下界）；全库取中位数。是占比表达，**不是排名**（Steam 不公布分母）。
+- **L26709** pct 未知 / archived 不参与（unknown ≠ 稀有）。时间单位：本库一律毫秒。
+- **L26740** 截至时间 = 贡献行里最旧的抓取时间（全球率会漂移，界面必须带「截至」）
+- **L26751** ---- v2.47.0：导出（规格对齐 Achievement Engine / 社交中心 2.10.0：BOM + CRLF + RFC4180）----
+- **L26754** 毫秒时间戳 → 'YYYY-MM-DD HH:mm'（本地时区）；无效/未解锁 → 空串（绝不输出 1970）
+- **L26764** RFC4180：含 " / , / CR / LF 的字段用 " 包裹且内部 " → ""
+- **L26776** 导出行过滤：私密/空行不进导出（unknown ≠ 0，导出去会冒充 0 解锁）；archived 剔除
+- **L26792** 逐成就 CSV（游戏字段重复）。★ BOM 开头 —— 否则中文 Excel 打开是乱码。
+- **L26814** 自包含 HTML（无外链、内联样式；每款一个 <section>，完美通关打 data-done="1"）
+- **L26881** ---- 数据层：IDB 存储 + 候选筛选 + 限速抓取 ----
+- **L26883** 每款一个 key：sglv_idb_achd_<appid>
+- **L26884** { [appid]: [ts, activeTotal, unlocked, unknown] }
+- **L26885** { [appid]: { count, ts } } — 失败重试计数（v2.44.0 落盘）
+- **L26886** 单位迁移标记（v2.44.0）
+- **L26887** 只抓玩满 2 小时的
+- **L26888** 1 req/s（页面 0.5MB~2MB，不能更密）
+- **L26889** 每轮上限（约 2 分钟）
+- **L26891** 单款失败上限，超了 24h 后再试
+- **L26896** IDB 内存镜像是否已 hydrate
+- **L26899** appid → { count, ts }（内存镜像，v2.44.0 起同步落盘到 IDB）
+- **L26902** ⚠️ 必须用 sglvIDB（= C.IDB），不能用 _C。
+- **L26903** _C 只在 window.SGLVCollection 模块 IIFE 里声明（收藏模块，主脚本 2906 行），
+- **L26904** 主 IIFE 根本没有这个名字 —— 引用未声明标识符会抛 ReferenceError，
+- **L26905** 被下面的 catch 吞掉 → idb() 恒为 null → 整个成就数据层静默失效：
+- **L26906** 界面 KPI 全 0、同步完也不落盘（看起来像"浏览器禁用了 IndexedDB"，其实是作用域写错）。
+- **L26910** ====== IndexedDB 可用性探测（真探一次，不看 API 在不在）========
+- **L26911** 为什么必须探：core lib 即使浏览器禁用了 IndexedDB 也会照样暴露 set/loadAll
+- **L26912** （内部降级成纯内存镜像），只判断「函数存不存在」→ 判定恒为 true，红字告警等于没有；
+- **L26913** 反过来按「函数不在」判 → 恒为 false，任何浏览器都会误报「浏览器禁用了 IndexedDB」。
+- **L26914** 这里开一个临时库做一次真实写→读，再删掉：能走通才算缓存可持久化。
+- **L26915** null=未知 / true=可持久化 / false=浏览器禁用
+- **L26918** ignore
+- **L26919** ignore
+- **L26932** ignore
+- **L26939** ignore
+- **L26979** 明细 key → appid 列表。以 IDB 里真实存在的明细键为准（而不是索引），
+- **L26980** 这样即使索引那一条写入被防抖丢掉，已抓到的游戏也照样能被读到、不会再重抓。
+- **L26995** 忽略，走索引兜底
+- **L26999** 索引写入是 O(n²)（每款重写一次整表），而且底层 IDB.set 对同一个 key 有
+### L27001 – L28000
+
+- **L27000** 「上一笔事务没结束就丢弃本次写入」的防抖。所以改成：内存里同步更新，
+- **L27001** 落盘节流合并；即使某次落盘被丢，下一次（或批次结束）也会补上。
+- **L27005** 未 hydrate 前 readIndex() 是空对象，这时候落盘会把已有索引整个冲掉
+- **L27009** ignore
+- **L27023** 必须先落到内存镜像上，下面才是在同一个对象上追加
+- **L27035** ---- 失败重试计数落盘（v2.44.0）----
+- **L27036** 历史上 _attempts 只在内存里，刷新页面即清 →「连续失败 3 次则 24h 内不再试」
+- **L27037** 这条规则跨页面完全失效，每次刷新都会把之前失败过的款重打一遍。
+- **L27038** 现在把计数写进 IDB，页面重开后依然生效。
+- **L27045** ignore
+- **L27064** ignore
+- **L27067** ---- 存量单位迁移（v2.44.0）：把历史落库的【秒】归一成【毫秒】----
+- **L27068** 背景：parsePage 曾把 Steam 的 unlock_time（秒）原样写进 items[3]，
+- **L27069** 而快照导入路径写的是毫秒 —— 同一份 IDB 里混存两种单位。
+- **L27070** UI 一律按毫秒消费 → 实时抓来的成就日期显示 1970-01-22、相对时间「20736天前」。
+- **L27071** 修法：按【量级】判别（< 1e11 = 秒），已是毫秒的原样保留 —— 迁移幂等，不碰正确数据。
+- **L27072** ⚠️ 绝不能「一律乘 1000」：那会把已经正确的毫秒值再乘一次。
+- **L27081** ignore
+- **L27097** ignore
+- **L27099** ignore
+- **L27109** 先写明细：明细是唯一数据源，索引只是「别再重抓」的加速表。
+- **L27110** 逐款立即写，关闭浮窗/中断时已抓到的一条都不会丢。
+- **L27115** IDB 写失败不影响主流程
+- **L27118** 页面被关闭 / 切到后台前把索引合并落盘（明细已逐款写过了）
+- **L27125** ignore
+- **L27128** ignore
+- **L27139** 汇总（带内存缓存，写库时失效）
+- **L27146** 深度分析（完美墙 / 稀有收藏 / 缺口）。同样缓存：一次遍历 800 款约 5 万条，
+- **L27147** 每次切标签都重算会明显卡顿。缓存与 summary 共用失效点。
+- **L27153** 名册取不到就用 App <id> 兜底
+- **L27158** 目标集：玩满 2 小时的游戏（按游玩时长降序，核心游戏优先）
+- **L27159** getStatFilteredGames 自身有缓存 → 用引用比较做二级缓存，避免每次渲染重排 8000 条
+- **L27180** 待抓：public 行维持永久缓存（只增不减，首屏一律先走缓存）；
+- **L27181** v2.47.0：unknown 行允许重抓（用户把成就隐私转公开后能看到数据），
+- **L27182** 但每款 24h 内最多重试一次 —— 否则每次进页面自动轮都会把全部私密款重打一遍。
+- **L27183** 单款主动刷新走 refreshOne()（用户动作，不受此限）。
+- **L27190** public：永久缓存
+- **L27191** unknown：24h 冷却
+- **L27204** 确保 IDB 内存镜像已 hydrate（幂等）。若早于启动时序调用，
+- **L27205** 读索引会拿到空对象 → 随后的读-改-写会把已有索引覆盖掉，所以写前必须等这一步。
+- **L27213** hydrate 之后**必须**让派生缓存失效：
+- **L27214** 首屏通常在 loadAll 完成之前就渲染过，那时 summarize()/analyze() 读到的是
+- **L27215** 「镜像还是空的」的快照，并把它缓存了下来。不失效的话，后续每一次渲染都会
+- **L27216** 命中这份空快照 —— 表现为「IDB 里明明有数据，面板却一直空白 / KPI 全 0」。
+- **L27219** v2.44.0：hydrate 之后补两件事 ——
+- **L27220** ① 恢复失败重试计数（原先只在内存，刷新即清 → 「24h 内不再试」跨页面失效）
+- **L27221** ② 一次性把历史落库的【秒】归一成【毫秒】（有标记，只跑一次）
+- **L27222** ignore
+- **L27223** ignore
+- **L27240** 同源通道：带 cookie、无 CORS，最快
+- **L27246** ignore
+- **L27262** 跨域通道（商店域）：走库里的 gmFetchText，已内置 429/5xx 退避
+- **L27264** 同 idb()：跨域抓取走主 IIFE 的 C（SGLVCore），不能用收藏模块里的 _C
+- **L27289** v2.47.0：定义映射（图标/描述）随明细落库，按游戏共享
+- **L27295** v2.47.0：单款主动刷新（用户动作）—— 已同步游戏的新解锁此前永远看不到，
+- **L27296** 现在 S5 弹窗 / PTW 成就 Tab 可以逐款重抓。1 请求/款，走既有 syncOne 通路。
+- **L27316** ignore
+- **L27322** 主循环：串行 + 限速 + 429 长退避 + 墙钟保护
+- **L27328** 同步占锁必须放在**第一个 await 之前**：否则两个入口（自动 kick + 手动点按钮）
+- **L27329** 会同时通过上面的检查，各抓一轮，请求直接翻倍。
+- **L27337** 写前必须保证索引已从 IDB 载入，否则会覆盖掉已有索引
+- **L27356** v2.44.0：重试计数落盘，刷新后「24h 内不再试」仍生效
+- **L27363** v2.44.0：重试计数落盘
+- **L27365** 限流：长退避后继续，且不计入失败配额（这是整站级，不是这一款的问题）
+- **L27373** 回调异常不影响抓取
+- **L27380** 批次结束（正常结束 / 中断 / 异常）都补一次索引落盘，
+- **L27381** 下一次进来只补没抓过的游戏，不会从 0 重来
+- **L27382** ignore
+- **L27388** 批量导入快照（跳过冷启动）。与 writeDetail 的区别：索引只写一次。
+- **L27389** 逐款写索引是 O(n²) —— 851 款 × 每款重写 40KB 索引对象，白扔 30MB 写入。
+- **L27396** 写前必须 hydrate：否则 readIndex() 拿到空对象，最后一次性写回会把已有索引整个冲掉
+- **L27407** v2.47.0：分母从 items 重算（剔 archived）—— 与 SSR 通路同口径。
+- **L27408** 旧版写死 activeTotal = items.length / archived: 0，种子游戏的完成率分母偏大。
+- **L27436** 危险操作：清空全部成就缓存（UI 里需二次确认）
+- **L27440** 以真实存在的明细键为准，连索引里漏记的孤儿明细一起清掉
+- **L27443** ignore
+- **L27445** ignore
+- **L27456** v2.44.0：存量单位迁移（秒→毫秒，手动可强制重跑）+ 明细导出（备份用）
+- **L27458** v2.47.0：单款主动刷新（新解锁可见）+ 导出三件套（CSV/HTML 纯函数在 ACH_PARSE）
+- **L27467** ---- v2.47.0：全球成就档案（通道 B，免 Key）----
+- **L27468** IPlayerService/GetGameAchievements/v1 —— 2026-11-19 实测不需要任何 key（假 key 也 200），
+- **L27469** 一次拿定义 + 本地化名 + 描述 + 图标文件名 + hidden + archived + 全球完成率（15~185KB/款）。
+- **L27470** ⚠️ 未文档化行为，Steam 随时可能收紧 → 失败即回退通道 A（只有 pct），绝不把链路押在它上面。
+- **L27471** 与 ACH_REAL 的 SSR 定义互补：SSR 覆盖已同步款（随同步顺带），通道 B 覆盖任意游戏（用户动作触发）。
+- **L27473** sglv_idb_achdef_<appid>
+- **L27474** 7 天共享缓存
+- **L27479** 同 ACH_REAL.idb() 纪律：走主 IIFE 的 C（SGLVCore），不能用收藏模块的 _C
+- **L27492** internal_name 即 api_name
+- **L27498** ★ 字符串（"12.9"）必须 Number()；空/缺 = 无数据 → -1，不能当 0
+- **L27516** 同步读缓存（不限 TTL —— 图标/描述是稳定定义，过期只影响全球率新鲜度，界面带 ts 展示）
+- **L27540** 内存镜像仍可用
+- **L27546** 本地化名全空（游戏无中文本地化）→ 回退 english 一次（仅全空时，避免逐条双请求）
+- **L27552** 保留 schinese 结果
+- **L27554** 空列表也缓存：该游戏无成就体系，别反复撞（source 与 count 一致）
+- **L27557** 通道 B 失败 → 回退通道 A（只有 pct，无名称/图标/描述，source 标降级）
+- **L27571** 两条通道都不可用
+- **L27584** 图标 URL 现算（只存文件名，不落 URL）：绝对 URL 原样；无扩展名补 .jpg
+- **L27598** ==================== 我的成就 — 全新质感炫彩 SVG 图标库 ====================
+- **L27599** 设计规范：80x80 viewBox · 圆形徽章风格 · 四层结构 (背景环 + 主渐变填充 + 内层高光 + 中央图标)
+- **L27600** 共享滤镜 ID 命名约定: ach-{key}-shadow / ach-{key}-main / ach-{key}-shine / ach-{key}-rim
+- **L27602** ===== 收藏家 — 紫色宝石盒 (紫蓝渐变) =====
+- **L27605** ===== 游戏大王 — 黄金王冠 (金黄橙红渐变) =====
+- **L27608** ===== 时钟 — 青色钟表 (青蓝渐变) =====
+- **L27611** ===== 沙漏 — 橙红沙漏 (橙红渐变) =====
+- **L27614** ===== 完美 — 绿色圆环 (翠绿渐变) =====
+- **L27617** ===== 奖杯 — 黄金奖杯 (金黄渐变) =====
+- **L27620** ===== 火焰 — 红橙烈焰 (橙红渐变) =====
+- **L27623** ===== 地球 — 青色地球 (青蓝渐变) =====
+- **L27626** ===== 朝阳 — 金黄旭日 (橙黄渐变) =====
+- **L27629** ===== 月亮 — 紫蓝夜空 (靛紫渐变) =====
+- **L27632** ===== 钻石 — 青色钻石 (青蓝渐变) =====
+- **L27635** ===== 红心 — 粉红心形 (粉红渐变) =====
+- **L27638** ===== 星星 — 金色星芒 (金黄渐变) =====
+- **L27641** ===== 盾牌 — 紫蓝盾牌 (靛紫渐变) =====
+- **L27644** ===== 火箭 — 紫粉火箭 (紫粉渐变) =====
+- **L27647** ===== 消费 — 蓝色礼盒 (蓝紫渐变 · 新增) =====
+- **L27650** ===== 社交 — 紫粉对话 (粉紫渐变 · 新增) =====
+- **L27653** ===== 探索 — 翠绿罗盘 (青绿渐变 · 新增) =====
+- **L27657** 成就稀有度元数据
+- **L27665** 成就分类元数据 (6 大分类)
+- **L27675** 成就定义 — 6 大分类 30+ 成就，含稀有度与成就点数
+- **L27676** metric 字段统一指向 _computeAchMetrics 返回的 key，简化判定逻辑
+- **L27678** ===== 收藏成就 (collector) — 游戏数量 =====
+- **L27685** ===== 时长成就 (playtime) — 总游戏时长 =====
+- **L27692** ===== 专精成就 (mastery) — 单游戏深度游玩 =====
+- **L27699** ===== 多元成就 (diversity) — 游戏覆盖面 =====
+- **L27706** ===== 忠诚成就 (loyalty) — 数据完整度与家庭组 =====
+- **L27711** ===== 特殊成就 (special) — 复合里程碑 =====
+- **L27718** 成就解锁缓存 key (GM_setValue 持久化)
+- **L27721** 读取已解锁成就缓存 { achId: unlockTimestamp }
+- **L27732** 写入已解锁成就缓存 (新增解锁时追加时间戳)
+- **L27739** 统一计算成就指标 — 一次遍历，所有 metric 集中产出
+- **L27748** 100h = 6000min
+- **L27749** 500h = 30000min
+- **L27750** 1000h = 60000min
+- **L27767** 计算用户成就数据 — 统一 metrics + 缓存解锁时间戳
+- **L27780** 解锁时间戳：新解锁则记录当前时间
+- **L27795** 清理已不再解锁的缓存条目（游戏被移除等边界情况）
+- **L27808** 格式化解锁时间
+- **L27811** v2.47.0：未来时间不可信（脏数据）—— 不显示未来日期，与 computeItemsStats 的钳制同口径
+- **L27820** 格式化相对时间 (如 "3天前")
+- **L27823** v2.47.0：未来时间会算出负天数（「-N天前」）—— 脏时间直接标未知
+- **L27835** ==================== 我的成就标签页 — 左右布局重构 ====================
+- **L27836** computeMyAchievementsCached — 走 PCC 持久化,跨 session 复用
+- **L27837** 降级为组装器——数据组装 + 三段渲染器按文档序消费 + 事件绑定内联
+- **L27838** (用户卡/分类导航/最近解锁 → 侧边栏段; 环形进度+KPI+重置 → 头部段; 单张成就 → 卡片段)
+- **L27840** 成就侧边栏段（用户卡 + 分类导航 + 最近解锁,自 renderMyAchievementsTab 拆出,纯搬移）
+- **L27841** 稀有度取色（v2.44.0）：侧栏「最近解锁」圆点、矩阵行徽章共用
+- **L27844** unknown ≠ 最稀有
+- **L27850** 成就侧边栏（v2.44.0 语义反转）
+- **L27851** 旧版：整个左栏都是【自定义成就】的产物（用户卡 + Lv + 积分 + 6 分类导航 + 最近解锁），
+- **L27852** 真实成就一条都进不来 —— 合成指标占据了主角位。
+- **L27853** 现在：左栏 100% 由 Steam 真实成就派生 —— 游戏维度导航 + 真实最近解锁；
+- **L27854** 自定义成就降级为底部徽章架，不再占据导航与首屏。
+- **L27900** 成就头部（v2.44.0）：Hero 总览 —— 全部走 Steam 真实口径
+- **L27901** 旧版是「综合成就指数 = 自定义×60% + Steam×40%」，两侧量纲不可比（自定义稀有是点数完成率、
+- **L27902** Steam 稀有是猎手指数），加权相加没有物理意义；而且让合成的指标以 3:2 压过真实数据。
+- **L27903** 现在大环直接显示 Steam 真实完成率，KPI 全部来自 ACH_REAL.summary()，
+- **L27904** 可与 Steam 官方成就页逐条核对。
+- **L27964** 真实成就 UI 段（KPI 区块 / 同步按钮 / 深度面板 / 详情弹窗）
+- **L27965** 同样被 build-preview.js 原样抽取；这一段不依赖 T / ICONS，所以能脱离主脚本独立渲染
+- **L27966** 综合成就指数。自定义 60%、Steam 40%；每一侧里稀有与完美各占一半。
+- **L27967** 自定义稀有 = 稀有/史诗/传说的点数完成率；自定义完美 = 全解锁分类占比。
+- **L27968** Steam 稀有 = 猎手指数；Steam 完美 = 完美通关款数 / 已同步款数。
+- **L27972** ---- 自定义成就（弱化口径）：只喂底部徽章架，不再参与主指数 ----
+- **L27994** ---- Steam 真实成就（核心口径）----
+### L28001 – L29000
+
+- **L28001** ★ v2.44.0：主指数改为【Steam 真实完成率】
+- **L28002** 旧口径 composite = 自定义×60% + Steam×40% —— 两侧量纲不可比（自定义稀有是点数完成率，
+- **L28003** Steam 稀有是猎手指数），加权相加没有物理意义；而且让合成的指标以 3:2 压过真实数据。
+- **L28004** 新口径直接显示「已解锁 ÷ 已同步游戏的有效成就总数」，可与 Steam 官方成就页逐条核对。
+- **L28013** ★ 新增：真实口径的全量 KPI（供 Hero 区直接消费）
+- **L28037** ★ v2.44.0：大环改显示 Steam 真实完成率（可与 Steam 官方成就页逐条核对）。
+- **L28038** 旧口径 composite = 自定义×60% + Steam×40% 已下线（两侧量纲不可比）。
+- **L28047** 真实成就区块（S1）— KPI + 覆盖率进度 + 同步按钮
+- **L28048** 与「自定义成就」并列展示：前者是仓库指标换皮，后者是 Steam 真实解锁数据
+- **L28050** 深面板：按内容指纹判断是否需要换 body（既不用重建 DOM，也不会无谓地动 DOM）。
+- **L28051** _achDeepLastAt 只用于给「深分析」本身限频（扫全库成就要几千条，不能每秒重算）。
+- **L28054** IndexedDB 探测：整个页面只跑一次。探测出「不可用」时刷新一次区块，把红字告警挂出来。
+- **L28055** （探测前不显示告警 —— 宁可晚挂，也不误报"浏览器禁用了 IndexedDB"）
+- **L28062** ignore
+- **L28064** ignore
+- **L28075** IndexedDB 可用性：null=尚未探测（不显示告警）/ true=可持久化 / false=浏览器禁用
+- **L28088** 商店域不再禁用同步：跨域走 GM_xmlhttpRequest（默认携带 Steam 登录 cookie），结果写本域 IDB。
+- **L28089** 个人主页同步的数据因 IDB 按 origin 隔离本来就读不到，所以两个域各自同步、各自成库。
+- **L28092** 空态文案分三种：本地缓存还没读完 / 正在同步 / 真的没数据
+- **L28149** 局部刷新真实成就区块（结构级重建：同步结束 / 导入快照后用）
+- **L28150** 日常刷新一律走 _achRealPaint —— 就地改数字 + 按指纹换深面板 body，
+- **L28151** 不再整块替换 DOM（整块替换会把滚动位置顶回顶部、并让事件反复重绑）。
+- **L28152** 局部刷新真实成就区块（结构级重建：同步结束 / 导入快照后用）
+- **L28153** 日常刷新一律走 _achRealPaint —— 就地改数字 + 按指纹换深面板 body，
+- **L28154** 不再整块替换 DOM（整块替换会把滚动位置顶回顶部、并让事件反复重绑）。
+- **L28155** v2.44.0：realwrap 只装「同步状态条」；游戏矩阵与聚合分析各自独立刷新。
+- **L28164** 以前这里是静默 return —— 出错就什么都不更新，用户只看到"内容不加载"。
+- **L28165** 现在明确打日志，否则线上出问题只能靠猜。
+- **L28171** ignore
+- **L28174** 同步结束后：游戏矩阵 + 聚合分析一起按新数据重算
+- **L28179** 同步结束 / 缓存 hydrate 后：按最新数据重算游戏矩阵、聚合分析与侧栏计数
+- **L28199** 侧栏计数就地更新（不整块重建，免得滚动位置被顶回顶部）
+- **L28217** ignore
+- **L28220** 深面板指纹：这些派生量全不变 → 内容必然不变 → 不需要碰 DOM
+- **L28227** 渐进式刷新：每抓到一款就地更新 KPI / 覆盖率 / 深面板（不重建结构）
+- **L28228** 深面板用指纹判断内容是否真的变了：变了只换 body，没变一个字节都不动。
+- **L28229** 渐进式刷新：每抓到一款就地更新 Hero KPI / 覆盖率 / 子视图（不重建结构）
+- **L28230** 深面板用指纹判断内容是否真的变了：变了只换 body，没变一个字节都不动。
+- **L28237** ★ v2.44.0：KPI 元素已从「真实成就区块」上提到 Hero 区，
+- **L28238** 所以这里必须从 root 找，不能再从 .sglv-ach-real 找（否则 Hero 数字永远不更新）。
+- **L28252** 新增派生：通关数 / 未评级 / 猎手指数 / 最近解锁 / 最近通关
+- **L28262** v2.47.0：全球保守分位（中位口径）—— 是占比表达不是排名；带截至日期
+- **L28274** 覆盖率条（v2.44.0：这条留在「同步状态条」里）
+- **L28280** 顶部「游戏成就」标签上的计数也一起走，别让用户看到「0」但其实已经同步了几百款
+- **L28281** （scope 可能已经缩到 track 内，找不到就退回 document）
+- **L28286** ---- 游戏成就矩阵：按指纹换 body（同步过程中边抓边长）----
+- **L28323** body 换了，里面的行要重新绑定
+- **L28343** 只做就地刷新（KPI + 深面板按指纹换 body）。不再每 2 秒整块重建 DOM。
+- **L28345** 按钮文案（整块重建后按钮是新节点，这里按需重新定位）
+- **L28353** 导入快照失败时的中文提示。错误码来自 ACH_PARSE.validateSeed / ACH_REAL.importSeed，
+- **L28354** 每个码都要有话说 —— 否则用户只看到「导入失败」无从下手。
+- **L28394** 立刻清空 value：不清的话第二次选同一个文件不会触发 change（浏览器判定「没变化」）
+- **L28424** 失败也要刷新：可能部分写入成功（failing 的是索引或个别游戏）
+- **L28425** 刷新失败不影响结果提示
+- **L28440** 先等缓存读完，否则待抓数会把「已同步」也算进去（显示成从 0 开始）
+- **L28441** 无 IDB 时继续走 run 的降级路径
+- **L28466** 首次进入成就页时静默补一轮：缓存里的数据永远保留，只抓从没同步过的游戏，
+- **L28467** 每次访问自动往前推进一段（每轮 120 款），让覆盖率逐步铺满而不是一次性落空
+- **L28470** 自动轮只在社区域跑：商店域跨域抓取成本高（每轮 120 个请求、约 2 分钟），
+- **L28471** 且 IDB 按 origin 隔离、两域各存各的，更适合由用户手动点「同步」触发。
+- **L28479** 游戏库还没载入时 targets 为空 → 别把这当成「没有待抓」，过几秒再试
+- **L28492** 这一轮没干活（无待抓 / 被中断 / 无 steamid）→ 放开标记，下次进入还能再补
+- **L28498** 缓存要先读完再判断 pending，否则会把「已同步」误算成全部待抓
+- **L28505** ---- 真实成就深度面板：完美墙(S2) / 稀有收藏(S3) / 缺口(S4) / 详情弹窗(S5) ----
+- **L28513** pct 未知：显示破折号，不显示 0%
+- **L28527** 稀有度 → CSS 变量（卡片左边框 / 徽标 / 圆点统一走 --tw / --dc）
+- **L28550** v2.47.0：成就图标（不是游戏封面）—— URL 现算规则与社交中心/引擎一致：
+- **L28551** 绝对 URL 原样；无扩展名补 .jpg；只存文件名。没有图标返回空串（UI 回退色点）。
+- **L28558** 完美通关墙：一款一张卡，按「该游戏最稀有成就的全球%」升序（越稀有越靠前）
+- **L28594** 稀有收藏：五档分布条 + 最稀有的已解锁条目
+- **L28631** 缺口分析：差 1~2 个就完美 / 全球多数人已拿而你没拿
+- **L28643** v2.47.0：逐条标注缺的成就 —— 绿 = 全球 ≥80% 都拿了（白送），红 = <1%（硬骨头）
+- **L28663** 这里的条数就是 analyze 已截断后的 40 条，别再加 slice，否则标题数与渲染数对不上
+- **L28679** v2.47.0：「最难啃」第三池 —— 全球 <1% 且未解锁，与「最容易补」互为镜像（先别碰）
+- **L28746** 只换 body：整块重建会把滚动位置顶回顶部
+- **L28752** 以前这里是 body.innerHTML = '' —— 任何一次异常都会把整栏内容
+- **L28753** 悄悄抹掉，界面上只剩一片空白，看起来就像"数据加载不出来"。
+- **L28754** 现在保留提示并打日志，让故障可见、可查。
+- **L28760** 新 body 里的行需要重新绑定
+- **L28770** 详情弹窗（S5）：单款游戏的全部成就，按全球完成率升序
+- **L28779** 恢复滚动：只在确实锁过时才动，避免覆盖别的模块设置的 overflow
+- **L28811** 稀有的排前面；pct 未知(-1) 垫底，不冒充最高稀有度
+- **L28856** 锁背景滚动（弹窗盖满视口，背后还能滚会很怪）
+- **L28866** v2.47.0：单款主动刷新 —— 已同步游戏的新解锁此前永远看不到，现在这里一键重抓
+- **L28876** ignore
+- **L28877** 用新数据重开弹窗
+- **L28897** 单张成就卡片段（NEW 标签/稀有度着色/进度条/解锁时间,自 renderMyAchievementsTab 拆出,纯搬移）
+- **L28898** （v2.44.0：_achCardHtml 已移除 —— 自定义成就的大卡片视图被页面底部的徽章架取代）
+- **L28900** ====== v2.44.0：游戏维度导航计数（左栏徽章） ======
+- **L28917** ====== v2.44.0：游戏成就矩阵（新增主视图） ======
+- **L28918** 这是最自然的浏览方式，但旧版完全没有：Steam 侧只有「完美墙/稀有收藏/缺口」三个聚合视图，
+- **L28919** 逐款游戏的成就明细只能从聚合视图点进模态框看。
+- **L28939** ignore
+- **L28945** ====== v2.44.2：矩阵工具栏（借鉴游戏收藏模块的「完成度 / 排序 / 视图」工具栏） ======
+- **L28946** 收藏模块那套工具栏是本仓最成熟的交互范式：分段按钮组 + flex-wrap 防溢出 + 视图切换。
+- **L28947** 成就矩阵此前只有「一列纯文字行」—— 851 款游戏一次性铺开、看不出是哪个游戏、也没法排序检索。
+- **L28956** 排序 + 搜索过滤（在导航分类过滤之后叠加）
+- **L28992** 两种空态要分清：「这个分类本来就没有」vs「筛选条件没命中」
+### L29001 – L30000
+
+- **L29022** 卡片视图：竖版海报（主脚本 coverImgTag → data-sglv-cover 全降级链）
+- **L29031** 列表视图：游戏封面 + 进度环 + 名称 + 标签
+- **L29054** 空态（还没有任何真实成就数据）—— 保持 v2.44.1 的可操作空态卡
+- **L29096** 矩阵重绘（排序 / 搜索 / 翻页后只换 body 与分页器，不整页重建 → 滚动位置不跳）
+- **L29123** ⚠️ onJump 是第 8 个参数，必须传 ——
+- **L29124** 缺了它，首/上/下/末页 + 跳页这 5 个按钮会**全部静默失效
+- **L29125** （游戏收藏模块 v1.9.47 踩过这个坑：用户只看到「只能加载第一页/不能翻页」）。
+- **L29135** 矩阵刷新：结构已在 → 就地重绘（body / 统计 / 分页器）；结构不在 → 整块重建后重绘
+- **L29152** 打开某款游戏的成就明细弹窗（模块级：矩阵行与侧栏最近解锁共用）
+- **L29159** 矩阵内「立即同步」CTA 与工具栏的绑定。
+- **L29160** ⚠️ 矩阵会被重渲染（_achMatrixPaint / _achRefreshSubviews / _achRealPaint 都整块换 innerHTML），
+- **L29161** innerHTML 替换会把节点连同事件监听一起丢掉 → 每次重渲染后都要重绑。
+- **L29162** ⚠️ 搜索防抖计时器挂在 scope 上而不是模块级变量 —— 模块级 let 会在按函数抽取的测试沙箱里丢失。
+- **L29166** 工具栏：排序
+- **L29179** 工具栏：视图切换
+- **L29193** 工具栏：搜索（防抖，避免每敲一个字就重绘）
+- **L29207** 空态 CTA
+- **L29219** 游戏行 / 侧栏最近解锁 → 成就明细弹窗
+- **L29230** ====== v2.44.0：自定义成就徽章架（弱化后的位置） ======
+- **L29231** 自定义成就是「本地游戏库指标换皮」的趣味收藏，不参与主指数、不占导航、不占首屏，
+- **L29232** 收进页面底部的可折叠徽章架。功能完整保留，只是不再冒充成就页的主角。
+- **L29233** ⚠️ 展开/收起只切 class，不重建 DOM —— 重建会把主区滚动位置顶回顶部。
+- **L29237** 用户手动操作过就以用户为准；否则在「一条真实成就都没有」时自动展开，
+- **L29238** 避免整个成就页空荡（过渡期内容），但绝不因此把徽章架摆回首屏。
+- **L29273** 当前左栏导航（游戏维度）
+- **L29275** Steam 子视图：游戏成就矩阵 / 聚合分析
+- **L29331** 矩阵里的「立即同步」CTA 需要绑定（innerHTML 替换会丢事件）
+- **L29332** ignore
+- **L29334** 子视图切换（游戏成就 / 聚合分析）——只切 class，不重建 DOM
+- **L29339** ignore
+- **L29344** ⚠️ 必须比对【实时 state】，不能比对渲染时的快照 steamView ——
+- **L29345** 快照永远是首次渲染时的那个值：切到「聚合分析」后再点「游戏成就」，
+- **L29346** 快照仍等于 'games' → 直接 return → 表现为「游戏成就点击无反应」。
+- **L29352** 左栏游戏维度导航
+- **L29363** 游戏行 / 最近解锁 → 打开该游戏的成就明细弹窗（统一由 _achMatrixBind 绑定，避免重复绑定）
+- **L29365** 徽章架展开/收起——只切 class，不重建 DOM（重建会把主区滚动位置顶回顶部）
+- **L29380** 重置按钮事件（重置自定义成就的解锁时间缓存）
+- **L29391** 真实成就区块：绑定同步按钮 + 首次静默起一轮（任何异常都不能影响成就页主渲染）
+- **L29396** IDB 缓存尚未 hydrate：先出占位文案，读完立刻局部刷新真实成就区。
+- **L29397** 不阻塞整页渲染，也不清空已有 DOM，避免「打开后长时间空白」
+- **L29408** ==================== 个人展柜标签页 ====================
+- **L29409** 设计目标：展示玩家游玩魅力与口味喜好，支持自定义 8 张竖版游戏封面、
+- **L29410** 最近游玩时长、最近解锁成就、玩家画像标签等。
+- **L29411** 布局：顶部英雄区（头像+等级+统计） → 双栏（左：封面网格+时长 / 右：成就+标签）
+- **L29413** 展柜配置存储 key
+- **L29424** 兼容 selectedBadgeIds 字段
+- **L29438** 配置变更后展柜缓存失效无需显式重置 — _swrReadShowcaseCache 的
+- **L29439** configHash 比对(每次渲染现算 _computeShowcaseCacheHash)自然触发刷新
+- **L29442** ==================== 展柜持久化缓存层 ====================
+- **L29443** 设计目标：跨 session 持久化展柜数据，页面刷新后立即可用，
+- **L29444** 未变化的用户配置（封面/徽章）不失效，配合 SWR 模式后台静默刷新。
+- **L29446** 缓存结构: { schemaVer, timestamp, steamId, configHash, data: { profile, recentGames, badges, achievements, stats } }
+- **L29447** configHash = 用户配置签名 + 游戏库规模签名，用于判断缓存是否仍然有效
+- **L29448** schemaVer 版本化缓存结构,旧结构缓存直接失效重算;
+- **L29449** data.achievements 只存 unlocked 切片(锁定成就不参与展柜渲染,全量写入会撑爆存储配额)
+- **L29452** v2.9.103: 缓存结构版本(变更 data 结构时 +1)
+- **L29453** 30 分钟正常 TTL
+- **L29454** 6 小时过期兜底（超过则不使用）
+- **L29455** v2.9.103: 写失败只告警一次,避免刷屏
+- **L29457** 缓存只保留已解锁成就 — 全量成就(含锁定)大库用户可达数万条,
+- **L29458** 展柜渲染仅消费 unlocked 切片(计数/积分/画像标签/最近解锁),只存切片可显著减小 GM_setValue 体积
+- **L29463** 计算展柜缓存签名：用户配置 + 游戏库规模
+- **L29473** 从持久化缓存读取展柜数据（不判断 TTL，由调用方决定是否使用）
+- **L29480** v2.9.103: 结构版本不匹配直接丢弃
+- **L29485** 写入持久化缓存
+- **L29497** 超配额/序列化失败不再静默 — 告警一次(缓存失败仅影响秒开体验,不影响功能)
+- **L29505** SWR 读取：返回 { data, stale } —— stale=true 表示数据已过 TTL 但仍在兜底窗口内
+- **L29509** steamId 不匹配则不使用（切换了账号）
+- **L29513** 超过过期兜底窗口，直接丢弃
+- **L29515** configHash 不匹配（用户改了封面/徽章/游戏库变化），数据仍可用但需要刷新
+- **L29521** 生成数据签名用于比对是否需要重渲染
+- **L29530** 获取默认 8 张封面（游玩时间最长的 8 个游戏）
+- **L29539** 获取展柜封面 appid 列表（用户自定义优先，否则默认）
+- **L29543** 过滤掉不在游戏库中的 appid（可能已移除）
+- **L29551** 应用封面三级回退链到 <img> 元素（参考游戏橱窗 coverImgTag 逻辑）
+- **L29552** Level 1: 成功URL缓存（getPosterGood）—— 避免重复试错
+- **L29553** Level 2: 多CDN直链回退（coverChainUrls）—— cloudflare → akamai → shared.akamai → shared.fastly
+- **L29554** Level 3: Steam Store API 兜底（_fetchCoverApiUrl）—— 获取含 hash 的真实图片URL
+- **L29555** 最终失败: 显示占位符
+- **L29560** Level 1: 检查成功URL缓存
+- **L29565** 缓存的URL也失败（可能CDN临时不可达），降级到CDN链
+- **L29574** Level 2: 多CDN直链回退
+- **L29580** 记录成功URL，下次直接使用
+- **L29589** 所有CDN直链失败，进入 Level 3: API 兜底
+- **L29596** Level 3: Steam Store API 获取真实图片URL
+- **L29597** 传递 kind 参数，使 API 兜底按图片类型选择最佳 URL
+- **L29601** API返回的URL是相对路径或绝对路径，需要处理
+- **L29606** API URL也失败，显示占位
+- **L29633** 应用游戏图标到 <img> 元素（带回退）
+- **L29634** 改走统一图标回退链（community_assets 新路径优先 + 多 CDN + header 兜底）
+- **L29645** 获取玩家档案（头像、昵称、等级、国家等）
+- **L29646** 参考个人信息面板（SGIS）的数据获取逻辑：
+- **L29647** 1. 优先复用 SGIS 已获取的 profile（含 GetPlayerSummaries + GetBadges 精确数据）
+- **L29648** 2. 回退到 Steam Web API（GetPlayerSummaries）+ 社区页面等级抓取
+- **L29649** 3. 最后回退到当前页面 DOM 提取
+- **L29651** 30 分钟缓存
+- **L29675** 1. 优先复用 SGIS 个人信息面板已获取的档案数据
+- **L29676** SGIS.profile 包含 summary (GetPlayerSummaries)、level、userBadges 等
+- **L29684** 等级：优先用 GetBadges API 返回的精确值，降级用 fetchSteamLevel
+- **L29687** 徽章数：从 GetBadges API 返回的 badges 数组获取
+- **L29694** 如果 SGIS 数据完整，直接使用
+- **L29704** 2. 回退到 Steam Web API（GetPlayerSummaries）+ 社区页面等级抓取
+- **L29707** 并行获取：GetPlayerSummaries + 社区页面等级
+- **L29709** GetPlayerSummaries（参考 SGIS fetchPlayerSummaries）
+- **L29718** 社区页面等级抓取（参考 SGIS fetchSteamLevel）
+- **L29722** 迁移至 sglvGmFetchTextRetry（原 onload 不检查状态码
+- **L29723** resolve 任意文本，非 2xx 时等级匹配失败→0；新非 2xx reject→catch→0，等价）
+- **L29740** 3. 最后回退到当前页面 DOM 提取（快速、无网络开销）
+- **L29761** 如果还没有获取到社区页面数据，尝试从社区页面提取昵称和头像
+- **L29764** 迁移至 sglvGmFetchTextRetry（失败 catch 静默保持已有数据）
+- **L29781** 静默，使用已有数据
+- **L29791** 获取最近游玩游戏数据（参考个人信息面板 SGIS 的 fetchRecentlyPlayedGames）
+- **L29792** 数据源优先级：
+- **L29793** 1. 复用 SGIS.profile.recentGames（已通过 GetRecentlyPlayedGames API 获取）
+- **L29794** 2. 直接调用 GetRecentlyPlayedGames/v0001/ API
+- **L29795** 3. 回退到本地游戏库 lastPlayed 排序
+- **L29796** 返回统一格式: [{ appid, name, playtime_2weeks, playtime_forever, img_icon_url, iconUrl }]
+- **L29801** 1. 优先复用 SGIS 个人信息面板已获取的最近游玩数据
+- **L29812** 统一经 getGameIconUrl（community_assets 新路径 + icon 成功缓存）
+- **L29818** 2. 直接调用 GetRecentlyPlayedGames API
+- **L29834** 统一经 getGameIconUrl（community_assets 新路径 + icon 成功缓存）
+- **L29839** 静默，回退到本地数据
+- **L29842** 3. 回退到本地游戏库数据（按 lastPlayed 降序）
+- **L29854** 统一经 getGameIconUrl（community_assets 新路径 + icon 成功缓存）
+- **L29859** ==================== 徽章自定义展示 ====================
+- **L29860** 从 Steam 社区徽章页面抓取徽章图标 URL（GetBadges API 不返回图片）
+- **L29861** 参考 steam-badges-card-view 的 DOM 解析策略:
+- **L29862** .badge_info_image img[data-delayed-image] → 已解锁徽章图标
+- **L29863** .badge_empty_circle img[data-delayed-image] → 未解锁徽章图标
+- **L29864** .badge_progress_card.owned img → 降级: 已拥有的卡牌图
+- **L29865** 按 "appid|foil" 映射, 1 小时缓存
+- **L29903** 迁移至 sglvGmFetchTextRetry（失败 catch → 空 icons；
+- **L29904** 2xx 空文本 core reject→catch→空 icons，与原 resolve('')→length 检查→空 icons 等价）
+- **L29912** 提取 appid 和 foil 标记
+- **L29922** 提取徽章图片 (多策略, 参考 steam-badges-card-view)
+- **L29942** 跳过单行解析错误
+- **L29945** 网络失败, 静默
+- **L29959** 合并 GetBadges API 数据 + 社区页面图标数据
+- **L29960** 参考 SGIS enrichBadgesWithGameNames / detectEventBadge / getBadgeIcon 的逻辑
+- **L29966** 复用卡牌数据库 (SGLV_API.getCardDbMaxLevel / getCardDbGameName)
+- **L29978** 活动徽章检测
+- **L29980** 节日活动 appid 映射 (复用 SGIS STEAM_EVENT_APPID_MAP)
+- **L29992** isFoil: badgeid 末位为奇数通常代表 foil (Steam 约定)
+- **L29995** 图标 URL: 优先社区页面图标, 降级到 getBadgeIcon 三级回退
+### L30001 – L31000
+
+- **L30000** 非foil降级
+- **L30002** 降级: 活动徽章用 CDN items 路径
+- **L30006** 降级: 游戏徽章用商店胶囊图
+- **L30031** 按等级降序 + XP 降序排序, 便于选择器展示
+- **L30036** 获取展柜徽章数据 (合并 API + 图标)
+- **L30038** 1. 优先复用 SGIS 已获取的徽章数据
+- **L30044** 也检查 SGIS.userBadges (可能已由勋章标签页加载)
+- **L30049** 2. 若无缓存, 直接调用 GetBadges API
+- **L30067** 3. 获取图标
+- **L30075** 获取用户选择的徽章 (最多 3 个)
+- **L30088** 徽章选择器弹窗——使用 openPickerModal 工厂,签名不变。
+- **L30089** 分页方案: 接入 renderPagination,页大小 200——第 1 页与原 slice(0,200) 输出一致,
+- **L30090** >200 徽章经翻页可见(原实现截断不可达);搜索词变化自动回第 1 页;≤200 时分页条不渲染(零视觉差异)。
+- **L30091** 虚拟滚动方案否决: 模态内滚动/搜索/分类三态交互边界复杂,收益不成比例(取舍见 TASK-003 PRD 执行记录)。
+- **L30139** 原语义: 清空选择后若初始有选中则仍可保存(保存空数组=清除);封面侧为 disabled
+- **L30192** 从 allBadges 中找到选中的徽章(输出结构与原实现一致:{appid,badgeid,isFoil})
+- **L30212** 渲染展柜标签页 — SWR 模式
+- **L30213** 流程: 骨架屏 → 持久化缓存快渲染 → 后台静默刷新 → 签名比对（未变化不重渲染）
+- **L30214** 拆分渲染/数据准备——本函数只消费缓存(骨架/缓存直渲染),
+- **L30215** 后台刷新(网络拉取+签名比对+重渲染)外提至 prepareShowcaseTabData,由 TAB_RENDERERS.prepare 调用
+- **L30221** Step 1: 立即渲染骨架屏（用户可以先看到页面结构）
+- **L30224** Step 2: SWR 读取持久化缓存 — 跨 session 复用，页面刷新后立即可用
+- **L30227** 有缓存，立即渲染完整内容（用户先看到上次数据，无白屏）
+- **L30229** 从持久化缓存恢复内存缓存，避免后台刷新时重复网络请求
+- **L30234** 缓存未过期且配置未变化 → 无需后台刷新，直接返回
+- **L30241** 展柜数据准备(自 renderShowcaseTab 外提的后台刷新步骤 Step 3-5)
+- **L30242** - 缓存未过期且配置未变化时直接返回(不发起网络请求)
+- **L30243** - 与预热共享 in-flight 抓取(重复进入只发一轮请求)
+- **L30244** - 渲染竞态保护沿用 state.showcaseRenderToken(每次 renderShowcaseTab 递增)
+- **L30255** Step 3: 后台静默刷新（缓存过期/配置变更/无缓存时获取最新数据）
+- **L30256** 与预热共享 in-flight 抓取(重复进入只发一轮请求)
+- **L30259** 防止并发渲染竞态：刷新期间用户切换标签页则放弃本次渲染
+- **L30264** 缓存只持久化 unlocked 成就切片(全量成就体积大且渲染不消费锁定条目)
+- **L30267** Step 4: 签名比对 — 数据未变化则保留当前视图（避免闪烁）
+- **L30278** Step 5: 数据有变化，重新渲染 + 持久化缓存
+- **L30284** 展柜英雄区段渲染器（头像/等级/国旗 + 徽章槽 + 统计行,自 _renderShowcaseContent 拆出,纯搬移）
+- **L30285** 注: 统计行为 sglv-sc-hero-stat 命名空间（裸 icon 兄弟节点 + 未命名包装 div + val 先于 label）,
+- **L30286** 与 kpiCards 五种 tone 形态均不匹配且为单一消费方,经 PRD 差异核销豁免接入（DOM class 红线）
+- **L30288** === 英雄区 HTML ===
+- **L30296** 国家/地区标签（使用 Steam 社区国旗 CDN）
+- **L30306** === 徽章展示区 HTML ===
+- **L30382** 封面网格卡片段（含编辑入口,自 _renderShowcaseContent 拆出,纯搬移）
+- **L30384** === 封面网格 HTML ===
+- **L30418** 最近游玩时长卡片段（条形行经 hbarRow 工厂 cls:'sc',自 _renderShowcaseContent 拆出,纯搬移）
+- **L30420** === 最近游玩时长 HTML ===
+- **L30456** 最近解锁成就卡片段（自 _renderShowcaseContent 拆出,纯搬移）
+- **L30458** === 最近解锁成就 HTML ===
+- **L30484** 玩家画像标签卡片段（含标签文案表,自 _renderShowcaseContent 拆出,纯搬移）
+- **L30486** 玩家画像标签（基于已解锁的成就分类）
+- **L30495** === 玩家画像标签 HTML ===
+- **L30512** 展柜后处理与事件绑定段（封面/图标 CDN 回退链 + 编辑/徽章/封面交互,自 _renderShowcaseContent 拆出,纯搬移）
+- **L30514** === 后处理：设置封面图片 CDN 回退链 ===
+- **L30520** === 后处理：设置游戏图标 ===
+- **L30527** === 编辑封面按钮事件 ===
+- **L30540** === 编辑徽章按钮事件 ===
+- **L30553** === 徽章点击跳转 / 空位点击打开选择器 ===
+- **L30571** === 封面点击跳转 ===
+- **L30580** 展柜内容渲染（从预获取数据构建 HTML + 绑定事件）
+- **L30581** 降级为组装器——数据组装 + 五段渲染按文档序消费 + 事件绑定委托
+- **L30592** 封面 appid 列表
+- **L30596** 最近游玩游戏（API 已按最近游玩时间排序，取前 6 个）
+- **L30601** 最近解锁成就（按 unlockedAt 降序，最多 6 个）
+- **L30607** 玩家画像标签（基于已解锁的成就分类）
+- **L30610** 选中徽章组装层一次计算（英雄区段与事件绑定共享）
+- **L30613** === 组装完整 HTML（五段按文档序） ===
+- **L30640** 封面选择器弹窗（内嵌于游戏库浮窗内，不隐藏浮窗本身）
+- **L30641** 迁移 openPickerModal 工厂,签名不变(无分页,候选 120 上限保持)
+- **L30643** 候选游戏列表（按游玩时间降序，最多展示前 120 个）
+- **L30677** 渲染后设置封面图片(三级降级链)
+- **L30691** ==================== 渲染主体 ====================
+- **L30692** Tab 渲染分发表——8 Tab 入口集中注册,
+- **L30693** renderBody 由 if-else 链改表查找;needsOwned 标记依赖 ownedGames 的 Tab
+- **L30694** (原 _ownedDepTabs 数组语义内联,新 Tab 一处注册全生效);
+- **L30695** 新增 prepare 数据准备项(对齐 SGIS renderTab 模式),
+- **L30696** 渲染函数只消费数据,带副作用 fetch 的 Tab 单独注册 prepare
+- **L30697** 未注册 Tab 空渲染 + 警告(与原 if-else 链末端无匹配行为一致)
+- **L30715** 同步设置按钮高亮态（设置视图覆盖展示时点亮 ⚙）
+- **L30720** 设置内容直接覆盖渲染在游戏库浮窗内（不再弹出独立浮层）
+- **L30725** 依赖 ownedGames 的标签页（TAB_RENDERERS.needsOwned）在无数据时
+- **L30726** 显示友好的占位骨架而非纯空白——
+- **L30727** - 若正在获取：spinner + 阶段进度提示
+- **L30728** - 若无缓存且未在获取：空状态 + "立即获取 / 打开设置" 引导按钮
+- **L30729** wishlist 标签页自带 loading 骨架，不在此拦截
+- **L30736** 表查找分发,未注册 Tab 空渲染 + 警告
+- **L30739** 渲染后追加数据准备步骤(fetch 外提),
+- **L30740** 对齐 SGIS renderTab 的 prepare 模式;无 prepare 项的 Tab 不变
+- **L30746** 渲染失败时显示错误提示，不留空白面板
+- **L30756** ownedGames 空数据占位骨架
+- **L30795** ==================== 趋势标签页 ====================
+- **L30796** 精简: 三处重复的"家庭组其他成员(排除自己)"构造逻辑(趋势页/渐进式更新预热
+- **L30797** KPI 局部 patch)收敛为此共享函数; 条件不满足返回空数组,行为与原内联 if 块完全一致。
+- **L30807** KPI 段渲染器——8 卡值计算 + 双行 kpiCards 组装,
+- **L30808** 自 renderTrendTab 拆出(Feature Success Criterion 4: 8 Tab 入口均 ≤150 行,纯搬移)
+- **L30820** 近30天/近90天入库数
+- **L30833** 活跃天数（有入库记录的独立天数）
+- **L30846** 第一行 4 卡 —— 基础统计；经 kpiCards 工厂(tone:trend)
+- **L30854** 第二行 4 卡 —— 频率维度；经 kpiCards 工厂(tone:trend)
+- **L30878** ====== 基础数据统计（始终计算）======
+- **L30880** 家庭组合并总数
+- **L30882** 获取当前用户 Steam ID
+- **L30885** 筛选仅个人拥有的游戏（基于 owners 字段）
+- **L30893** 无 steamId 时视为全部是自己的
+- **L30897** 检测是否有家庭组 owners 数据（用于决定是否显示双曲线）
+- **L30900** 家庭组其他成员（排除自己，避免主柱与"我的"成员柱视觉重叠）
+- **L30903** 一次性计算所有年度统计并走 PCC 持久化缓存(跨 session 复用,避免每次开面板都重算)
+- **L30904** 旧实现:分别调用 computeYearlyStats / computePersonalYearlyStats / computeFamilyMemberCumulativeStats / computeFamilyYearlyStats
+- **L30905** 共 4 次遍历 allGames,大库存(数千款)时 ~10-30ms × 4 ≈ 几十 ms,且每次开面板都重算
+- **L30906** 新实现:一次遍历 + 签名匹配直接走缓存
+- **L30913** ====== 8 个 KPI 卡片分两行显示，增加入库频率维度 ======
+- **L30914** KPI 值计算与双行组装拆至 _trendKpiCardsHtml
+- **L30919** ====== 入库趋势动态——左侧入库趋势图（不变）+ 右侧入库时间线 ======
+- **L30920** KPI 紧凑放到左半侧顶部，时间线在右半侧从页面顶部开始撑满整个高度
+- **L30924** 左：KPI（紧凑 4 列）+ 入库趋势图（年度新增柱 + 家庭成员明细柱 + 累计折线）
+- **L30936** 右：标签切换（入库时间线 / 入库频率分析）
+- **L30962** 使用 requestAnimationFrame 替代 setTimeout，对齐浏览器渲染周期减少卡顿
+- **L30966** 右侧标签切换
+- **L30975** 懒加载频率分析
+- **L30993** ====== 入库频率分析——带缓存的统计计算 + 图表渲染 ======
+- **L30994** 豁免留痕: 频次图为 SVG 柱状图(rect,月12/周7/时24柱+峰值高亮+hover tooltip),
+- **L30995** 与 hbarRow 水平 track/fill 条形结构不同源(HBAR_NS 无 freq 命名空间),强行接入需改 DOM class
+- **L30996** 违反「趋势 Tab DOM class 不变」约束,保持原实现。
+- **L30997** { sig, stats, ts }
+### L31001 – L32000
+
+- **L31003** 0-11 月度
+- **L31004** 0-6 周日~周六
+- **L31005** 0-23 时段
+- **L31006** 'YYYY-MM-DD' → count
+- **L31021** 最长连续入库天数
+- **L31036** 峰值月份/星期/时段
+- **L31062** 异步获取入库时间数据（增量更新，复用缓存）
+- **L31065** 个人拥有的游戏按个人许可页日期校准（家人新入库共拥游戏不改变我的入库日期）
+- **L31067** 合并 acquiredTime 到 games
+- **L31076** 月度柱状图 SVG
+- **L31151** 显示内容，隐藏 loading
+- **L31155** 优化 bar hover tooltip——复用单一 DOM 元素，避免每次 hover 创建/销毁
+- **L31192** 两列 × 10 行
+- **L31193** null = 加载中
+- **L31215** 手写 Math.ceil/clamp/slice 分页收敛 paginate()(逻辑逐行同构)
+- **L31218** 时间线卡迁移 renderGameView(card 模式+自定义命名空间),
+- **L31219** itemPrefixHtml 注入日期分隔线(divider 为 grid 直接子元素,置于卡片之前)
+- **L31236** 异步加载游戏中文名
+- **L31244** debounce 搜索输入，避免时间线列表每次按键触发完整重渲染
+- **L31254** 个人拥有的游戏按个人许可页日期校准（家人新入库共拥游戏不改变我的入库日期）
+- **L31299** 计算仅个人拥有的游戏年度统计（用于区分"我的"和"家庭组合并"）
+- **L31300** refYears: 参考年份范围，确保输出与此对齐
+- **L31318** 使用 refYears 作为基准年份范围（与汇总统计对齐），缺失年份补 0
+- **L31352** 为每个成员构建年度累计数组
+- **L31401** ==================== 持久化版本(基于 PCC) ====================
+- **L31402** 给大数据计算函数加缓存包装,通过输入签名 + schema 版本自动判断是否重算
+- **L31403** 输入签名:游戏数 + acquiredTime 累计 + lastPlayed 累计(避免简单 length 不够,例如库存没变但补全了 acquiredTime)
+- **L31404** schema 版本号:业务逻辑变更时手动 +1 强制全量重算
+- **L31409** 生成大数据计算输入签名(基于 ownedGames + familyInfo 关键字段)
+- **L31422** 持久化年度统计(整体 + 个人 + 家庭组)
+- **L31423** 返回 { yearly, personal, familyCum, familyYearly } 一次性计算所有
+- **L31439** 持久化我的成就标签页(computeMyAchievements)
+- **L31440** 输入:state.ownedGames + familyInfo 关键字段 + DLC 状态(影响 gameCount)
+- **L31441** 注意:我的成就结果依赖 unlockCache(解锁时间),但缓存内只存当前快照
+- **L31442** 真正的解锁时间仍由 _getAchUnlockCache/_saveAchUnlockCache 管理(IDB 持久化)
+- **L31443** 业务结果(每个成就的 current/unlocked/progress/pts)可缓存
+- **L31453** 完整版洞察数据(从 SGIS 子闭包抽出,主闭包可走 PCC 持久化)
+- **L31454** 包含 5 维度评分 + 玩家画像,逻辑与原 SGIS.computeInsightData 同步
+- **L31484** ── 五维度评分 (0-100) ──
+- **L31505** ── 玩家画像 (本地规则推断) ──
+- **L31546** SGIS 子闭包洞察数据走 PCC 持久化(跨 session 复用)
+- **L31547** SGIS 子闭包内的 computeInsightData 直接调用此函数
+- **L31565** 主柱 hover tooltip 装配自 renderTrendChart 抽出——
+- **L31566** 数据源全为柱上 data-* 属性(几何无关),依赖经 cfg 传入
+- **L31580** 成员柱明细(当年新增)
+- **L31629** ==================== SVG 图表基础库(共享命名空间) ====================
+- **L31630** 设计目标:提供最小可用 SVG 工具集,统一风格(深色背景 + 渐变 + 暖色),
+- **L31631** 现有图表(renderTrendChart/Daily/Donut 等)继续工作,新图表/外部模块可基于此扩展。
+- **L31632** 借鉴 steam-friend-manager 大量 SVG 图表代码经验
+- **L31641** 主柱数据：家庭组开启时显示"我的年度新增"，否则显示总年度新增
+- **L31646** SVG 布局参数（画布/内边距默认值在 SGLVCharts.comboChart 内,此处仅保留分组布局计算）
+- **L31650** 成员颜色（参考 steam-family-game-analysis）
+- **L31653** 判断是否有家庭成员柱状图数据
+- **L31657** 分组柱状图尺寸：每组最多 1 根主柱(年度总新增) + N 根成员细柱
+- **L31661** 组内总宽度占年份间距的 0.78；主柱稍宽，成员细柱窄
+- **L31667** Y 轴范围：需要考虑柱状最大值(主柱 + 成员最大柱)和折线最大值
+- **L31670** 成员柱最大值（取所有成员各年新增的最大值）
+- **L31689** 网格/双轴刻度/柱/折线/x 轴标签/基线收敛至 SGLVCharts.comboChart
+- **L31690** （柱 x 偏移与组内宽度属业务布局规则留在 bars 回调；tooltip 依赖的 data-* 属性原样保留）
+- **L31693** 家庭组开启时：个人累计（绿实线）+ 家庭组合并累计（蓝紫虚线）双曲线
+- **L31697** 非家庭组模式：单累计曲线
+- **L31700** 家庭组成员累计曲线（彩色半透明，参考 steam-family-game-analysis）
+- **L31711** 每年绘制主柱(我的年度新增 或 总年度新增) + 各家庭成员细柱
+- **L31716** 收集各成员当年累计值、累计、成员柱数据用于 tooltip
+- **L31720** 收集各成员当年新增(用于 tooltip)
+- **L31753** 图例项变为可交互——hover 高亮对应成员柱，其余变暗
+- **L31758** 家庭组开启时：显示个人累计 + 家庭组合并累计
+- **L31762** 非家庭组模式
+- **L31776** 成员对比摘要 — 贡献最多 / 最少 / 平均
+- **L31794** 图例交互 — hover 高亮对应成员柱，其余变暗
+- **L31795** 缓存 memberBars 引用，避免每次 hover 都 querySelectorAll 扫描 DOM
+- **L31811** Hover tooltip（主柱触发）— bindTrendBarTooltip,数据源为柱上 data-* 属性
+- **L31815** ==================== 设置面板 ====================
+- **L31816** ==================== 设置集成进游戏库主面板（移除独立浮层） ====================
+- **L31817** 点击 header 的 ⚙ 设置按钮 → 设置视图在 #sglv-body 内覆盖展示（完整嵌入浮窗），
+- **L31818** 再次点击 ⚙、点击"返回游戏库"或切换任意标签页即可退出设置。
+- **L31822** 保留原函数名兼容既有调用点：先确保主面板可见，再在面板内展示设置
+- **L31834** 设置视图渲染——卡片式分区布局，完整嵌入游戏库浮窗 #sglv-body
+- **L31962** 主题选项选中态联动（label.selected 高亮跟随 radio，提交仍走保存按钮）
+- **L31971** v2.45.0 API Key 同意门：未同意前设置页不提供填写入口 —— 点「解锁」先看用途与风险
+- **L31982** 重新渲染设置视图 —— 输入框解锁
+- **L31987** v2.45.0：未解锁时输入框不存在 —— 不能凭空把 Key 清空
+- **L31994** 保存预测模式
+- **L31997** 保存家庭组共享开关
+- **L31999** 保存 UI 主题并即时热切换（CSS 覆盖层换内容 + data-sglv-theme 属性 + sglv-theme-changed 事件触发已渲染视图刷新）
+### L32001 – L33000
+
+- **L32005** 保存 ITAD API Key 并同步到库
+- **L32009** Invalidate cache!
+- **L32014** v2.45.0：用户是被同意门引导到设置页来的 —— 填好 Key 保存后，自动续跑那次被拦下的加载
+- **L32023** ITAD 测试连接按钮
+- **L32038** 走带原生 fetch 兜底的测试入口，错误消息归一化（修复 Steam 客户端 undefined.match）
+- **L32059** ==================== Barter.vg Bundle 数据库 (进包历史·离线程动态加载) ====================
+- **L32060** 数据源: https://bartervg.com/browse/bundles/json
+- **L32061** 返回格式: {"18500":{"bundles":5,"bundles_packages":3},"232810":{"bundles":1},...}
+- **L32062** Key 是 appID 字符串, value.bundles = 进过的包数量
+- **L32063** 原始 JSON 达数 MB，主线程 JSON.parse / GM_setValue 大对象会卡顿 UI。
+- **L32064** 改为：① 获取原始文本（不解析）→ ② Web Worker 离线程解析并按库存 appId 裁剪
+- **L32065** → ③ 仅缓存精简映射 {appId: 进包次数}（体积小，GM_setValue 毫秒级）。
+- **L32066** Worker 不可用（CSP 等）时回退主线程分片扫描（每片 ≤12ms，让出主线程）。
+- **L32068** 使用缓存版本号系统自动管理 schema 升级
+- **L32069** 旧版大体积缓存（废弃，加载成功后清空）
+- **L32070** 注：BUNDLE_DB_CACHE_KEY_V2 已提升到主闭包顶层（见 nsKey 定义处）——
+- **L32071** v2.42.2 修复跨闭包不可见导致旧缓存不失效的问题。
+- **L32072** 负缓存 key
+- **L32073** 负缓存 30 分钟
+- **L32076** { "appId": 进包次数 }（仅覆盖库存内 appId）
+- **L32086** Web Worker 源码（ES5）：解析大 JSON 并按 wanted 裁剪，仅回传精简计数映射
+- **L32134** 兜底：主线程分片正则扫描（每片 ≤12ms 后让出主线程，UI 保持响应）
+- **L32155** 0 匹配时警告 JSON 结构可能已变更
+- **L32167** 负缓存——30 分钟内失败不重试
+- **L32172** 库存 appId 集合：按需裁剪，降低内存占用与缓存写入体积
+- **L32174** v2 精简缓存命中条件——未过期且覆盖当前全部库存 appId
+- **L32199** 清理旧版大体积缓存，释放存储
+- **L32201** 成功后清掉负缓存
+- **L32207** 失败入负缓存
+- **L32209** v2.9.114: 终态失败系统通知(60s 节流)
+- **L32216** ==================== Barter.vg DLC 数据库 (识别 DLC 及其父游戏) ====================
+- **L32217** 数据源: https://bartervg.com/browse/dlc/json
+- **L32218** 返回格式: {"239550":{"base_appID":221380,"base_item_id":125},...}
+- **L32219** Key 是 DLC 的 appID, base_appID 是父游戏 appID
+- **L32222** 48h → 72h（3 天）—DLC 数据只增不减,延长 TTL 减少网络请求
+- **L32223** 72小时（3天）
+- **L32225** { "dlcAppId": { base_appID: 123, base_item_id: 45 } }
+- **L32226** v2.9.5: 存储 in-flight Promise，避免并发调用返回 null
+- **L32227** v2.9.6: 全库存应用的 Steam type 映射（补充 Barter.vg 未覆盖的 DLC）
+- **L32228** v2.9.6: in-flight Promise，避免并发调用
+- **L32229** v2.9.46: 父游戏→DLC列表 反向映射缓存
+- **L32234** 双源检测——Barter.vg DLC 数据库 OR Steam Store API type=1(dlc)/type=6(music)
+- **L32243** 同步从缓存加载 DLC 数据库（GM_getValue 同步读取）
+- **L32244** 在 renderGamesList() 首次渲染前调用，确保 isDlc() 可用
+- **L32245** 避免总游戏数在 DLC 数据库异步加载前错误包含 DLC 数量
+- **L32246** 同时从缓存加载 appTypeMap（全库存应用类型），补充 Barter.vg 未覆盖的 DLC
+- **L32259** 同步加载全库存应用类型缓存
+- **L32275** v2.9.5: 返回 in-flight Promise，避免并发调用返回 null
+- **L32295** v2.9.114: 终态失败系统通知(60s 节流)
+- **L32304** ==================== DLC 类型子分类 (音乐/视频/常规DLC等) ====================
+- **L32305** 通过 Steam IStoreBrowseService/GetItems 批量获取 type 字段
+- **L32306** Steam GetItems type: 0=game, 1=dlc, 2=software, 3=video, 4=series, 6=music, 7=tool, 8=video_series
+- **L32307** { appId: 'music' | 'dlc' | 'video' | ... }
+- **L32315** 增量式 DLC 类型获取 — 只获取 dlcTypeMap 中不存在的类型,合并而非替换
+- **L32316** 支持 onProgress 回调供渐进式渲染,支持 options 参数扩展
+- **L32321** 如果正在加载,等待完成后再检查增量(避免并发请求)
+- **L32331** 先尝试从 GM 缓存加载(如果 dlcTypeMap 尚未初始化)
+- **L32332** DLC 类型不变,缓存永久有效(移除 72h TTL 限制)
+- **L32341** 增量模式 — 只获取 dlcTypeMap 中不存在的 DLC 类型
+- **L32378** 同时补充 DLC 名称
+- **L32395** 合并新类型到 dlcTypeMap(而非替换),实现"只增不减"永久缓存
+- **L32411** ==================== 全库存应用类型获取（补充 Barter.vg DLC 数据库未覆盖的 DLC） ====================
+- **L32412** 通过 Steam IStoreBrowseService/GetItems 批量获取所有库存应用的 type 字段
+- **L32413** Barter.vg DLC 数据库覆盖不全（部分新 DLC 或冷门 DLC 未收录），
+- **L32414** 此函数用 Steam 官方 API 补充识别 type=1(dlc) 和 type=6(music) 的应用
+- **L32416** 48h → 72h（3 天）—库存应用类型变化极慢
+- **L32417** 72小时（3天）
+- **L32428** 负缓存——全失败时短期不再重试,保护 Steam API
+- **L32475** 进度回调（throttle 用 setTimeout 简单实现，避免每批次都更新）
+- **L32485** appTypeMap 加载后失效 DLC 数量缓存，使下次统计使用双源检测
+- **L32488** 成功清负缓存
+- **L32495** 失败入负缓存
+- **L32505** ==================== 游戏橱窗标签页 ====================
+- **L32507** 恢复持久化的排序偏好
+- **L32509** 顶部统计仪表板
+- **L32515** 工具栏（获取按钮已合并到面板头部刷新按钮）
+- **L32516** 紧凑布局——第1行搜索+排序+视图切换+分页；筛选改为点击上方 KPI 卡片
+- **L32517** 工具栏经 buildListToolbar 工厂;排序选中值保持「渲染后 .value=」路径
+- **L32543** debounce 搜索输入（工厂内统一 200ms），避免大库场景每次按键触发完整重渲染
+- **L32545** 排序下拉——切换后持久化并重置到第一页；按入库时间排序时后台补齐缺失的入库时间
+- **L32558** KPI 卡片点击筛选——点击统计卡片切换筛选状态
+- **L32568** 游戏列表容器
+- **L32574** 在首次渲染前同步从缓存加载 DLC 数据库（GM_getValue 同步读取）
+- **L32575** 确保 dlcDbData 已从缓存载入，使首次 renderGamesList() 的 isDlc() 即可正确工作
+- **L32576** 避免总游戏数在 DLC 数据库加载前错误包含 DLC 数量
+- **L32582** 库存 Tab 数据准备(自 renderOwnedTab 外提)
+- **L32583** Bundle/卡牌/DLC 数据库异步加载与全库存类型补全——加载完成后刷新仪表板
+- **L32584** (各数据库函数自带 in-flight/缓存保护,重复进入不产生额外网络请求)
+- **L32586** 异步加载 Bundle 数据库（Worker 离线程解析，不阻塞 UI）和卡牌数据库，加载完成后刷新仪表板
+- **L32599** DLC 数据库已在前方调用 loadDlcDatabase() 启动加载；
+- **L32600** DLC 数据库加载后，启动全库存应用类型获取（补充 Barter.vg 未覆盖的 DLC）
+- **L32605** 用 Steam 官方 API 批量获取所有库存应用的 type，补充识别 Barter.vg 未收录的 DLC
+- **L32610** 全库存 type 获取完成后，对已识别的 DLC 获取子分类（音乐/视频/常规DLC等）
+- **L32622** KPI 仪表板——自 renderGamesList 拆出（纯展示段搬移，逻辑未动）
+- **L32624** 游戏与 DLC 分离统计
+- **L32629** 修复库存标签页与统计仪表总时长不一致——
+- **L32630** 历史实现仅累加 realGames（不含 DLC），但统计仪表 playtime 标签页累加全量（含 DLC），
+- **L32631** 导致两个 KPI 数字差异（如 4021.5h vs 4210.3h）。
+- **L32632** 统一取 max(含DLC, 不含DLC)，确保两处显示一致，且以较大值为准。
+- **L32642** 进包/卡牌游戏统计（仅游戏，不含DLC）
+- **L32645** DLC 独立统计
+- **L32650** 改经 kpiCards 工厂(tone:dash)，data-filter/active 语义不变
+- **L32674** 所有筛选排除 DLC（dlconly 除外）
+- **L32701** 排序——默认 AppID 升序，修复原列表顺序不明的问题；次级键 AppID 保证顺序稳定确定
+- **L32702** 缓存 nameCollator 到模块级，避免每次 renderGamesList 都重新构造
+- **L32712** 无入库时间的条目始终沉底，不随方向浮动
+- **L32720** appidAsc
+- **L32725** 更新统计仪表板（依据“是否显示家庭共享”当前设置）
+- **L32726** KPI 仪表板段拆出为 renderOwnedKpiSummary（纯展示搬移）
+- **L32730** 复用 paginate 纯函数统一分页计算
+- **L32731** 封面视图每页 24 项（横版卡片占位更大），卡片/列表保持 48
+- **L32742** 横版封面视图——3 列网格，胶囊横幅 + 徽章浮层 + 时长角标
+- **L32775** card 骨架经 renderGameView 工厂（badge 语义留在插槽）
+- **L32793** 渲染后绑定（保持现状模式，非事件代理；文档序 = map 生成序）
+- **L32798** list 骨架经 renderGameView 工厂（尾部徽章串经 trailingHtml）
+- **L32834** 异步加载游戏中文名（参考 steam-friend-manager loadGameZhName）
+- **L32835** 列表视图改用 loadGameNameAlias 追加灰色别名（中英文互补），卡片视图保持原替换逻辑
+- **L32836** 改经 applyGameAliases 统一回填入口（aliasFor=列表视图灰色别名语义）
+- **L32840** 按入库时间排序时，若当前库数据缺少 acquiredTime（如缓存/抓取来源），
+- **L32841** 后台拉取家庭组数据补齐后重渲染，避免排序看似无效
+- **L32847** 个人拥有的游戏按个人许可页日期校准后再补齐（家人新入库共拥游戏不改变我的入库日期）
+- **L32854** 仅在仍按入库时间排序且列表仍展示时重渲染
+- **L32863** ==================== 游玩时长标签页 ====================
+- **L32864** calcPlaytimeDist 支持 mode 参数——'count'(游戏数，默认) 或 'hours'(总时长)
+- **L32877** 时长维度：统计每个区间的总时长（小时），0 时长不计入
+- **L32887** 游戏数维度（默认）
+- **L32938** 手写 SVG 绘制段(~45 行)迁移 SGLVCharts.lineChart(area 形态)。
+- **L32939** 数据整形(分桶/区间补零/截尾)与缓存 key 不变;原视觉语义全量注入:
+- **L32940** 渐变 0.4→0.02/单点居中/均值虚线(均 Xh)/峰值标注/圆点描边/逐点 tooltip。
+- **L32941** 几何坐标由 sglv-charts.test.js C7 断言固化。
+- **L32963** renderPlaytimeDonut 数值千分位格式化 + 中心文字自适应字号
+- **L32964** 环形绘制迁移 SGLVCharts.donutChart（dasharray/offset/rotate 算法库内唯一定义）；
+- **L32965** 千分位格式化、中心字号自适应、图例值/百分比格式留在调用方（业务格式）；
+- **L32966** 中心文本 y=46%/62% 换算为 240×0.46=110.4 / 240×0.62=148.8（数值坐标等价）
+- **L32969** 数值格式化——千分位分隔，避免大数字溢出甜甜圈中心
+- **L32972** 中心文字自适应字号——根据格式化后字符串长度动态缩放，避免溢出
+- **L32997** 入库热力图——参考 steam-family-game-analysis 的 buildHeatmapBlock 设计
+- **L32998** 输入: games 数组（需含 acquiredTime 秒级时间戳）；输出 GitHub 式贡献热力图 SVG
+- **L32999** 新增缓存层——签名一致且 10 分钟内直接返回缓存的 HTML，跳过 SVG 重新计算
+### L33001 – L34000
+
+- **L33000** 按年分割——新增年份选择器，默认展示最新年份；
+- **L33001** "全部"视图保留跨年连续网格，并增加年份分隔线与年份标签
+- **L33002** 入库热力图骨架占位（GitHub 风格年份框架 + 灰格，无数据时也不会出现大片空白）
+- **L33003** 构建实现迁入共享区 SKELETONS.heatmap/monthly（createSkeleton 统一入口）
+- **L33004** 复用核查豁免结论: 本函数为「日历热力图」(日期驱动周网格+周对齐
+- **L33005** 离散5级GitHub绿阶+futureColor三态/月边界动态标注+年份分隔虚线/按年视图字典+10min渲染缓存),
+- **L33006** 与 SGLVCharts.heatmap(「矩阵热力图」: 数值矩阵+连续色阶+静态轴标签)五维能力均不重叠;
+- **L33007** 外链 collection lib 6848 行 grep 核查零消费 heatmap/SGLVCharts,无外链兼容负担,判定不迁移。
+- **L33012** 构建缓存签名——游戏数量 + 首尾 appid + 首尾入库时间，足够区分不同数据集
+- **L33020** 单次遍历构建日入库计数：全局 dayMap + 按年 dayMap，同时收集有效时间戳
+- **L33042** GitHub 风格绿色 5 级色阶（暗→亮）
+- **L33044** 未来月份占位色（today 之后）—— 比 0 级 #161b22 略亮，让"未到时间"格子清晰可见且不与 0 级混淆
+- **L33055** 构建单个视图（某一年 / 全部）的完整 HTML：SVG + 图例 + 统计
+- **L33056** showYearRow: 是否在顶部渲染年份标签与分隔线（仅"全部"跨年视图需要）
+- **L33088** 区分"已过但无数据"(colors[0]=#161b22) 与"未来"(futureColor=#30363d)——
+- **L33089** 当年视图 8-12 月位置用 futureColor 填充，一眼能看出"时间还没到"
+- **L33105** 年份分隔线 + 年份标签，仅跨年视图渲染；首个边界不画线避免与坐标轴重叠
+- **L33123** 图例与统计摘要合并为同一行——图例在左，统计在右，避免图例溢出容器右下角
+- **L33134** 预计算各视图：每年一个单年视图 + 跨年"全部"视图
+- **L33140** 当年也画完整 1-12 月（不再截断到 today）—— 8-12 月位置用 futureColor 灰格填满，
+- **L33141** 让"未到时间"以视觉可见的占位块显示，与真实数据区分清楚
+- **L33149** 年份选择器（最新在前，末尾追加"全部"），默认展示最新年份；仅一年数据时无需选择器
+- **L33160** 入库热力图与近6月入库增量分成两个独立容器——主热力图占满容器宽度，增量柱图作为独立 section 在 wrap 下方展示（不在热力图节点内）
+- **L33165** 写入渲染缓存（含各年份视图，供年份切换直接复用）
+- **L33170** 近6月入库增量迷你柱状图——展示于入库热力图右下角
+- **L33171** 输入与热力图相同（含 acquiredTime 的游戏数组）；输出带标题的紧凑 SVG（6 根彩色柱 + 数值标签 + 网格线）
+- **L33189** 侧栏紧凑尺寸（适配 260px 宽右栏，独立布局）
+- **L33190** 加高 SVG (H 128→200) 让柱图更方正，在高瘦右栏里减少上下留白
+- **L33197** 水平网格线 + Y 轴标签（0 / 半值 / 峰值，去重）
+- **L33209** count=0 的柱子显示极小高度 + 半透明，避免"标签无柱"困惑
+- **L33221** 增加标题栏统计（总数 + 峰值/低谷标注），参考设计图
+- **L33251** ==================== 六维雷达图组件 ====================
+- **L33252** 参考体育竞技管理游戏 UI 风格，将玩家游戏数据可视化为五维能力雷达图
+- **L33253** 维度：库存规模、游玩时长、游玩率、深度完成、平均时长（铁杆指数恒为 0% 已移除）
+- **L33254** 每个维度采用不同炫彩颜色，避免全紫色单调
+- **L33257** 五维炫彩配色 — 每个维度独立颜色，区分不同雷达趋势
+- **L33270** 渐变定义 — 多彩渐变用于雷达区域填充
+- **L33287** 网格圈（4层）
+- **L33299** 轴线 + 标签（每个维度使用独立颜色）
+- **L33307** 标签位置（轴外侧）
+- **L33316** 数据区域 + 数据点（每个点使用对应维度颜色）
+- **L33338** 雷达图右侧统计面板
+- **L33339** 每个维度使用匹配的炫彩颜色
+- **L33361** 游玩仪表拆分——组装器 + 四段渲染器 + 统计纯计算函数。
+- **L33362** 段序(=文档序): KPI 卡片 → 雷达图行 → 分布+趋势两栏 → 热力图+近6月增量。
+- **L33363** 副作用标注: ①games 经 getCached('pt-games') 组装层计算一次,四段共享;
+- **L33364** ②统计变量打包 stats 对象(KPI/雷达两段共享,hardcore* 仅雷达段消费);
+- **L33365** ③_distMode 闭包封装在图表段内;④热力图异步 IIFE 闭包捕获本段容器与 games;
+- **L33366** ⑤_heatmapRenderCache 全局(年份筛选读)由 renderAcquiredHeatmap 写入,段内只读。
+- **L33367** 各段接入工厂现状(先前系列完成): KPI→kpiCards/雷达统计→hbarRow
+- **L33368** 月度趋势→SGLVCharts.lineChart/热力图豁免。
+- **L33371** 与游戏橱窗标签页口径统一——取 max(含DLC, 不含DLC) 作为总时长，
+- **L33372** 避免库存 KPI 4021.5h / 统计仪表 KPI 4210.3h 这种不一致。
+- **L33382** 游玩率(已启动/总数) + 完成度(深度游玩 ≥10h / 已启动)
+- **L33383** 600 min = 10h
+- **L33388** 硬核玩家维度(雷达段消费)
+- **L33389** 6000 min = 100h
+- **L33394** KPI 数据卡片段(自 renderPlaytimeTab 拆出,纯展示搬移)
+- **L33398** 改经 kpiCards 工厂(tone:playtime)
+- **L33410** 六维雷达图 + 统计面板段(自 renderPlaytimeTab 拆出,纯展示搬移)
+- **L33412** 六维雷达图 + 统计面板
+- **L33438** 获取游戏列表（考虑家庭组共享开关）
+- **L33443** 组装器——统计计算一次,四段按文档序消费
+- **L33453** 分布图 + 趋势图左右两栏段(自 renderPlaytimeTab 拆出,纯搬移)
+- **L33454** _distMode 闭包状态封装在本段(distCol 局部);donut count 模式的 totalGames = games.length
+- **L33460** 左侧：时长分布甜甜圈（默认总时长维度，toggle 切换游戏数|总时长）
+- **L33474** 默认渲染总时长维度（与"时长分布"标题语义一致）
+- **L33486** toggle 绑定
+- **L33496** 右侧：时长趋势折线
+- **L33513** 绑定趋势筛选
+- **L33523** 入库热力图 + 近6月增量段(自 renderPlaytimeTab 拆出,纯搬移)
+- **L33524** 异步 IIFE 闭包捕获本段容器与组装层 games;_heatmapRenderCache 全局由 renderAcquiredHeatmap 写入
+- **L33526** 入库热力图（替换原家庭组对比——该对比已在"游玩数据"标签页展示，避免重复）
+- **L33527** 左右分栏——热力图 + 近6月入库增量 并排展示
+- **L33528** 默认渲染空白骨架占位（年份框架 + 灰格），避免加载中底部大片空白
+- **L33541** 近6月入库增量作为右栏容器——与入库热力图左右并排
+- **L33542** 默认渲染 6 根灰条骨架，异步数据回来后替换
+- **L33549** 异步加载含 acquiredTime 的家庭组库数据，按当前 games 列表（已遵循"显示家庭共享"开关）匹配入库时间
+- **L33553** 个人拥有的游戏按个人许可页日期校准（家人新入库共拥游戏不改变我的入库日期）
+- **L33564** 近6月入库增量——渲染到独立的 acquireSection 容器，与热力图平级，避免布局错位
+- **L33566** 渲染后默认滚动到最右侧，直接展示最新数据
+- **L33571** 绑定年份选择器——点击切换单年/全部视图（各视图 HTML 已在渲染缓存中预计算）
+- **L33596** ==================== 游玩时长持久缓存 + 按周增量更新 ====================
+- **L33597** 目标: ①进入标签页/浮窗零等待（本地快照直接出图，不等网络）
+- **L33598** ②Steam 仅每 7 天拉一次 GetOwnedGames，且只把"发生变化的条目"写回库存（增量合并）
+- **L33599** ③入库时间映射 / 家庭成员 Top20 同样持久化，跨 session 复用
+- **L33600** 存储: 复用 cacheGet/cacheSet（GM 持久化 + TTL 信封）。
+- **L33601** 游玩时长增量刷新周期：一周
+- **L33602** 刷新失败后的重试间隔：6h（防失败风暴）
+- **L33603** 家庭成员展示的游戏数
+- **L33604** { ts, att, map: { appid: [playtime, lastPlayed] } }
+- **L33605** { ts, map: { appid: acquiredTs } }
+- **L33606** { members: { steamid: { t, c, ts, g: [[appid,name,pt,lp]…] } } }
+- **L33607** 信封 TTL：长期保留，新鲜度由内部 ts 判定
+- **L33622** 首次使用：用当前库存播种快照（ts 保持 0 → 仍会触发一次按周刷新）
+- **L33632** 把快照写回库存：只改变化的字段值，不重建数组、不动顺序（渲染依赖的顺序保持稳定）
+- **L33645** 按周增量刷新：快照新鲜 → 零请求；过期 → 拉一次 GetOwnedGames 并只合并变化条目
+- **L33677** 增量合并：Steam 本次未返回的旧条目保留（下架/家庭共享过期的条目不会丢数据）
+- **L33690** 入库时间映射持久缓存（家庭组 + 个人许可页校准，按周有效）：吃灰榜 / 入库时间排序共用
+- **L33713** ---- 家庭成员持久缓存（按周增量刷新） ----
+- **L33714** 引入内存镜像 _ptFamCache —— 供 PTW_HOST.familyCache 暴露给浮窗 Tab 库使用。
+- **L33715** 原实现每次 ptFamLoad() 都走 cacheGet，读写分离对 Tab 库不友好（拿不到稳定引用）。
+- **L33730** ====== 每日快照采集（IDB 滚动 90 天） ======
+- **L33732** 为什么需要：Steam 只给**累计**时长（playtime_forever），从不提供逐日历史。
+- **L33733** 要算「连续游玩天数 / 年度游戏 / 首玩日期」必须有本地逐日采样，
+- **L33734** 否则这三项只能凭空编造或永久显示为空。
+- **L33736** 数据模型（key = nsKey('pt_daily_history')，存 IDB 而非 GM）：
+- **L33737** { v:1, days: { 'YYYY-MM-DD': { [appid]: playtimeMinutes } } }
+- **L33738** 每天一份「全库累计时长快照」，由相邻两日快照**求差**得到当日各游戏增量。
+- **L33740** 关键设计（避免自欺）：
+- **L33741** ① 只在**真实跨日**时写入，同日多次进入不覆盖 —— 否则日内重复采集会污染差值
+- **L33742** ② 缺采的日子不补零、不插值 —— 历史空洞如实留空，下游 streak 只按实采日算
+- **L33743** ③ 滚动窗口 90 天（PT_HISTORY_DAYS），超出即裁剪，防止 IDB 无限增长
+- **L33744** ④ 首次启用时以当前库播种但不标记为有效采样日（ts 缺失），
+- **L33745** 否则第一天会被误判为「一次性玩了 N 小时」
+- **L33746** ⑤ v2.46.2 采样密度：写进某天的快照必须是**那天观测到的**累计时长。
+- **L33747** 时长本体（PT_SNAP_KEY）按周刷新，若采集前不补一次，7 天里有 6 天写进去的是
+- **L33748** 同一批数字 → 差值恒 0（日历读成「有采样但没玩」），第 7 天一次性爆发。
+- **L33749** 这正是「拿快照相减当逐日用」—— 只有采样足够密才成立；提不了频就必须如实留空。
+- **L33750** 刷新失败的样本仍写入（否则无 Key/令牌的用户永远没有历史），但打 meta.stale 标记，
+- **L33751** 不把「没看准」伪装成「没游玩」。
+- **L33752** PT_HISTORY_KEY / PT_HISTORY_DAYS / _ptHistory / _ptHistoryInflight 已上移至 PTW_HOST 之前
+- **L33753** （PTW_HOST 装配与 _inspect() 会急切读取这些值，声明必须先于消费点）。
+- **L33755** 本地日期键（YYYY-MM-DD）。刻意用本地时区而非 UTC：streak 是「玩家所在地的自然日」
+- **L33775** 滚动裁剪：只保留最近 PT_HISTORY_DAYS 个采样日（meta 同步裁，避免残留已删日的标记）
+- **L33788**
+
+  ```
+  *
+   * 采集今日快照。
+   * @param {Array} games 游戏集（缺省用 state.ownedGames）
+   * @param {{stale?:boolean, reason?:string}} [opts] stale=本日样本的时长未刷新成功（观测不完整）
+   * @returns {{ok:boolean, written:boolean, reason?:string, day?:string, changed?:number, pruned?:number, staleRefresh?:boolean}}
+   
+  ```
+- **L33800** 同日已采过 → 不覆盖（差值口径依赖「每个自然日恰好一份」）
+- **L33819** v2.46.2：观测不完整的日子单独留标记（与 days 同一次写入，不做二次落盘 ——
+- **L33820** IDB 封装对同一 key 有写防抖，连写两次会丢后一次）
+- **L33830** 采集入口（并发去重）。供 Tab 库调用，不抛错。
+- **L33837** 今天已写过 → 直接交回，不刷新（同日不覆盖，也没必要多打一次接口）
+- **L33841** —— 采样密度自检（v2.46.2）：先让时长变成「今天的观测值」再落快照 ——
+- **L33842** 显式传 games 的调用方（Tab 库自己挑了数据源）不代它发请求。
+- **L33868** 定位调整: 统计仪表=总览(你是谁), 游玩数据=排行+洞察(时间花在哪 / 哪些吃灰)。
+- **L33869** 结构: HERO 摘要条 → Top 20 卡片占满剩余高度（列表自身滚动，v2.33.1 修复滚动链）;
+- **L33870** 全部游戏排行迁移至独立全屏浮窗(搜索/排序/分页 + 家庭对比 Tab)。
+- **L33871** 复用: computePlaytimeStats / kpiCards(tone:playtime) / hbarRow / buildListToolbar
+- **L33872** paginate+renderPagination / createFamilyCompareSection / SGLVCharts.lineChart。
+- **L33874** 游玩时长中位数纯函数——升序取中位,偶数取中间两值平均
+- **L33875** (算式提取为纯函数便于单元测试与复用)
+- **L33885** 布局调整——总览瘦身为「HERO + Top20」（集中度/活跃度分层已迁至「游玩分析」Tab），
+- **L33886** Top 20 卡片占满剩余高度，列表自身滚动（v2.33.1 修复滚动链）
+- **L33887** 存量迁移——4 个 renderPlaydata* 函数 + PT_ACTIVITY_LAYERS 已外置至
+- **L33888** script_libs/sglv-ptw-tab-overview.lib.js，本函数改为委托 SGLVPTW.mountInto 复用同一份实现，
+- **L33889** 避免「主脚本一份 + Tab 库一份」双份漂移（原双栏 DOM 层级已在 Tab 库内复刻）。
+- **L33890** 数据口径、快照增量刷新、toast 仍留在主脚本（属数据层职责，不随渲染外置）。
+- **L33906** ---- 渲染：委托 Tab 库（框架缺失时降级为可操作提示，不静默空白）----
+- **L33910** 主面板内的钻取 = 打开浮窗并切到「全部游戏」Tab（面板本身没有 Tab 栏）
+- **L33920** ---- 数据层：快照播种 + 按周增量更新（命中新鲜快照则零请求，本次渲染直接出图）----
+- **L33924** ignore
+- **L33932** 导航栏「游戏数据」菜单入口——与 renderPlaydataTab 同口径取游戏集
+- **L33933** (show_family_shared 决定是否混入家庭共享; 库为空时回退 IndexedDB 缓存),
+- **L33934** 直接打开全部游戏排行全屏浮窗(全部游戏 / 家庭对比 / 入库月历三 Tab)。
+- **L33935** 库数据尚未加载时 toast 提示先开面板, 不开空浮窗。
+- **L33936** openPlaytimeAllWindow 已外置，改为 SGLVPTW.open() 走框架浮窗；
+- **L33937** 游戏集口径由 PTW_HOST.getOwnedGames() 内部保证（Tab 库不再自行过滤）。
+- **L33946** 框架缺失 → 与启动时同源的降级提示，绝不静默无响应
+- **L33950** 复用回退缓存时（state.ownedGames 为空）把游戏集交给浮窗，避免 Tab 拿到空库
+- **L33953** v1.0.1 修复「无法加载全部游戏数据」——
+- **L33954** 旧逻辑仅在 openGameDataWindow 调用瞬间快照 games,后续 state.ownedGames
+- **L33955** 异步加载完成(由 fetchAllGames 派发 'sglv:games-updated' 事件)后,浮窗拿到的
+- **L33956** 还是打开瞬间的快照,显示数量 = 缓存数 < 实际库存数,用户感知"看不到全部"。
+- **L33957** 现在:监听 'sglv:games-updated' 事件 → 浮窗已开则用 PTW.refreshGames 用新集合重建当前 Tab。
+- **L33958** 守卫:用 _ptwGamesUpdatedBound 防重复绑定(同 session 内多次打开浮窗不再叠加监听器)。
+- **L33966** 刷新失败不影响其他功能
+- **L33972** ==================== 愿望单标签页 ====================
+- **L33974** wlEscape 委托至全局 escHtml，统一 HTML 转义实现（DRY）
+- **L33980** 模块级币种代码记录（formatted 价格文本推断，供 wlCurrencyOf 兜底链使用；不改动 detectWlPriceSymbol 本身）
+- **L33990** 已在库判定集合：优先使用面板当前生效的库存集合（尊重"显示家庭共享"开关），
+- **L33991** 未加载库存时回退 GDynamicStore.s_rgOwnedApps（SteamPeek 方式）
+- **L33996** ignore
+### L34001 – L35000
+
+- **L34000** 即将发售多源判定（参考 Steam-Wishlist-Sidebar）
+- **L34001** 优先级：is_coming_soon 字段 > release.is_coming_soon > 未来时间戳 > release_string 措辞
+- **L34002** 支持 true→false 回退（游戏已发售时纠正旧缓存）
+- **L34013** 条目规整：兼容 wishlistdata 新旧两种结构，价格单位统一为元，防止 Infinity/NaN
+- **L34033** 旁路推断币种代码（软降级：lib 缺失/异常不影响原流程）
+- **L34040** 即将发售多源判定（wishlistdata 的 is_coming_soon / release_date 时间戳 / release_string 措辞）
+- **L34058** 用户自定义类别 ID 列表（新版愿望单"我的类别"，统一为字符串避免 uint64 精度问题）
+- **L34064** 标签规整：兼容字符串数组与 {name}/{tagid,name} 对象数组
+- **L34070** 来源2：IWishlistService/GetWishlist API（appid/priority/date_added 全量条目）
+- **L34071** 旧 store wishlistdata 分页接口已被 Steam 下线（2026-07 愿望单改版，
+- **L34072** 现返回 302→商店首页 HTML），替换为 IWishlistService/GetWishlist/v1——匿名可访问，
+- **L34073** 单次返回全部条目。仅含 appid/priority/date_added，名称/价格仍靠 SSR StoreItem + 富集补全。
+- **L34077** vanity 自定义 URL → steamid64 解析（API 只接受 64 位 ID；从愿望单页 HTML 提取）
+- **L34095** 来源3：IWishlistService/GetWishlist API 兜底重试（仅 appid/排序/添加时间）
+- **L34096** IPlayerService/GetWishlist 已被 Steam 下线（任何鉴权状态均返回 404），
+- **L34097** 替换为 IWishlistService/GetWishlist/v1（匿名可用）。与来源2 相同端点——仅在 SSR 和
+- **L34098** 来源2 均失败后才会触达，作为网络抖动重试兜底。
+- **L34110** 解析 GetWishlistCategories 响应（返回结构未文档化，防御性兼容多种形态）
+- **L34123** 兼容 { id: name } 或 { id: {category_name} } 映射
+- **L34135** 获取用户自定义愿望单类别（我的类别）ID -> 名称映射，需 access_token（API Key 兜底）
+- **L34141** ignore
+- **L34150** 静默忽略 HTML 响应（未登录/API Key 失效时 Steam 返回登录页 HTML），不打印警告避免干扰
+- **L34151** 401/403 = access_token 失效或未登录，属预期降级路径（后续有 SSR 页面兜底），同样不刷警告
+- **L34161** 后台静默刷新类别名映射，完成后仅局部刷新左侧仪表盘（不重建封面，避免闪烁）
+- **L34162** API（GetWishlistCategories，需 token）为空时回退 SSR 页面提取——2026-07 改版后
+- **L34163** token 链路不稳，而登录态愿望单页 SSR 的 wishlistcategories 查询必然包含自定义类别。
+- **L34167** API 无数据 → SSR 页面兜底（带登录 Cookie，看自己愿望单时含私有分类）
+- **L34177** 缓存 7 天
+- **L34182** IStoreBrowseService/GetItems 批量补全（参考 Steam-Wishlist-Sidebar）
+- **L34183** 实测匿名可用，单批 100 个 appid、3 路并发，几秒完成数百条，替代绝大多数 appdetails 单条请求
+- **L34209** 旁路推断币种代码（软降级：lib 缺失/异常不影响原流程）
+- **L34214** 即将发售判定：顶层 is_coming_soon / release.is_coming_soon / release.steam_release_date 未来时间戳
+- **L34233** 智能并发池（sglvSmartPool）替代固定 worker 手写池——
+- **L34234** 429 限流自动降速+退避重试，批量失败率显著下降；批间保持 150ms 节奏
+- **L34256** 资料补全：三段式（参考 Steam-Wishlist-Sidebar）
+- **L34257** ① IStoreBrowseService/GetItems 批量补全（100 个/批、3 路并发）—— 名称/类型/价格/折扣/发售状态
+- **L34258** ② appdetails 兜底残余（缺名称/价格/发售状态的条目），filters 增加 release_date 判定 coming_soon
+- **L34266** ignore
+- **L34269** ① GetItems 批量补全（核心速度优化，替代绝大多数 appdetails 单条请求）
+- **L34272** ② appdetails 兜底残余：仍缺名称/价格/发售状态的条目
+- **L34275** filters 限定返回字段，增加 release_date 以判定 coming_soon
+- **L34283** 中文环境下 appdetails 使用 l=schinese 请求，返回的为中文名，
+- **L34284** 应始终覆盖 SSR/API 返回的英文名，而非仅覆盖占位符。
+- **L34296** entry 补 currency 字段（appdetails price_overview 为权威币种码，保证 wlCurrencyOf 不空）
+- **L34301** 旁路推断币种代码（软降级：lib 缺失/异常不影响原流程）
+- **L34304** release_date.coming_soon 为权威判定（可回退 true→false，纠正旧缓存）
+- **L34311** 同步写入中文名缓存，避免 loadGameZhName 对已补全的游戏重复请求 appdetails
+- **L34317** 批量写入后统一落盘一次，避免 forEach 内每条都调 GM_setValue
+- **L34320** 智能并发池（并发 2）替代纯串行——appdetails 是限流重灾区，
+- **L34321** 429 自动退避重试+降速，批间保持 250ms 节奏
+- **L34327** 忽略单批失败
+- **L34334** 对补全失败的条目以更小批次重试一轮——旧实现单批失败后条目永久缺失中文名/价格
+- **L34338** 重试失败保持原样
+- **L34345** 后台静默刷新愿望单动态字段（价格/折扣/即将发售）
+- **L34346** 仅用 IStoreBrowseService/GetItems 批量请求（快速），比较新旧值后仅更新有变化的条目并局部刷新 UI
+- **L34347** 增加 6 小时节流，避免每次进入愿望单标签页都触发 API 请求（缓存已延长至 3 天）
+- **L34350** 6 小时节流
+- **L34353** 6 小时内已刷新过则跳过，避免每次进入标签页都发起 API 请求
+- **L34361** ignore
+- **L34363** 标记动态字段待刷新：重置 _priced/_releaseKnown 让 enrichWishlistFromStoreBrowse 重新处理
+- **L34364** 但保留 _metaDone 以跳过 appdetails 兜底（名称/类型/标签等静态数据不变）
+- **L34369** 跳过 appdetails 兜底
+- **L34372** 记录刷新前的快照，用于比较变化
+- **L34377** 将刷新结果合并回原数组，仅更新有变化的动态字段
+- **L34384** 仅在字段实际变化时更新并标记 changed
+- **L34401** 更新缓存并局部刷新 UI
+- **L34409** v2.9.30: 记录本次刷新时间用于节流
+- **L34413** ==================== 愿望单页面 SSR 数据提取 ====================
+- **L34414** 参考 steam-wishlist-exporter：从愿望单页面 HTML 中解析 React Query SSR 数据，
+- **L34415** 获取 date_added/priority（全部条目）+ StoreItem 详情（名称/价格/标签，首批条目）+ 标签名映射
+- **L34416** 这解决了 wishlistdata API 不返回 added/tags 导致时间线和标签为空、名称需逐批 appdetails 补全的问题
+- **L34418** 从 HTML 文本中提取 React Query 的 queries 数组（扫描 JSON.parse("...") 包含 queryData 的片段）
+- **L34421** 新版愿望单 SSR（2026-07 愿望单改版）——数据迁移到
+- **L34422** <script type="application/json" id="valve-ssr-data"> 的 renderContext.queryData
+- **L34423** （脱水 react-query 缓存，queries 含 WishlistSortedFiltered/StoreItem/LocalizedTagNames）。
+- **L34424** 旧版内联 JSON.parse("...") 模式已从页面移除，此路径解析不到任何数据。
+- **L34428** 首选 renderContext.queryData（实测结构：{mutations:[],queries:[...]}）
+- **L34433** 兜底：loaderData（路由级字符串数组）内嵌 queryData 时扫描
+- **L34444** 继续扫下一段
+- **L34449** 旧版格式回退：内联 JSON.parse("...") 模式
+- **L34481** 从 queries 数组提取：愿望单条目 / StoreItem 缓存 / 标签名映射
+- **L34491** 愿望单条目（含 appid/priority/date_added/category_ids）
+- **L34496** 标签名映射（tagid -> name）
+- **L34500** 自定义类别（"我的类别"）id -> 名称映射——私有数据仅登录态可见，
+- **L34501** 2026-07 改版后 GetWishlistCategories API token 链路不稳，SSR 是可靠来源。
+- **L34502** 查询形态 wishlistcategories: 数组或 {categories:[...]}，复用既有解析器。
+- **L34511** StoreItem 详情（按 appid 聚合各子查询：default_info/top_tags/include_platforms 等）
+- **L34519** 去重（按 appid）
+- **L34525** 将 StoreItem 缓存数据应用到已规整的愿望单条目（补全名称/价格/标签/类型）
+- **L34530** 中文环境下 SSR 名称可能为英文，仍作为兜底应用（appdetails 会后续覆盖为中文名）
+- **L34532** Steam StoreItem.type: 0=game, 1=DLC, 2=software, 3=video, 4=series, 6=music, 7=tool, 8=video_series
+- **L34547** 旁路推断币种代码（软降级：lib 缺失/异常不影响原流程）
+- **L34552** 即将发售判定（SSR default_info.is_coming_soon / release.steam_release_date / release.is_coming_soon）
+- **L34566** top_tags -> 标签名列表（通过 tagNameMap 映射 tagid）
+- **L34576** 中文环境下 SSR StoreItem 的名称随用户账号语言（可能为英文），
+- **L34577** 不标记 _metaDone，让 enrichWishlistMeta 通过 l=schinese 的 appdetails 覆盖为中文名；
+- **L34578** 非中文环境保持原有行为（SSR 数据完整即跳过 appdetails）。
+- **L34579** StoreItem 数据完整，跳过 appdetails 补全
+- **L34582** 从愿望单页面 HTML 抓取 SSR 数据（参考 steam-wishlist-exporter 的 SSR 提取）
+- **L34583** 迁移至 sglvGmFetchTextRetry（原非 2xx resolve {ok:false}→warn→null，
+- **L34584** 新非 2xx reject→catch warn→null，语义等价；TASK-006 策略链前置）
+- **L34605** 愿望单类型分布：将 type 字段归一化为 game/dlc/software/other
+- **L34614** ==================== 富集渲染节流（VAC 式批量 DOM 刷新，借鉴 steam-friend-manager） ====================
+- **L34615** 数千条愿望单逐批补全时，onBatchDone 每批触发 renderWishlistSections 全量重渲会阻塞主线程。
+- **L34616** 800ms 尾沿合并：批量期间至多重渲 1 次 + 收尾补偿 1 次，进度文本（textContent）仍即时更新。
+- **L34628** ==================== 打折曲线弹窗 + 新史低预测（借鉴 steam-friend-manager） ====================
+- **L34629** 数据源：SGLVITAD 库（用户 Key 优先）→ AugmentedSteam prices/v2（匿名兜底），会话级缓存 24h。
+- **L34630** 预测算法：从折扣记录提取"新史低序列"（折扣逐次加深的节点），median 相邻间隔推算下次时间，
+- **L34631** 样本量决定可信度（≥3 高 / 2 中 / 1 低），下档折扣 ≈ last + median(step) 取 5 的倍数封顶 100。
+- **L34658** 兜底：AugmentedSteam prices/v2（匿名可用，含 historic low）
+- **L34703** upcoming=预测窗口在未来 / due=已超期不足一个周期（随时可能）/ stalled=超期≥一个周期（节奏停滞或已达底线）
+- **L34728** y 轴网格（3 档）
+- **L34734** x 轴时间刻度（5 档）
+- **L34806** 暴露给卡片内联 onclick（避免跨视图事件委托接线）
+- **L34809** 曲线按钮（card/cover/list 三视图共用；内联样式避免新增 CSS 块）
+- **L34815** 主入口：四级来源兜底（愿望单页面SSR → IWishlistService → IWishlistService 重试 → GDynamicStore）
+- **L34817** 主入口：四级来源兜底（愿望单页面SSR → IWishlistService → IWishlistService 重试 → GDynamicStore）
+- **L34818** 2026-07 Steam 愿望单改版——旧 wishlistdata 分页(302→首页)与 IPlayerService/GetWishlist
+- **L34819** (恒 404)均已下线；SSR 数据迁移至 valve-ssr-data 脚本节点，愿望单数据改用 IWishlistService 获取。
+- **L34820** 缓存命中时后台静默刷新动态字段（价格/折扣/即将发售），不阻塞 UI
+- **L34821** 缓存 TTL 延长至 3 天，动态字段刷新增加 6h 节流，避免每次进入标签页都触发 API 请求
+- **L34829** v2.9.51: 缓存恢复,索引需要重建
+- **L34830** v2.3.23: 恢复类别名缓存
+- **L34832** v2.3.23: 后台静默更新类别名
+- **L34833** 后台静默刷新动态字段——价格/折扣/即将发售状态变化频繁，缓存内可能已过时
+- **L34834** 6h 节流，同一会话内不重复刷新；复用 enrichWishlistFromStoreBrowse 批量补全
+- **L34840** v2.9.47: 阶段1 — 页面抓取
+- **L34846** 来源1（新增）：愿望单页面 SSR —— 含 date_added/priority（全部条目）+ StoreItem 详情（首批条目）
+- **L34847** 解决 wishlistdata API 不返回 added 字段导致时间线为空、名称需逐批 appdetails 补全的问题
+- **L34855** 阶段2 — API 数据补全
+- **L34859** 来源2：IWishlistService 全量条目（appid/priority/date_added，补 SSR 缺失项）
+- **L34866** SSR 失败，直接用 API 数据
+- **L34869** 合并：SSR 提供 date_added/priority/category_ids + StoreItem 首批详情，API 提供全量条目清单
+- **L34874** API 字段在前，SSR 的 date_added/priority/category_ids 覆盖（SSR 数据更可靠）
+- **L34881** 补入仅 API 有、SSR 缺失的条目（已下架/不可见 app 频繁缺失，
+- **L34882** 实测 1402 条愿望单 SSR 仅含 1369 条）——否则这部分游戏永远丢失
+- **L34889** 来源3：IWishlistService 重试兜底
+- **L34892** 来源4：GDynamicStore 兜底（仅 appid）
+- **L34899** 应用 SSR StoreItem 详情（首批约 60 个条目有完整名称/价格/标签/类型）
+- **L34914** v2.9.47: 重置加载阶段
+- **L34916** v2.9.51: 搜索索引依赖 wishlistGames,标记为脏
+- **L34917** 类别名三级来源——SSR（登录态 wishlistcategories 查询，最可靠）优先，
+- **L34918** 其次本地缓存，最后 API（refreshWishlistCategoryNames，token 失效时 401 静默）。
+- **L34919** 2026-07 改版后 API token 链路不稳，SSR 命中时直接回写缓存。
+- **L34925** v2.3.23: 先用缓存类别名出图
+- **L34927** 先出列表，再后台逐批补全名称/标签/价格
+- **L34928** v2.3.23: 后台获取最新类别名并局部刷新
+- **L34929** 阶段3 — 资料富集（后台补全，不阻塞列表展示）
+- **L34933** v2.11.50: 800ms 合并重渲，替代每批全量刷新
+- **L34935** v2.9.30: 缓存延长至 3 天（动态字段后台静默刷新，6h 节流）
+- **L34937** v2.9.47: 富集完成，重置
+- **L34945** v2.9.47: 重置加载阶段
+- **L34951** 后台资料补全进度提示（左侧仪表盘顶部）
+- **L34959** 愿望单条目币种解析 helper（本任务只建 helper 与字段，computeWishlistStats 接入留待下一任务）
+- **L34960** 兜底链：entry.currency（appdetails 权威值）→ 用户国家代码对应币种（REGIONS 表，g_strCountryCode 权威）
+- **L34961** → _wlPriceCode（formatted 价格文本推断，时序波动/跨区域残留风险，垫底）→ 'CNY'
+- **L34962** _wlPriceCode 优先级下移 — 推断值存在"统计先于渲染执行为空"与"跨区域浏览残留陈旧值"
+- **L34963** 两类风险,权威值(entry.currency/国家码)优先;非 REGIONS 国家(如 HK)国家码查不到时自然落到 _wlPriceCode。
+- **L34967** ignore
+- **L34977** 统计计算：参考 steam-portal analyzeWishlist，计算 KPI/价格区间/折扣区间/按年趋势/类型分布
+- **L34985** 价格统计（参考 steam-portal：仅付费游戏，价格单位为元）
+- **L34988** 多币种汇总软降级开关 —— lib 缺失或 USD 枢纽表派生失败(getUsdRates 返回 null)时,
+- **L34989** 三处金额汇总全部走原裸求和路径(else 分支保留原实现,仅新增分支不覆写)。
+- **L34990** aggregate 对空 code 静默跳过(致命陷阱),构造项集时用 wlCurrencyOf 兜底保证 code 永不为空。
+- **L34991** 本区币种(统计目标币)
+- **L34997** 单条折算(供 priceBuckets/类别/未分类使用;降级路径下恒为 null 不会被调用):
+- **L34998** 全同币种(code===target)恒等直返 amount,与裸求和逐项相等;仅混合币种才走 USD 枢纽折算。
+### L35001 – L36000
+
+- **L35005** 缺汇率 → null,分桶时跳过
+- **L35009** 全同币种时 aggregate 走 target 直累分支(Math.round(x*100) 整数分),total === 原裸求和
+- **L35010** (Steam 价格两位小数,*100 精确无损)——验收红线;混合币种时为折算后总额。
+- **L35013** avgPrice/medianPrice 维持基于原 finalPrice 计算,不引入折算:中位数跨币种无数学意义,保持现状。
+- **L35040** 最早添加日期
+- **L35044** 热门标签 TOP 15
+- **L35049** 添加时间线（按月，取最近 12 个月）
+- **L35060** 按年添加趋势（参考 steam-portal addedByYear）
+- **L35070** 价格区间分布（参考 steam-portal priceBuckets，单位为元）
+- **L35071** 聚合路径下改按折算后金额分桶（全同币种时 _convPrice 恒等直返，分桶数与原版一致）；降级路径维持原 finalPrice 分桶
+- **L35089** 折扣分布（参考 steam-portal discountBuckets）
+- **L35098** 类型分布（愿望单游戏分类汇总：游戏/DLC/软件/其他）
+- **L35106** 我的类别详细统计（每类别：数量/总值/均价/打折/待上市/已入库/免费 + 占比）
+- **L35107** 聚合路径下 totalValue 按条目折算到目标币种后累加（_convPrice 全同币种恒等直返）；降级路径保持原 finalPrice 累加
+- **L35144** 未分类游戏统计（totalValue 聚合路径下按折算后金额汇总，降级路径维持原裸求和）
+- **L35172** aggregate 附加产物透传（无汇率降级分桶/未支持币种列表；降级路径下为空值，新增字段不影响既有消费方）
+- **L35179** 持久化 wishlist 统计(跨 session 复用)
+- **L35180** 输入签名:wishlist 数量 + 价格字段总和 + 类别字段总和
+- **L35181** 动态字段(价格/折扣)会由 refreshWishlistDynamicFields 后台刷新(已有)
+- **L35182** PCC 防脏缓存 —— schemaVer 1→2 双保险(旧脏缓存版本不匹配直接重算);
+- **L35183** 签名在既有单次循环中顺带收集货币指纹(curSet,零额外遍历):币种集合 + 小时级汇率快照 + 目标币种,
+- **L35184** 任一变化 → sig 变化 → PCC 自动重算,避免沿用汇率/币种变更前的脏统计。
+- **L35188** v2.9.102: 货币指纹(与汇总同口径: g.currency || wlCurrencyOf 兜底)
+- **L35200** 小时级汇率快照(getRatesTs 经 SGLV_API 桥接,拿不到时用 0);targetCode 与 computeWishlistStats 同口径
+- **L35216** 类别筛选（点击"我的类别统计"卡片触发）
+- **L35229** ----- 渲染 -----
+- **L35230** ==================== 云存档标签页 ====================
+- **L35276** 空数据——切换到云存档标签页时，先尝试从 IDB 加载缓存（立即显示）
+- **L35278** 渲染空态占位（含获取按钮）
+- **L35295** 云存档数据准备(自 renderCloudSaveTab 外提)
+- **L35296** - 空数据态:启动缓存加载流程(_initCloudSaveTab,可能瞬间命中 IDB 缓存并替换占位)
+- **L35297** - 仪表盘态:6h 节流后台增量刷新 + 文件数渐进填充(原渲染函数尾部的两处静默 kick-off)
+- **L35305** 渲染完成后，若距上次后台刷新超过 6h 节流窗口，触发静默增量更新
+- **L35306** 仅在切到该标签页时触发（不打扰用户）
+- **L35310** 后台渐进式填充文件数量（12h 节流,逐个请求单App页面解析文件数）
+- **L35329** 数据加载完成后,后台填充文件数量
+- **L35340** 启动时尝试从 IDB 加载缓存（非阻塞）—— 即使后端 fetchGlobalCloudSaves 因 _memCache 未初始化而抓取网络
+- **L35341** 也能保证先看到本地缓存数据
+- **L35343** 已有内存数据
+- **L35348** 清除旧 _status 标记，避免误显示"新增/变化"徽章
+- **L35353** 从 IDB 缓存恢复 fileCountAt,避免页面刷新后丢失导致每次都重新获取文件数
+- **L35368** 后台静默增量更新（只增不减 + 6h 节流 + 2天 TTL）
+- **L35369** - 已有缓存时立即显示缓存数据，后台增量抓取并合并
+- **L35370** - 节流：6h 内不重复后台刷新（避免频繁抓取被 Steam 限流）
+- **L35371** - TTL：2 天未更新才触发后台刷新（避免无意义抓取）
+- **L35372** - additive: 旧游戏中未被新抓取覆盖的项保留（不会显示"删除"）
+- **L35374** 已有后台刷新进行中
+- **L35383** additive=true 保留旧数据；silent=true 不修改 lastUpdate（避免影响节流）
+- **L35384** 这里不传 force，因为 lib 内部 TTL 已处理（仅当 lastUpdate 超 2天才抓取）
+- **L35407** 后台渐进式填充云存档文件数量
+- **L35408** 全局云存档页面不直接展示文件数,需逐一请求单App页面解析 accountTable tbody tr 行数
+- **L35409** 参考 Steam 云.html 页面结构: appid=7 (Steam Client) 有 2 个文件 = tbody 内 2 个 tr
+- **L35410** - 5天 TTL（云存档相对固定）,fileCountAt 从 IDB 缓存恢复,避免每次页面刷新都重新获取
+- **L35411** - 并发 3,每请求间隔 500ms
+- **L35412** - 每获取到一个游戏的文件数就刷新 UI（渐进式更新）
+- **L35417** 5天 TTL——fileCountAt 从 IDB 缓存恢复,避免每次页面刷新都重新获取
+- **L35419** 检查是否有需要填充的游戏（fileCount=0）
+- **L35434** 节流渲染：每 800ms 最多刷新一次 UI
+- **L35439** 文件数渐进回填改局部更新——仅刷新 .sglv-cs-game-files
+- **L35440** 文本节点,不整 Tab 重绘(保留已加载封面 <img> 消除闪烁,参考 wishlist 增量模式);
+- **L35441** KPI 总文件数与 filesDesc 排序的最终收敛由下方 finally 的 renderBody 兜底
+- **L35458** 最终刷新一次 UI
+- **L35463** 首次进入云存档标签页时调用——先显示缓存，再后台增量更新
+- **L35465** 1) 立即从 IDB 加载缓存（同步显示，无需等待）
+- **L35467** 2) 缓存为空时走原 fetch 流程（用户首次使用 / 清缓存）
+- **L35472** 3) 已有缓存 → 后台静默增量更新（不阻塞 UI）
+- **L35474** 后台渐进式填充文件数量（5天 TTL）
+- **L35482** 构建 appid → 游戏名称 映射（从已拥有游戏库中查找）
+- **L35489** 云存档游戏名称解析：优先用游戏库名称，回退到原始 name 字段
+- **L35493** 如果原始 name 不是 "显示文件" 等无意义值，直接使用
+- **L35498** 封面降级逻辑已抽取到 sglv-cover-fallback.lib.js（@require 引用）
+- **L35499** 这里只做轻量适配：lib 不可用时安全降级（返回空字符串 + onerror 自然触发 placeholder）
+- **L35500** 传递 kind 参数给封面加载库，使 CDN 链和 API 兜底按图片类型选择最佳 URL
+- **L35505** 兜底：直接用 cloudflare capsule（兼容 lib 未加载场景）
+- **L35506** v2.42.2 修复：形参是 appId，模板串却用了 appid（另一个闭包的变量）→ ReferenceError
+- **L35510** ---- KPI 计算 ----
+- **L35516** ---- 大小分布 ----
+- **L35517** <1MB, 1-10, 10-50, 50-100, 100+
+- **L35528** ---- 文件数分布 ----
+- **L35529** 优化分桶——大多数游戏存档数 <10,旧 <5/5-20/20-50/50+ 颗粒度太粗
+- **L35530** <3, 3-5, 5-10, 10+
+- **L35540** ---- TOP 10 按大小 ----
+- **L35544** ---- Diff 汇总 ----
+- **L35548** ---- 来源/时间 ----
+- **L35551** 文件数更新时间独立显示,避免与存档数据更新时间混淆
+- **L35554** ============ 左侧仪表盘 ============
+- **L35557** 改经 kpiCards 工厂(tone:playtime)；文件数卡 spinner 为受信后缀 HTML 经 suffixHtml 透传
+- **L35628** ============ 右侧游戏列表 ============
+- **L35632** 工具栏经 buildListToolbar 工厂;sort.value → option 内联 selected(与原实现一致),
+- **L35633** 搜索 debounce 由工厂统一走共享 debounce(200ms,与原手写 clearTimeout/setTimeout 时长一致)
+- **L35664** 云存档行三段插槽构建器——自 renderGameList 手拼模板逐字拆出,
+- **L35665** 供 renderGameView list 分支 imgHtml/bodyHtml/trailingHtml 消费(闭包依赖 resolveGameName
+- **L35666** getCsCoverUrl/fmt/T/isZh 保持在本作用域)
+- **L35668** 游戏封面图（三级降级，data 属性触发全局事件委托）
+- **L35669** marker 从 data-sglv-cs-cover 改为通用的 data-sglv-cover（lib 通用 marker）
+- **L35670** 添加 data-kind="capsule" 使封面库按 kind 选择 CDN 链和 API 兜底
+- **L35693** ---- 渲染游戏列表（带搜索+排序） ----
+- **L35698** 搜索同时匹配解析后的游戏名称
+- **L35716** 行骨架经 renderGameView(list 分支 rowsOnly + cs 命名空间)——
+- **L35717** .sglv-cs-game-list 为 listWrap 直接 flex 子元素(flex:1 滚动区),容器由本函数持有,工厂只产出行序列
+- **L35738** ---- 事件绑定 ----
+- **L35741** 手动刷新按钮也使用 additive 模式（只增不减），保护已有游戏列表不被误删
+- **L35742** 手动刷新同时重置文件数 TTL,让新增游戏的文件数能立即获取
+- **L35749** 绑定封面降级事件委托（@require sglv-cover-fallback.lib.js）
+- **L35750** onFailed 回调:所有降级链失败后,显示右侧 N/A fallback 文本
+- **L35760** additive 模式加载（保留旧数据中未在新抓取中出现的项）
+- **L35774** 数据加载完成后,后台填充文件数量
+- **L35789** 左侧仪表盘面板顺序：
+- **L35790** KPI → 待上市游戏 → 我的类别统计 → 热门标签TOP15 → 按年趋势 → 价格区间 → 折扣分布 → 添加时间线
+- **L35805** 右侧：游戏视图（工具栏 + 列表）
+- **L35815** 工具栏经 buildListToolbar 工厂;刷新按钮经 extraHtml 注入(自定义动作单独绑定)
+- **L35828** debounce 搜索输入在工厂内统一（避免愿望单列表每次按键触发完整重渲染）
+- **L35834** 视图切换统一处理（card/cover/list 三模式，active 类由工厂切换）
+- **L35842** 筛选标签栏 + 分页放同一行，紧凑操作栏
+- **L35843** 更新提示信息移至筛选按钮右侧（红框标注位置）
+- **L35866** 首次加载时显示完整骨架屏(KPI + 8 section + 游戏网格),避免页面紧缩
+- **L35867** 修复首次加载骨架屏不显示——改为 !wishlistLoaded 即显示（不要求 wishlistLoading）
+- **L35873** 筛选按钮事件——从 filterBar 查找
+- **L35877** v2.8.0: 清除类别筛选
+- **L35881** v2.8.0: 刷新类别卡片高亮状态
+- **L35904** KPI：6 卡片仪表盘（参考 steam-portal WishlistKpiRow，含图标+数值+标签+子文本）
+- **L35911** 混合币种聚合提示 — aggregate 对缺汇率币种剔除出 totalValue,存在被排除条目时提示用户
+- **L35915** 价格格式化：大数用 k，小数保留整数
+- **L35921** 最早添加日期
+- **L35926** 改经 kpiCards 工厂(tone:wl，icon→value→label→sub 顺序)；multiCurHint 为受信后缀 HTML
+- **L35937** 左侧仪表盘：热门标签 TOP 15 + 添加时间线（参考愿望单导出器统计面板样式）
+- **L35955** 按年添加趋势（参考 steam-portal AddedTimelineChart，迷你竖向柱状图）
+- **L35956** 柱子外套轨道容器确保百分比高度生效；峰值年份高亮突出
+- **L35973** 价格区间分布（参考 steam-portal PriceDistChart，竖向柱状图）
+- **L35991** 折扣分布（参考 steam-portal DiscountDistChart，竖向柱状图）
+### L36001 – L37000
+
+- **L36009** 热门标签 TOP 15
+- **L36020** 添加时间线（按月，取最近 12 个月）
+- **L36031** 待上市游戏图表（参考愿望单插件，替换原类型分布）
+- **L36032** 按发售时间分组：30天内 / 90天内 / 更远 / 未定日期，并高亮最近即将发售的游戏
+- **L36051** 最近即将发售的游戏（取第一个有日期且未过期的）
+- **L36078** 我的类别统计（每类别详细统计 + 点击筛选游戏列表）
+- **L36122** 点击类别卡片筛选/取消筛选游戏列表
+- **L36144** 愿望单加载等待动画——使用共享区 wishlistLoadingHtml()（经 createLoadingHtml 工厂）
+- **L36149** 辅助函数——清空工具栏分页
+- **L36153** 优化加载状态更新——已有 loading 容器时仅更新文本和进度条，避免 spinner 动画重启闪烁
+- **L36156** 阶段表经共享 getWishlistLoadStage()，消除与加载块的两处重复
+- **L36181** 复用 paginate 纯函数统一分页计算
+- **L36188** 在库状态判定集合——个人在库优先，其次家庭共享（ownedGames 未加载时退化为旧集合）
+- **L36200** 家庭共享标签改为图标+“共享”汉字,固定在价格列最右侧,避免换行
+- **L36216** 愿望单排序位次徽章（priority = 用户愿望单排名，TOP3 金银铜高亮，tooltip 说明含义）
+- **L36221** 卡片正文/列表信息 HTML 抽取，供增量更新复用
+- **L36222** 卡片精简为 3 行：①名称+AppID ②价格+在库状态（同行，移除折扣徽章）③排序位次+时间图标日期
+- **L36241** 横板封面视图正文（参考 steam-family-game-analysis fa-wl-cover-card 布局精简）
+- **L36242** 在库/家庭共享徽章以浮层形式叠在封面上（见渲染分支的 sglv-wl-cover-badges），正文不含
+- **L36254** 增量更新——视图模式与当前页 appid 集合未变时，仅更新文本节点，
+- **L36255** 保留已加载的封面 <img> 元素，修复详情补全刷新时封面从空白到出现反复闪烁的问题
+- **L36264** 封面视图增量更新——正文 + 封面浮层徽章，保留已加载的封面 <img>
+- **L36278** 增量更新后也需异步加载中文名；经 applyGameAliases 统一入口
+- **L36279** （容器内已回填元素经 data-sglv-alias-done 幂等跳过，增量场景零重复请求）
+- **L36282** card 骨架经 renderGameView 工厂（data-appid/onclick/data-ids-key 经插槽保留）
+- **L36291** 横板封面视图（每行3个，参考 steam-family-game-analysis fa-wl-cover-grid）
+- **L36302** list 骨架经 renderGameView 工厂（价格列经 trailingHtml 注入）
+- **L36313** 分页——使用工具栏内嵌的分页元素（始终可见，不随内容滚动）
+- **L36322** 异步加载游戏中文名（覆盖 SSR/API 返回的英文名）；经 applyGameAliases 统一入口
+- **L36326** ==================== 数据导出 ====================
+- **L36404** ==================== 数据获取流程 ====================
+- **L36406** refreshBtn/setLoading 提前定义供 finally 使用；pre-checks 移入 try-catch
+- **L36412** v2.45.0 API Key 同意门：全新用户第一次用「拉库存」这类需要 Key 的功能时，
+- **L36413** 先把用途与风险摊开讲，勾选同意才允许填 Key；不同意则直接中止本次加载。
+- **L36429** API Key 是获取完整游戏库+时长的首选；无 Key 时尝试 scraping / access_token 兜底
+- **L36435** v2.46.2 强制刷新只清派生缓存，**不再先清库存本体**。
+- **L36436** 旧写法先 setCachedGames([]) + state.ownedGames = []，万一随后拉取失败（限流 / 令牌过期
+- **L36437** 断网），用户整库连同 IDB 缓存一起消失，只剩一句「未获取到游戏数据」。
+- **L36438** 等价于「写新数据前先把旧址拆了」—— 新数据到手再换（写 .tmp 再 rename 的同一条纪律）。
+- **L36439** 库存本体由下面拉取成功后的 setCachedGames(games) 整体替换，这里清不清对结果无影响。
+- **L36440** `state.ownedAppIds` 也一并保留：它与 ownedGames 是一对，只清一半会让商店页的
+- **L36441** 「已拥有」角标在拉取的几十秒里集体误判成「未拥有」。
+- **L36444** 同时清除侧边栏 TTL 缓存
+- **L36454** 多阶段状态机进度条
+- **L36456** 阶段1/4: 拉取库存（带 3 子步进度回调:token→owned→family→dynamicstore）
+- **L36459** sub 1-3 都映射到阶段 1 的 0-30% 区间
+- **L36471** v2.46.2 缩容诊断：替换缓存前先看一眼旧量。「只出现在其中一份清单里的条目会被
+- **L36472** 悄悄丢掉」是这个数据层的典型事故 —— 家庭组成员离开 / 退款会让库正常变小，
+- **L36473** 但令牌权限收窄、接口只回一部分也长这样；缓存一换就再也对不出来，所以留一条日志。
+- **L36479** Invalidate cache!
+- **L36481** v2.9.51: 搜索索引依赖 ownedGames,标记为脏
+- **L36489** 阶段2/4: 补全 appdetails（带进度回调，映射到 30-60% 区间）
+- **L36494** 阶段 2 区间 30% - 60%
+- **L36504** 阶段3/4: 加载进包 / DLC / 锁区(各自有负缓存,失败不阻塞)
+- **L36505** 3 个并发任务各自报告进度,合并到 60%-90% 区间
+- **L36509** 3 任务平均 0-100,合并后映射到 60-90%
+- **L36517** 锁区 3 步(API/HTML/完成),每步占 1/3
+- **L36522** bundle/dlc 是单次拉取,标记完成
+- **L36525** 阶段4/4: 渲染
+- **L36531** 数据刷新后渐进式更新(不阻塞当前渲染完成)
+- **L36532** 立即 renderBody 走 PCC 缓存(可能命中旧数据,跨 session 复用)
+- **L36533** 后台异步:enrichOwnedAppTypes 已完成 + 新增的 patch-on-cache-invalidate
+- **L36534** 注意:enrichOwnedAppTypes 在阶段 2 已完成,但此时游戏库 inventory 完整;PCC 缓存输入签名
+- **L36535** 包含 acquiredTime 累计,所以 inventory 更新后签名变化,下次 render 会触发重算
+- **L36536** 这里的"渐进式"指:用户已看到页面,后台异步重算大数据并 patch 对应区域(不全量重建)
+- **L36550** 数据刷新后渐进式更新 — 立即用缓存渲染后,后台异步重算大数据并局部 patch
+- **L36552** 1) startFetch 完成 → 立即 renderBody()(走 PCC,可能命中旧数据)
+- **L36553** 2) 下一个事件循环:setTimeout(0) 触发 _progressiveUpdateAfterFetch
+- **L36554** 3) 后台异步重算(年度统计 / 家庭组 / insight),不影响主线程
+- **L36555** 4) 每个任务完成后,若面板还开着且数据有变化,仅 patch 对应 DOM 节点
+- **L36556** 与 wishlist 模式(reference: refreshWishlistDynamicFields)类似,但作用域更大
+- **L36558** - 首次开面板:0 ms 看到页面(PCC 同步预热)
+- **L36559** - 数据刷新后:用户立即看到结果(可能旧数据),后台渐进式 patch
+- **L36560** - 多次开/关面板:首次同步重算后落 PCC,后续直接命中
+- **L36563** 仅在面板还开着且无新加载中时跑(避免用户主动刷新时重复)
+- **L36567** 触发大数据重算(后台) — 不强制刷新,只是让 PCC 失效后再算
+- **L36568** 直接调用同步 getBizCached:未命中则同步重算 + 落盘;命中则立即返回
+- **L36569** 这里不直接调用,而是让用户在切到 trend/playtime/insight 标签时按需触发
+- **L36570** 我们预热(预跑)一次,这样切标签时已命中缓存
+- **L36575** 同步预热(单次遍历,无重复)— 完成后已落 PCC,下次切 trend 标签时 0 ms 命中
+- **L36578** 预热 insight(仅依赖已加载的 state.ownedGames,无需网络)
+- **L36582** 预热我的成就
+- **L36586** 仅在 trend/playtime/insight/achievements 当前显示时 patch DOM
+- **L36587** patch 模式:不全量重建,只更新关键 KPI 数字
+- **L36596** 局部 patch 当前打开的标签页 KPI/图表数据(不重建 DOM 避免闪烁)
+- **L36597** 支持:trend(年度统计/家庭组)/playtime/insight(SGIS 子闭包)
+- **L36603** 强制清空 _computedCache 内的 trend 局部缓存(只重算 trend 用的,不影响其他)
+- **L36604** 然后只 patch 关键 KPI 区域而不整体 renderBody
+- **L36607** 简单策略:替换整个 KPI 区域(只 KPI 部分,不动图表)— 用户视觉感知最小
+- **L36610** 清空 _computedCache 让 compute* 重新跑(走 PCC 命中)
+- **L36611** 这里我们直接用 PCC 拿到的数据局部 patch
+- **L36616** PCC 已经在 _progressiveUpdateAfterFetch 里预热
+- **L36617** 这里只 patch KPI 数字
+- **L36620** 更新主 KPI 卡片的数字(只 textContent,不重建 DOM)
+- **L36626** 找包含"今年"字样的 KPI 卡,只更新其数字
+- **L36647** patch 失败时静默回退到 renderBody 整体重建
+- **L36649** ignore
+- **L36653** ==================== 自动初始化扫描 ====================
+- **L36655** 全部包裹在 try-catch 中，防止 getActiveSteamId/getAccessToken 抛出导致 unhandled rejection
+- **L36657** 无 API Key 且无缓存时跳过自动扫描（首次使用由 initUI 引导用户配置）
+- **L36659** 有缓存就不扫
+- **L36673** Invalidate cache!
+- **L36675** v2.9.51: 搜索索引依赖 ownedGames,标记为脏
+- **L36676** 通知侧边栏数据已更新
+- **L36685** 导出 SGLV 公开接口（供 bootstrap + SGIS 调用）
+- **L36688** 主题层 API——供测试与外部调试（SGLV_API_KEYS 基线已同步 +3 键）
+- **L36692** 以下函数被 SGIS 子闭包引用，需导出
+- **L36697** 供 SGIS 兄弟闭包经顶部别名桥接（社区图标 community_assets 新路径 + icon 成功缓存）。
+- **L36698** 注意须在此处(渲染子闭包内,先于 SGIS 求值)导出——SGIS 顶部的 const 别名在求值时即固化绑定。
+- **L36700** 桥接 DLC 数据库函数到外层作用域，供 getStatFilteredGames 使用
+- **L36703** v2.9.5
+- **L36704** v2.9.6: 供 SGIS 侧边栏调用
+- **L36705** v2.9.6: 游戏库刷新时失效
+- **L36706** DLC 数据库就绪判定——Barter.vg 数据库 OR Steam type map 任一加载即可
+- **L36708** 导出 renderBody 与 panelEl 访问器，供外层作用域（switchToTab/_gsJumpToGame/bindGlobalSearchEvents）桥接调用
+- **L36709** 背景：switchToTab 若误置于子闭包之外，会导致 panelEl/renderBody 越界 ReferenceError
+- **L36712** 桥接 computeInsightDataCachedSgis 供 SGIS 子闭包调用（修复 ReferenceError）
+- **L36714** 桥接 detectWlPriceSymbol 供外层 _renderDetailContent 调用（修复 ReferenceError）
+- **L36716** 桥接 PCC hydrate 供 init() 调用（_PCC_CACHE 定义在本子闭包内,init() 在外层作用域无法直接访问）
+- **L36725** ==================== 锁区游戏数据加载 ====================
+- **L36726** 数据源: steam-tracker.com API (Banned + Purchase disabled) + HTML 抓取 (Regional variant) + 手动导入
+- **L36727** 新增 GitHub 静态数据源（由 py_scripts/scrape_blocked_games.py 预先生成，存放于 SmallRob/steam-namespace），优先加载
+- **L36730** 静态数据源（jsdelivr CDN 加速），数据由 scrape_blocked_games.py 生成后存放于 steam-namespace 仓库
+- **L36732** 过滤的 category_id: 3=Purchase disabled, 20=Banned
+- **L36735**
+
+  ```
+  *
+   *从 GitHub 静态数据源加载锁区游戏数据（jsdelivr CDN 加速）
+   * 数据格式: { version, source, fetchedAt, totalCount, data: [{appid, name, category, categoryId, type, source, changedAt}] }
+   *返回 { apps, fetchedAt } 以支持时间戳缓存比较
+   
+  ```
+- **L36756** 提取远程 fetchedAt 时间戳用于缓存版本比较
+- **L36762**
+
+  ```
+  *
+   * 从 steam-tracker.com API 获取 Banned + Purchase disabled 应用
+   
+  ```
+- **L36787**
+
+  ```
+  *
+   * 从 steam-tracker.com HTML 页面抓取 Regional variant (cat_id=10) 应用
+   
+  ```
+- **L36801** 列结构: Owners% | AppID(link to steamdb) | Name(link) | Type | Changed | ...
+- **L36820**
+
+  ```
+  *
+   * 解析手动导入的 JSON (兼容 srbb_blocked_apps 格式 {appid: {name, at}})
+   
+  ```
+- **L36827** 数组格式 [{appid, name, ...}]
+- **L36840** srbb_blocked_apps 格式 {appid: {name, at}}
+- **L36859**
+
+  ```
+  *
+   *后台静默检查锁区数据远程版本——比较 fetchedAt 时间戳
+   * 若远程 fetchedAt 与缓存不同，更新缓存并派发 sglv:blocked-data-updated 事件
+   
+  ```
+- **L36878** 静默失败，不影响主流程
+- **L36882**
+
+  ```
+  *
+   * 加载锁区游戏数据（四级 fallback: 静态源 → API → HTML → 缓存）
+   *缓存命中时后台静默检查远程 fetchedAt，有更新则自动刷新缓存+派发事件
+   * @param {boolean} force - 强制刷新
+   * @param {function} onProgress - (stage, text) 进度回调
+   
+  ```
+- **L36897** 后台静默检查远程 fetchedAt 是否有新版本
+- **L36901** 负缓存——失败后短期不再重试,保护 steam-tracker.com
+- **L36917** Level 0: GitHub 静态数据源（jsdelivr CDN，优先加载，避免在线抓取网络问题）
+- **L36928** Level 1: API (Banned + Purchase disabled) — 静态源无数据时回退
+- **L36940** Level 2: HTML 抓取 (Regional variant) — 补充静态源/API 缺失的 Regional 数据
+- **L36963** 成功后清负缓存
+- **L36967** 数据更新后派发事件，供收藏浮窗监听并自动刷新 UI
+- **L36977** 失败入负缓存(仅当 force=false 时记录,避免用户主动刷新被吞)
+- **L36983** 检查指定 appid 是否在锁区列表中
+- **L36993** 暴露 fetchedAt 供收藏浮窗显示数据更新时间
+- **L36998** SGIS 是兄弟闭包，看不到本闭包里的 _ensureCoverFallbackDelegation。
+- **L36999** 不导出的话侧栏 ensurePanel 会 ReferenceError，整段 initSidebar 中断。
+### L37001 – L38000
+
+- **L37004** 与 steam-game-info-sidebar 同样的能力, 复用本脚本的 state.ownedGames + storage,
+- **L37005** 实现"导航栏按钮 + 右侧三角触发器 + 共享 API Key / 家庭组数据"
+- **L37008** SGLV 子闭包导出的跨模块函数别名（SGLV_API 在外层作用域，SGLV 闭包完成后已填充）
+- **L37013** getGameIconUrl 定义于上方主面板渲染子闭包（7718 行 IIFE），SGIS 兄弟闭包
+- **L37014** 不可直接引用——裸引用抛 ReferenceError 被 renderProfile 外层 .catch 捕获，误报为
+- **L37015** "用户档案获取失败: getGameIconUrl is not defined"（作用域事故）。
+- **L37016** 经 SGLV_API 桥接：主面板渲染子闭包求值时已填充该成员，SGIS 渲染必可用。
+- **L37019** 愿望单页面检测 — 跳过浮动按钮创建，避免与 Wishlist Exporter 侧边栏冲突
+- **L37022** 在所有 Steam 商店页面挂载侧边栏
+- **L37023** 统一页面上下文检测，区分 morelike/app/home 三种页面
+- **L37024** 原正则未锚定开头，/recommended/morelike/app/3767850/ 会被 app 分支误匹配
+- **L37027** 1. 相似推荐页（本次改造重点）
+- **L37033** 2. 标准应用详情页（保持原行为）
+- **L37039** 3. 首页/社区（profile 模式）
+- **L37046** 精简: SGIS 闭包共享安全数值转换助手 (修复 price?.toFixed is not a function,
+- **L37047** Aug API 可能返回字符串)——原价格/送礼/评测等 6 处函数内重复定义,收敛于此。
+- **L37050** 新增 UI 组件样式（价格对比表 / 评测 / 跨区送礼推荐）
+- **L37051** CSS 已提取到顶部: CSS_PRICE
+- **L37054** 家庭组入库加载体验优化 —— 进度条 + 游戏框架骨架屏（参考 steam-friend-manager 加载体验）
+- **L37055** CSS 已提取到顶部: CSS_LOAD
+- **L37057** ==================== 紫青炫彩主题平衡 ====================
+- **L37058** 设计目标：恢复原版紫蓝主色调 + 多彩语义 KPI，移除大面积金色造成的平淡感。
+- **L37059** 金色仅保留用于：等级徽章、XP 进度条（原版设计即为金色）。
+- **L37060** 紫色/靛蓝/青色作为主品牌色，KPI 卡片保留 t-blue/t-cyan/t-green/t-rose 语义色。
+- **L37061** SGIS Hero 恢复背景图 + 紫色径向光晕 + 青色头像边框 + 紫蓝在线徽章。
+- **L37062** CSS 已提取到顶部: CSS_THEME_PURPLE（由主题层按用户主题动态注入）
+- **L37083** 'original' | 'ai'
+- **L37084** AI 翻译总结结果缓存
+- **L37086** AI 翻译总结错误信息
+- **L37090** AI 价格预测结果
+- **L37094** ---- appdetails API 增强信息 (工坊/截图/分类/捆绑包等) ----
+- **L37095** 结构化附加信息 { workshopSupported, categories, platforms, packages, screenshots, ... }
+- **L37097** ---- DLC 名称映射 (appid -> name), 异步获取 ----
+- **L37098** { [appid]: { name, isFree } } 或 null
+- **L37102** ---- 相似游戏推荐 + 库存标记 + 类型扩展推荐 (morelike 页专用) ----
+- **L37103** 从 DOM 采集的相似游戏数组 [{ appId, tagIds, href, capsule, nameSlug, priceText, isFree, status }]
+- **L37104** 'all' | 'unowned' | 'owned' | 'wishlist'
+- **L37105** 'default' | 'priceAsc' | 'priceDesc' | 'name'
+- **L37106** 默认展示前 12 个，点击"查看全部"展开
+- **L37108** GDynamicStore 缓存 { owned:Set, wishlist:Set, ignored:Set }
+- **L37109** 是否已尝试读取 GDynamicStore
+- **L37110** dynamicstore/userdata API 缓存的 owned appids（GDynamicStore 不可用时的异步回退）
+- **L37111** Set<number> | null
+- **L37112** 是否正在获取 dynamicstore/userdata
+- **L37113** 标签扩展推荐 [{ tagId, tagName, appIds:[] }]
+- **L37116** 当前展开的标签 ID
+- **L37117** 每个标签默认展示前 12 个
+- **L37118** ---- 评测标签页 ----
+- **L37119** 评测数据 { summary, reviews[], query_summary }
+- **L37122** 展开的评测 ID 集合
+- **L37123** ---- 价格图表/DRM 缓存 ----
+- **L37124** 价格走势图时间范围 ('6m'|'1y'|'all')
+- **L37125** DRM 检测结果缓存
+- **L37126** ---- gamestatus.info 破解状态 ----
+- **L37127** 破解状态数据 { status, protections, groups, crackDate, isAAA, ... }
+- **L37128** 是否正在加载
+- **L37129** v2.9.93: 资料受限状态 { status, label, source }
+- **L37130** v2.9.93: 是否正在异步获取
+- **L37131** ---- 跨区送礼推荐 ----
+- **L37132** 送礼推荐数据 { best, alternatives[], userRegion }
+- **L37134** ---- 用户档案 (首页浮窗) ----
+- **L37140** ---- 动态标签子分类 (官方动态 / 个人入库 / 家庭组入库) ----
+- **L37141** v2.3.24: 默认个人入库动态 'personal' | 'family' | 'official'
+- **L37142** 个人入库历史（仅本人的购买事件：owners 末位=购买者，家人购买的共拥游戏已排除，v2.11.43）
+- **L37144** v2.3.24: 个人入库分页页码（每页 100 条，滚动到底自动加载下一页）
+- **L37145** 家庭组入库历史（含个人已拥有的共拥游戏，保留原始 rt_time_acquired，v2.11.42 不做许可页校准）
+- **L37147** v2.3.24: 家庭组入库分页页码（每页 100 条，滚动到底自动加载下一页）
+- **L37148** 家庭组基本信息缓存
+- **L37151** v2.3.1.1: 徽章市场数据缓存 (appId -> marketSummary)
+- **L37157** ---- 洞察标签页 ----
+- **L37158** 本地计算的洞察数据 (KPI/画像/维度)
+- **L37160** AI 深度分析结果 { oneLiner, sections: [{title, content}] }
+- **L37163** AI 市场洞察结果 { summary, recommendations: [{name, action, reason}], topValue: [...] }
+- **L37166** ---- 社交标签页 (好友列表) ----
+- **L37167** 完整好友数据 [{ steamid, personaname, avatar, personastate, gameextrainfo, friend_since, friend_days, vac_banned, ... }]
+- **L37170** 好友等级 Map { steamid: level } (懒加载)
+- **L37174** v2.3.13: 封禁状态同步中
+- **L37177** v2.3.24: 好友游戏数量 Map { steamid: { gc, tm, ts, priv? } } (懒加载, 12h 缓存)
+- **L37181** 筛选: all / ingame / online / vac / new (v2.3.24 移除离线筛选)
+- **L37183** 排序: status / level / days / name
+- **L37184** ---- 概览页在线玩家数 + 评测摘要增强 ----
+- **L37185** { count: number } 当前在线玩家数, null=未获取/超时
+- **L37187** 负缓存——失败/无数据/未上市后置 true，本页面会话内不再重试，
+- **L37188** 避免概览页每次重渲染（评测/家庭时长/dynamicstore 异步完成都会触发）都重新请求造成 404 重试风暴
+- **L37190** { totalPositive, totalNegative, totalReviews, reviewScore, reviewScoreDesc, recentPositive, recentNegative, recentReviews }
+- **L37196** ---- 共享数据访问层 (基于游戏库已有的 state + storage) ----
+- **L37198** 优先用实时 state; 没有则用持久化缓存
+- **L37202** GetOwnedGames API 可能遗漏部分通过 CD key 激活的游戏（免费游戏未游玩、促销许可等）
+- **L37203** 回退1: 页面 GDynamicStore.s_rgOwnedApps（零请求，Steam 商店客户端实时数据，最可靠）
+- **L37221** 回退2: dynamicstore/userdata API 缓存的 owned appids（异步获取后缓存）
+- **L37276** 相对时间（用于评测项显示）
+- **L37295** ---- HTTP 工具（委托 SGLVCore 统一全脚本网络层）----
+- **L37296** 委托目标(由 sglv-core.lib.js 提供,主脚本顶部 @require 已加载):
+- **L37297** sglvGmFetchRetry = SGLVCore.gmFetchJson (自动重试 + HTTP 状态码校验 + JSON 解析)
+- **L37298** sglvGmFetchTextRetry = SGLVCore.gmFetchText (自动重试 + 状态码校验,返回 raw text)
+- **L37299** C.concurrentPool = SGLVCore.concurrentPool (429 降并发 + 指数退避)
+- **L37300** 保留以下函数供 SGIS 既有调用方使用,内部委托 SGLVCore,行为兼容:
+- **L37301** - httpGet(url, opts) → Promise<{status, responseText}>
+- **L37302** - fetchJson(url, opts) → Promise<parsed> (直接走 sglvGmFetchRetry,不再二次 parse)
+- **L37303** - fetchText(url, opts) → Promise<string> (直接走 sglvGmFetchTextRetry)
+- **L37304** - mapLimit(items, limit, mapper) → Promise<Array<value | reason>>
+- **L37305** 契约:成功时 out[idx] = mapper 返回值,失败时 out[idx] = reason 对象(不抛,调用方走降级)
+- **L37306** SGLVCore.gmFetchJson/Text 已带 2 次重试 + 状态码校验
+- **L37312** 委托 SGLVCore.concurrentPool:包装 tasks + 还原"失败塞 reason"契约,调用方不变
+- **L37320** ---- 汇率语义对照（三套汇率表示，数据源单一事实来源） ----
+- **L37321** 仓库内存在三种汇率表示语义。数据源已是单一事实来源（本脚本 refreshRates 优先委托
+- **L37322** SGLVAppDetail.getRates 拉取，见下方注释），差异仅在表示格式：
+- **L37323** ① SGIS 表 C（GM 键 'sgis-rates'，getRates()）：「1 外币 = X CNY」，toCNY = amount * C[code]
+- **L37324** ② app-detail 表 B（SGLVAppDetail.getRates）：「1 CNY = X 外币」，toCNY = amount / B[code]
+- **L37325** ③ lib USD 枢纽表 U（SGLVCurrency.convert/aggregate 消费）：「1 USD = X 币种」，键为小写 apiCode
+- **L37327** C→U: U[code] = C['USD'] / C[code] （下方 getUsdRates 实现，lib 亦提供 CUR.sgisRatesToUsdRates）
+- **L37328** B→U: U[code] = B[code] / B['USD'] （lib CUR.cnyBaseRatesToUsdRates）
+- **L37329** C→B: B[code] = 1 / C[code] （_convertToSgisRatesFormat 为其反向 B→C）
+- **L37330** ---- 汇率 ----
+- **L37334** ignore
+- **L37335** v2.31.5：同步触发 AI Agent 桥（汇率是 AI 回答中文名/跨区比价的高频依赖）
+- **L37336** ignore
+- **L37338** 优化: refreshRates 优先委托 sglv-app-detail.getRates() (双源降级 + 1h 内存缓存)
+- **L37339** 库未加载时降级到本地 AugmentedSteam / open.er-api 双源拉取
+- **L37340** rates 表语义: SGIS 内部保持"1 外币 = X CNY"倒数形式 (与 toCNY 算法匹配),
+- **L37341** 库返回的是"1 CNY = X 外币"原值形式, 故此转换
+- **L37351** 优先委托 sglv-app-detail 拉取 (双源降级 + 自动重试 + 状态码校验)
+- **L37362** ignore - fallback below
+- **L37363** 降级路径 1: AugmentedSteam 直拉
+- **L37366** 精简: httpGet 底层走 SGLVCore.gmFetchText,已含安全解码(等价旧 safeResponseText)
+- **L37376** ignore
+- **L37377** 降级路径 2: open.er-api 兜底
+- **L37388** ignore
+- **L37397** 汇率桥接层 —— 统一折算管道（三套汇率语义收敛第一步）
+- **L37398** SGIS 表('sgis-rates')为事实来源,语义「1 外币 = X CNY」;
+- **L37399** USD 枢纽表 U[code] = C['USD'] / C[code](键转小写 apiCode),供 CUR.convert 消费。
+- **L37402** rateReady 门控 — 汇率过期(>1h)/刷新失败时不派生枢纽表,避免愿望单
+- **L37403** 聚合路径用陈旧汇率折算(原实现只依赖 getRates 存在性,rateReady=false 时仍会折算)。
+- **L37404** 门控必须放在 memo 之前,防止 rateReady=false 期间把 null 缓存进 memo 后无法恢复。
+- **L37406** 与 getRatesTs() 同 ts 直接返回 memo（汇率表按 ts 版本失效）
+- **L37410** 派生逻辑委托 lib CUR.sgisRatesToUsdRates,消除主脚本与 lib 的双份实现漂移
+- **L37411** (语义与旧手写循环完全一致:U[code]=C['USD']/C[code],键转小写,缺 USD/非正数 → null)
+- **L37423** convert 缺项返回 NaN → 落入下方 toCNY 降级（缺汇率返回 null,与原语义一致）
+- **L37426** 软降级:lib 未加载/派生失败时沿用旧直乘管道（toCNY 保留不删）
+- **L37430** ---- 比价目标货币切换（价格 Tab 多地区低价排行） ----
+- **L37431** 热门低价结算货币置前（用户比价高频目标），CNY 默认居首；HKD 无对应比价区域但属热门
+- **L37432** 结算货币一并纳入；其余覆盖 REGIONS 全部区域币种，保证任一区域原生价格可作比价基准。
+- **L37456** 任意币种 → 目标币种折算。汇率表 C 语义「1 外币 = X CNY」，交叉汇率 = amount × C[from] / C[target]；
+- **L37457** 目标为 CNY 时与既有 convertToCNY 管道完全等价（含 lib 桥接/软降级/rateReady 门控），
+- **L37458** 非目标侧仅多一步 ÷C[target]，缺目标汇率 → null（与 convertToCNY 缺率语义一致，消费方 filter 自然生效）。
+- **L37467** 生效目标货币：存储偏好缺汇率/非法时回落 CNY（避免整表折算失败空态），fallback 标记供 UI 提示。
+- **L37468** 返回 { code, fallback, wanted }；rateReady=false 期间 getRates() 可能有旧表——按表内有无该币种判定即可，
+- **L37469** 汇率整体未就绪时 convertToCNY 本身返回 null，走既有"未获取到有效价格"空态。
+- **L37478** ---- 卡牌价格(整合 card-prices 核心) ----
+- **L37483** 可变发行商费率手续费计算 (与 steam-badges-card-view 保持一致)
+- **L37484** 不用固定费率 calcfee, 从市场 API 读取每张卡的实际发行商费率
+- **L37485** Steam 交易手续费 5%
+- **L37486** 默认发行商手续费 10%
+- **L37488** 从市场搜索结果读取发行商手续费比例
+- **L37489** Steam 市场 API 的 asset_description.owner_actions 中包含 publisherFeePercentDbl 参数
+- **L37501** 计算单笔费用 (Steam 5% + 发行商 fee, 每项最低 1 分)
+- **L37512** 计算卖家到手价 (扣除 Steam 交易手续费 + 发行商手续费)
+- **L37513** 迭代逼近法与 Steam 官方算法一致, 支持可变发行商费率
+- **L37566** sell_price 单位是 用户的币种最小单位 (分/cent), 已经是 sell_price_text 的数值形式
+- **L37567** 例如 CNY: sell_price=6 表示 6 分 = ¥0.06, sell_price_text="¥0.06"
+- **L37568** 保留原始数值, 由显示层决定如何格式化
+- **L37570** 可变发行商费率 — 从市场 API 读取每张卡的实际发行商费率
+- **L37571** 不同游戏的发行商费率可能不同 (默认 10%, 部分游戏为 5% 或其他)
+- **L37573** netPrice 用可变费率精确计算 (_calculateSellerReceives 迭代逼近法)
+- **L37574** 相比旧公式 sellPrice * 0.95 * 0.9, 低价卡牌 (如 3 分) 误差可从 1+ 分降至 0
+- **L37576** 卡牌图片 URL (与 steam-store-card-prices 保持一致)
+- **L37602** 求购价单位也是最小单位 (分)
+- **L37613** 最小单位 -> 主单位 (分 -> 元)
+- **L37630** ---- 徽章市场数据轻量抓取 (用于价值分析仪表板) ----
+- **L37631** 只抓 1 页(最多 100 张), 不查 buy orders, 适合批量调用
+- **L37656** 读取可变发行商费率 (与 fetchCardGroup 保持一致)
+- **L37672** 单位: 分 (cent)
+- **L37675** 增加中位数和忽略最高价统计 (借鉴 Steam Get Trading Card Info 脚本)
+- **L37676** 中位数价格 (分), 抗极端高价干扰
+- **L37677** 忽略最高价后的均价 (分)
+- **L37678** 预计税后总收入 (分), 使用 _calculateSellerReceives 可变费率计算
+- **L37681** 计算中位数和忽略最高价均价
+- **L37685** 中位数: 偶数个取中间两个的平均值
+- **L37690** 忽略最高价均价 (至少 2 张卡才有意义)
+- **L37697** 预计税后总收入: 均价 * ceil(卡牌数/2) * 可变费率系数
+- **L37698** Steam 每套卡牌掉落 ceil(卡牌数/2) 张, 合成徽章需集齐全套
+- **L37699** 汇总层面使用默认发行商费率 (与 steam-badges-card-view 保持一致)
+- **L37705** 10 分钟缓存
+- **L37709** 格式化分(cent) -> 本地化货币字符串
+- **L37713** 尝试从页面抓取钱包货币
+- **L37722** ---- 价值分析引擎 (参考 SBC Pro) ----
+- **L37731** 计算徽章价值评分
+- **L37732** badges: enriched badges (with _gameName), markets: { appId: marketSummary }
+- **L37741** 用 SteamCardExchange API 的真实 maxLevel 计算等级进度
+- **L37744** 卡价评分: 平均卡价越低, 评分越高 (说明这套卡便宜)
+- **L37748** 5 元 = 50000 分为中等
+- **L37750** 完成度: 1 表示已合成, 0 表示未开始
+- **L37752** 用真实 maxLevel 替代硬编码 5
+- **L37764** v2.3.6: 游戏最高可达等级
+- **L37780** 获取高价值徽章 (Top N)
+- **L37796** 抓取徽章市场数据 (异步, 限制并发)
+- **L37819** ---- 多地区价格(整合 game-prices-tools 核心) ----
+- **L37820** 旗帜图用 flagcdn.com (无 key, PNG 24x18), 欧元区用 eu.png
+- **L37826** 区域表 —— 每个区的「当前结算币种」以 Steam 实测为准（2026-10-29 实测 appdetails）。
+- **L37827** TR / AR 已改用美元结算（返回 currency=USD，价与美区同源），旧表写 TRY/ARS 会出两类问题：
+- **L37828** ① AugmentedSteam 镜像里 TR 仍是旧的 TRY 价 → 按旧期望校验会放行 → 显示 Steam 已不收的旧价；
+- **L37829** ② Steam 官方返回 USD → 按旧期望判「币种不符」→ 好的区被误丢。
+- **L37830** curAlt = 该区可能残留的历史本币，只有 Steam 官方源可信、镜像源（Aug/ITAD）必须严格按当前币种校验。
+- **L37850** 默认比价区：实测都有本币报价的低价区（不含 TR/AR —— 已按美元结算，与美区同价、无比差价意义）
+- **L37852** ITAD 增强模式扩展区域 (15+ 区域)
+- **L37853** 移除 'EU' (非有效 ISO 3166-1 alpha-2 国家代码, 导致 ITAD API HTTP 400)
+- **L37854** 移除 'TR' / 'AR' (已按美元结算, 与美区同价; ITAD 镜像里仍可能是旧本币, 容易出旧价)
+- **L37856** 该区当前期望币种（Steam 官方口径）
+- **L37861** 该区可接受的历史本币（仅 Steam 官方源可信）
+- **L37872** Steam 官方 API (在已登录 session 下可能忽略 cc= 参数, 用作兜底)
+- **L37875** 加 cache-buster 减少 Steam 缓存干扰
+- **L37883** 检测币种不匹配 — Steam API 对登录用户可能忽略 cc= 参数,
+- **L37884** 返回用户实际所在地区的价格(如请求 CN 但返回 INR), 这种数据是错误的, 应标记为失败
+- **L37886** Steam 官方是权威源：允许该区残留的历史本币（如 TR 早期的 TRY），只拒绝「完全不相干的币种」
+- **L37904** AugmentedSteam API (按 country 返回该地区价格, 不受用户登录影响, 首选)
+- **L37924** 期望币种防脏检查 —— Aug 返回币种与 REGIONS 期望币种不匹配时视为脏数据(该次抓取失败),
+- **L37925** 对齐函数既有失败返回形态;FREE/未知地区不受影响
+- **L37926** Aug 是镜像源：只认该区「当前」结算币种。TR/AR 的历史本币(TRY/ARS)在 Aug 里仍停在旧价格上，
+- **L37927** 放行就会显示 Steam 已不收的旧价 —— 一律判为过时数据，降级 Steam 官方兜底拿当前价。
+- **L37930** 记录被拒绝的脏数据,便于观察 Aug 上游币种口径变化(如某地区切换官方币种)
+- **L37949** 单个地区价格 (Aug 优先 -> Steam 兜底)
+- **L37956** Steam API 限速器（"预留位"模式）
+- **L37957** 在 sleep 前更新 lastRequestTime，防止并发 worker 竞态导致请求间距不足
+- **L37959** 请求间隔 1 秒
+- **L37963** 预留位：先更新时间戳再 sleep，后续并发的 worker 看到的是已预留的时间
+- **L37968** 带限速的单地区价格获取（用于 9 区并发对比，3 worker + 1s 间隔）
+- **L37974** 多地区价格: 并发获取, 去重 (Steam 官方 API 对登录用户会返回相同的国家价格)
+- **L37975** 改用 3 个并发 worker + 1s 请求间隔（预留位限速模式）
+- **L37977** 请求区集 = 默认比价区 + 用户所在区。默认集里通常没有用户本区，
+- **L37978** 不带上它，面板「本地区」那行就永远只有区名没有价。
+- **L37987** 第一次扫描: 收集成功的结果, 按 "币种 + 金额" 去重
+- **L37993** 检测是否所有结果都"看起来一样" (币种 + 价格一致), 这种情况说明 API 被缓存, 全部失败
+- **L37994** 但前提是各区期望币种互不相同 —— 否则 TR/AR 与美区同为 USD 时价格一样是事实，
+- **L37995** 不能把整组区都判成「疑似缓存」。
+### L38001 – L39000
+
+- **L38003** 全部当失败处理
+- **L38009** 去重只针对「串区脏数据」：Steam 忽略 cc= 时会拿别区的价，币种与本区期望对不上。
+- **L38010** 但当多个区期望同一币种（TR/AR 已按美元结算，与美区同源）时，同价是事实而非脏数据，
+- **L38011** 两个区都要留 —— 否则总有一个区被误判成「重复」失败。
+- **L38019** 重复价格 -> 视为失败
+- **L38027** ---- 精致 SVG 图标库 ----
+- **L38028** 设计规范：统一 stroke-width 1.8 / currentColor / 圆角连接 / 0.1-0.18 透明填充做"水彩"层次
+- **L38029** viewBox 固定 0 0 24 24，14px 渲染下细节清晰
+- **L38032** ===== 导航 tab 图标（重新设计，6 款核心）=====
+- **L38033** 概览 - 4 块仪表板 + 中心装饰点
+- **L38040** 勋章 - 六角星 + 双飘带
+- **L38050** 价格 - 价签 + $ 标志
+- **L38055** 评测 - 聊天气泡 + 引号
+- **L38063** 成就 - 奖杯 + 双手 + 底座
+- **L38073** 动态 - 喇叭 + 声波
+- **L38080** ===== 用户档案 / 社交 tab 图标 =====
+- **L38081** 用户 - 头部 + 肩部（更精致）
+- **L38087** 社交 - 双人组合 + 闪光背景
+- **L38095** 洞察 - 雷达扫描（眼+十字线）
+- **L38106** ===== 通用工具图标 =====
+- **L38115** ====== 媒体/工具 ======
+- **L38128** 收藏快捷按钮图标（心形，与主面板收藏按钮同语义）
+- **L38133** 维度评分图标
+- **L38139** 盾牌（VAC / 年龄限制共用）
+- **L38159** 扩展包 (DLC)
+- **L38161** 火焰（热卖/趋势）
+- **L38163** 火箭（速度/即将推出）
+- **L38165** 旗帜（特性/标记）
+- **L38167** 资料受限 — 用户轮廓 + 警告三角
+- **L38169** ====== 默认勋章 SVG (加载失败兜底)======
+- **L38173** ---- UI 构建 ----
+- **L38175** 愿望单页面不创建浮动按钮，让 Wishlist Exporter 侧边栏独占
+- **L38187** 动态标题/图标 - 游戏页(带 appid)显示"游戏信息面板",
+- **L38188** 其他页面(商店主页等)显示"个人信息面板"
+- **L38229** v2.23.1: SGIS 侧栏（收藏浮窗入口 / 暂存箱入口等）封面走 SGLVCoverFallback 降级
+- **L38230** 函数定义在 SGLV 子闭包内，经 SGLV_API 导出；失败只跳过封面降级，不能挡住侧栏初始化
+- **L38238** 主题快速切换按钮——典雅紫 ⇄ 经典蓝一键互切,保存偏好并即时热切换
+- **L38239** (CSS 层/内联 var()/收藏浮窗样式随 <style id=sglv-theme-style> 内容替换即时生效,
+- **L38240** 本面板当前 Tab 由 initSidebar 注册的 sglv-theme-changed 监听重渲染)
+- **L38255** 收藏快捷按钮——直接打开游戏收藏浮窗（与主面板心型按钮/子菜单同一入口）
+- **L38256** 就绪判定走 window.SGLVCollection._hostReady（主脚本 init 握手后回写），未就绪可见化提示
+- **L38275** 暂存箱快捷按钮——打开暂存箱浮窗（与「Steam 购物车增强」共用 sce_cart_shelf_v1 互通）
+- **L38276** 判定走 window.SGLVShelf._hostReady（主脚本 init 握手后回写），与收藏按钮同一范式。
+- **L38277** 浮窗与侧滑栏可共存：.sglv-overlay z-index 999999 < #sgis-panel 1000002。
+- **L38298** 角标：面板此刻才刚建好，需主动补一次。之后由库 emitChange → setBadge
+- **L38299** 点亮红点（不写条数；不要在 onChange 里再填 textContent，会把红点盖回数字）
+- **L38320** 暂存箱浮窗打开时，ESC 归浮窗（先关浮窗内的弹窗，再关浮窗本身），
+- **L38321** 否则一次 ESC 会把浮窗和侧滑栏一起关掉，用户体感为「点了没反应然后全没了」
+- **L38345** 每个 Tab 一份 DOM。切走时摘下节点（监听还在），切回已渲染的页只做挂载。
+- **L38346** #sgis-body 只留当前页。价格历史如果挂在 body 上，切走后会留在别的栏目顶部，刷新再追加一份。
+- **L38415** 连点还在等、价格请求没回来、或这一页正在加载：不要把内容清掉。
+- **L38416** 只剩切换占位、定时器却没了，说明上次渲染被取消，再点一次要能重新画。
+- **L38438** 刷新、以及打开面板时的当前页，立刻画。从别的标签点过来才等连点停下来，避免每个标签都打一轮请求。
+- **L38455** 状态点 + 文字 + spinner 组合,精致化加载态
+- **L38460** 整页加载不算画完。切走再切回来要能重新挂上，而不是把这句提示当成成品。
+- **L38467** 增强版加载——带阶段进度条 + 游戏骨架占位（参考 steam-friend-manager 加载体验）
+- **L38468** 调用方：renderProgressLoading({ stage, totalStages, text, skeletonCount }) 初始化，
+- **L38469** 后续用返回的 update({ percent, stage, text, counter }) 增量更新。
+- **L38470** 目的：消除"卡死"感，让用户在等待中看到结构与进度。
+- **L38478** 阶段条/骨架行改经共享段生成器与 createSkeleton 工厂(输出逐字节等价)
+- **L38528** 错误状态点 + 大字提示 + 重试按钮
+- **L38541** 清除当前标签页缓存后重新渲染
+- **L38550** ---- 概览标签 (整合 DOM 信息 + 共享游戏库数据) ----
+- **L38576** 用 Set 去重平台 (页面中可能有多组 .game_area_purchase_game 对应游戏+DLCs)
+- **L38578** 兼容多种 selector: 优先 buy 区, 备用 game details
+- **L38589** 兜底: 如果没找到, 从 game details 文本提取
+- **L38606** 从第一个购买区域(基础游戏)提取价格,避免抓取捆绑包价格
+- **L38607** Steam 页面中 .game_area_purchase_game 按 基础游戏→捆绑包→DLC 顺序排列
+- **L38608** 旧代码使用全局 querySelector 会命中捆绑包的折扣价格
+- **L38642** ==================== morelike 页面专用模块 ====================
+- **L38644** ---- 概览提取：morelike 页适配 ----
+- **L38645** morelike 页 DOM 与 /app/ 页不同：源游戏信息在 .recommendation_highlight，
+- **L38646** 而非 #appHubAppName / .game_area_purchase_game 等。其余字段留给 appdetails API 补全。
+- **L38664** morelike 专用：源游戏标签 ID，驱动类型扩展推荐
+- **L38671** ---- 相似游戏采集：从 DOM 读取 .similar_grid_capsule ----
+- **L38688** 'owned' | 'wishlist' | 'ignored' | null，由 annotateSimilarStatus 填充
+- **L38690** 排除源游戏自身
+- **L38694** ---- 库存状态获取：移植自 SteamPeek getSteamData() ----
+- **L38695** 读取 unsafeWindow.GDynamicStore 三集合，兼容数组/对象两种格式
+- **L38716** 异步获取 dynamicstore/userdata API——GDynamicStore 不可用时的回退
+- **L38717** 该端点返回完整的 owned apps 列表（含 CD key 激活、促销许可等），比 GetOwnedGames 更可靠
+- **L38718** 参考 Steam-License-Classifier 的 license 数据获取思路，确保 key 激活的游戏能被正确识别
+- **L38719** 委托给外层 fetchDynamicStoreOwnedAppIds()，避免重复请求和代码重复
+- **L38734** ---- 将库存状态回填到相似游戏数据 ----
+- **L38735** 优先级：owned > wishlist > ignored（与 SteamPeek 一致）
+- **L38736** 未登录兜底：GDynamicStore 三集合为空时，回退 state.ownedAppIds 判定 owned
+- **L38741** 未登录兜底：用本地扫描的游戏库
+- **L38754** ---- 渲染相似游戏区块 HTML ----
+- **L38794** 工具栏 - : filter 按钮组 + 排序按钮
+- **L38806** 卡片网格 - : 经 renderGameView 工厂(第 5 类消费方)渲染
+- **L38847** ---- 绑定相似游戏区块事件 ----
+- **L38860** 排序按钮（循环切换）
+- **L38890** ---- 标签名反查：tagid → name ----
+- **L38891** 策略：① 从 appdetails 的 categories/tags 匹配 ② 从源游戏相似游戏的 tagids 交叉 ③ 本地高频映射表
+- **L38905** 从 appdetails categories 中查找
+- **L38910** genres 从 genreObjs 查找(库返回的 genres 是字符串数组,无 id)
+- **L38917** ---- 类型扩展推荐：调用 Steam 标签 API ----
+- **L38943** 排除已在相似游戏列表中的 appid，避免重复
+- **L38948** 过滤掉去重后为空的标签
+- **L38960** ---- 渲染类型扩展推荐区块 HTML ----
+- **L38966** 加载中 - : 经 createLoadingHtml 工厂构建
+- **L38973** 加载失败 - : 经 emptyHtml 工厂构建
+- **L38991** 当前标签下的游戏（需要 appid → 卡片，但只有 appid，无封面/价格）
+- **L38992** : 经 renderGameView 工厂渲染
+### L39001 – L40000
+
+- **L39037** ---- 绑定类型推荐区块事件 ----
+- **L39056** 共享数据 -> 渲染个人游戏状态卡片
+- **L39060** 显示正在检查动态数据的提示
+- **L39077** 顶部 hero (状态/分类)
+- **L39082** 新增 dynamicstore / dynamicstore_api 数据源说明
+- **L39099** 所有者列表 (家庭组共享 / 多成员拥有)
+- **L39137** ---- 获取家庭成员游玩时长 ----
+- **L39166** ==================== 在线玩家数 + 评测摘要增强 ====================
+- **L39167** 未上市游戏判定——未发售游戏无在线玩家/评测数据，ISteamUserStats 与
+- **L39168** appreviews 接口均返回 404。提前跳过可避免无效请求与控制台重试风暴。
+- **L39169** 判定依据：① 商店页原生"即将推出"区块 ② 发行日期文案含 coming soon/即将推出/TBA
+- **L39170** ③ 发行日期可解析且在未来（如 2026年10月29日）
+- **L39179** 中文日期 "2026 年 10 月 29 日" → "2026-10-29"；英文 "29 Oct, 2026" 由 Date.parse 直接解析
+- **L39185** 获取当前在线玩家数 (ISteamUserStats/GetNumberOfCurrentPlayers/v1)
+- **L39186** 5秒超时,失败/超时不显示在线玩家区块
+- **L39188** 已有数据/加载中/已判定不可用（含未上市）则直接跳过
+- **L39201** 无数据,隐藏区块
+- **L39202** v2.9.112: 无数据负缓存,不再随重渲染重试
+- **L39206** 超时/错误,隐藏区块
+- **L39207** v2.9.112: 404/超时负缓存,本会话不再重试
+- **L39214** 获取评测摘要 (store.steampowered.com/appreviews/{appid})
+- **L39215** 返回总体+近期好评率、评测数、评测描述
+- **L39217** 未上市游戏无评测数据(appreviews 404)，与在线玩家数同步跳过；失败负缓存
+- **L39226** 并发获取总体和近期评测
+- **L39251** v2.9.112: 无评测负缓存(未上市/冷启动无评测)
+- **L39256** v2.9.112: 404/超时负缓存,本会话不再重试
+- **L39263** : renderOverview 拆分为数据准备 + 13 个段渲染器 + 主组装器
+- **L39264** 数据准备:从 SGIS.overview / SGIS.appDetailsExtra 融合出组装所需的字段
+- **L39285** 段:单条评测行 (近期/全部)
+- **L39304** 段:价格行 (免费/折扣/原价三态)
+- **L39319** 段:快捷链接 (Steam/SteamDB/Card Exch./卡牌市场)
+- **L39329** 段:附加芯片 (Metacritic/评测数/成就/DLC/控制器/官网)
+- **L39362** 段:年龄徽章 + 免费标识
+- **L39373** 段:内容描述符警告
+- **L39380** 段:跨平台订阅状态 (PS会免/Epic赠送)
+- **L39381** 小黑盒额外信息 (评分 + 分类) 占位行 —— 异步填充
+- **L39394** ignore
+- **L39400** ignore
+- **L39404** 段:DLC 列表
+- **L39428** 段:支持语言
+- **L39468** 段:游戏特性 (分类标签, 工坊高亮)
+- **L39481** 段:购买选项 (捆绑包)
+- **L39504** 段:游戏截图 (3 列网格, 最多 9 张)
+- **L39519** 段:在线玩家数 (仅在数据可用时显示)
+- **L39534** 段:评测摘要增强 (DOM + API 合并)
+- **L39539** API 评测摘要
+- **L39564** DOM 评测 (API 未加载时)
+- **L39576** 段:DRM/年龄/语音/免费等紧凑徽章
+- **L39631** 副作用:截图/预告片懒加载 + 事件绑定
+- **L39640** 副作用:morelike 类型扩展推荐 (不阻塞首屏)
+- **L39647** 副作用:家庭成员游玩时长 (不阻塞)
+- **L39649** 副作用:在线玩家数 + 评测摘要 (超时/失败则隐藏)
+- **L39654** 游戏别名 (Steam EN + 小黑盒中文别名) —— 主名替换(方案 A) + EN 药丸,异步按需获取 + 长缓存,失败短路 6h
+- **L39660** 副作用:dynamicstore/userdata API 回退
+- **L39673** ---- 勋章标签 ----
+- **L39674** 重写卡牌获取流程 — 移除有缺陷的社区登录前置检测,
+- **L39675** 改为直接请求市场数据 + SGLVBadge 多重降级检测卡牌支持状态。
+- **L39676** 旧版 checkCommunityLogin 误判 (网络超时/页面结构变更/Cloudflare) 会导致
+- **L39677** "Steam 社区未登录" 错误提示, 但 Steam 账户已登录即社区已登录, 不存在此问题。
+- **L39679** 获取 SGLVBadge 库实例 (sglv-badge.lib.js)
+- **L39685** 将主脚本已加载的 SteamCardExchange 卡牌数据库注入 SGLVBadge,
+- **L39686** 使 L2 检测免额外网络请求 (复用 loadCardDatabase 的 24h 缓存)
+- **L39700** 注入卡牌数据库, 直接请求市场数据 (无登录前置阻断)
+- **L39706** 市场返回 0 张卡牌 — 检查游戏是否实际支持卡牌 (可能是市场 API 问题)
+- **L39714** 市场请求失败 — 检查游戏是否支持卡牌, 区分网络错误 vs 无卡牌
+- **L39719** 市场返回 0 卡牌 — 多重降级检测卡牌支持状态
+- **L39723** 库未加载 — 显示"无卡牌"消息 (保守处理)
+- **L39734** 游戏有卡牌但市场未返回 — 使用 SCE 降级数据
+- **L39737** 游戏不支持卡牌
+- **L39749** 市场请求失败 — 多重降级检测卡牌支持状态
+- **L39754** 库未加载 — 显示网络错误 (不再误判为"社区未登录")
+- **L39764** 游戏有卡牌但市场请求失败 — 使用 SCE 降级数据
+- **L39767** 无法确定是否支持卡牌 — 显示网络错误
+- **L39776** 游戏不支持卡牌
+- **L39787** 使用 SteamCardExchange 降级数据渲染卡牌信息 (无价格数据)
+- **L39792** 如果 checkCardSupport 已返回页面数据 (L3), 直接使用
+- **L39796** 否则单独获取 SCE 页面数据
+- **L39803** SCE 页面也获取失败
+- **L39822** 构造兼容 renderMedalsContent 的数据结构
+- **L39829** 'empty' 或 'error'
+- **L39839** SCE 降级数据 — 有卡牌名称但无价格, 走专用渲染
+- **L39846** 区分"确认无卡牌"和"市场返回空(未检测)"
+- **L39855** 从卡牌价格文本中提取用户钱包货币符号 (如 ¥ ₹ $ 等)，避免硬编码 CNY
+- **L39858** sellPrice/buyPrice 都是最小单位 (分), 显示时 /100 换算到主单位
+- **L39863** 计算中位数和忽略最高价均价 (借鉴 Trading Card Info 脚本统计模式)
+- **L39882** 显示价格: 优先用 Steam 给的本地化文本, 其次用数值 (转主单位)
+- **L39885** 卡牌图作为背景 (勋章页面), 缩略图同时保留; 失败时用精美 SVG 兜底
+- **L39886** 由于 CSS background-image 加载失败无事件, 用一个隐藏的 img 预加载检测, 成功后才启用背景
+- **L39890** 卡牌图作为背景: 仅当有 iconUrl 时启用, 加载失败时移除 sgis-card-with-bg
+- **L39947** 异步预加载卡牌图, 成功则启用背景图, 失败则保持默认(不显示背景, 用 SVG 兜底已生效)
+- **L39953** 加载成功, 启用背景图 + 切换 class
+- **L39959** 加载失败, 移除待定状态, 保持纯缩略图 (fallback SVG)
+- **L39967** SteamCardExchange 降级渲染 — 有卡牌名称但无价格数据
+- **L39968** 当市场 API 失败或返回空, 但 SGLVBadge 确认游戏有卡牌时使用
+### L40001 – L41000
+
+- **L40039** ---- 价格标签 (多地区价格 + ITAD 历史价格 + AI预测) ----
+- **L40040** 追加块只进价格 pane。挂到 #sgis-body 上会在切换后留在别的栏目里，刷新再叠一份。
+- **L40099** 无历史价格数据时按钮置灰 + 提示文案
+- **L40119** 防重复点击 + 完整日志 + 超时保护 + 按钮等待状态
+- **L40141** 按钮和结果都落在价格 pane 里。用户中途切走时，完成结果写回这个 pane，不会贴到当前栏目。
+- **L40183** 获取当前价格信息
+- **L40189** 超时保护 (120s, 比 callAiApi 的 90s 稍长, 覆盖提示词加载时间)
+- **L40207** 超时已处理, 丢弃结果
+- **L40219** 超时已处理, 丢弃错误
+- **L40286** ITAD 增强模式 — 将 ITAD 区域价格归一化为现有格式
+- **L40299** 期望币种防脏检查 —— ITAD 返回币种与 REGIONS 期望币种不匹配时计入 failed(复用既有跳过语义)
+- **L40302** 记录被跳过的脏数据,便于观察 ITAD 币种口径变化(如 AR 官方币种切换)
+- **L40308** 同上：期望币种被多个区共用时（TR/AR 与美区同为 USD），同价是事实不是脏数据，不去重
+- **L40325** ITAD 增强模式 — 多商店比价 + 活跃 Bundle 展示
+- **L40331** 多商店比价表 (from overview.current)
+- **L40339** v2.9.101: 桥接层统一折算（原 CNY 直返/rateReady 判空语义不变）
+- **L40348** 历史最低 (from overview.lowest)
+- **L40353** v2.9.101: 桥接层统一折算
+- **L40358** 活跃 Bundle
+- **L40365** v2.9.101: 桥接层统一折算
+- **L40373** ITAD 增强标识
+- **L40378** 价格请求代数。切走标签不取消（结果写回价格 pane），新的一次价格渲染会让旧响应作废。
+- **L40379** 缓存键带区域集签名：区域集一改，旧缓存（2h TTL）里的旧区集不该继续命中并显示旧区。
+- **L40480** 史低变了要重画「当前价 vs 史低」，那一段在主表里，不在历史块里
+- **L40561** 不改 _paintTab。异步回来时用户可能已在别的标签，必须写明 prices。
+- **L40577** 比价目标货币——记忆最近一次用户选择（storage GM 持久化），
+- **L40578** 存储值缺汇率时 getEffectivePriceTarget 回落 CNY（fallback 提示见下方页头）。
+- **L40585** v2.11.47: 目标货币折算（目标为 CNY 时与旧 convertToCNY 管道等价；缺汇率返回 null，下方 filter 自然生效）
+- **L40602** 排序改按目标货币折算值（交叉汇率恒正,排序结果与 CNY 排序等价,语义直读）
+- **L40606** 旗帜图: 用 flagcdn.com, 加载失败 fallback 到文本代码
+- **L40611** 顶部 featured card (最低价特别展示)
+- **L40632** 完整对比表格（区域名称 | 原价 | 折后价 | 折扣率 | 换算后CNY价格）
+- **L40633** 按换算后CNY价格升序，最低价高亮绿色，最高价标记红色
+- **L40658** 当前区域价格 vs 历史最低价对比
+- **L40663** v2.11.47: 桥接层折算至目标货币
+- **L40678** 本轮实际比价的区数 = 取到价的 + 失败的（每个请求的区只会落进其中一边）。
+- **L40679** ITAD 增强模式是 16 区、基础模式是 9 区，写死 PRIORITY_REGIONS.length 会显示成「16 / 9 区」。
+- **L40681** 已改美元结算的区（与美区同源，比不出差价，默认不比价）—— 文案由区域表的 usd 标记生成
+- **L40686** 失败明细：点名是哪些区、什么原因（只给一个数字等于让用户自己猜）
+- **L40697** 页头比价目标货币切换器——select 显示用户存储选择（缺汇率回落时不篡改选中项，
+- **L40698** 仅以金色提示行告知当前按 CNY 折算），切换即写偏好并整段重渲染（数据已缓存,零网络）。
+- **L40745** 切换目标货币——写偏好(记忆) + 整段重画价格 pane（数据已在内存，不再往 body 上追加）
+- **L40755** ---- DRM 警告检测 (参考 Steam_Buff drm-warning.js) ----
+- **L40756** 检测 Denuvo 等第三方 DRM, 从 DOM 和 appdetails 描述中扫描
+- **L40760** 1. DOM 扫描: 购买区域和游戏描述区域
+- **L40782** 2. appdetails 缓存补充检测
+- **L40794** ---- 统一徽章检测段渲染器 ----
+- **L40795** 6 类检测徽章共用 1 个段渲染器,类型配置注入图标/文案/状态
+- **L40796** 支持三类状态: true (有) / false (无) / unknown (未知)
+- **L40797** 6 类配置:drm / audio / profile / crack / aaa / protection
+- **L40911** ---- 中文语音支持醒目标记 (参考 Steam_Buff audio-check.js) ----
+- **L40916** 匹配简体中文/繁体中文/Simplified Chinese/Traditional Chinese
+- **L40924** ---- 资料受限状态检测 (参考 Nailoooooong/steam-restricted-game-realtime-userscript) ----
+- **L40925** Steam 商店页通过 .game_area_details_specs_ctn.learning_about 标记资料受限状态:
+- **L40926** - .label 含 "Profile Features Limited" → 资料受限 (卡片/成就/时长不显示在个人资料页)
+- **L40927** - 存在 learning_about 但不是 Profile Features Limited → Steam 正在了解
+- **L40928** - 不存在 learning_about → 非受限
+- **L40929** app/* 页面直接从 DOM 检测 (零网络开销); 非游戏页通过 fetchProfileFeaturesStatus 异步获取
+- **L40933** app/* 页面直接从 DOM 检测
+- **L40951** 异步获取资料受限状态 (用于搜索详情浮窗等非 /app/* 页面场景)
+- **L40952** 通过 GM_xmlhttpRequest 获取商店页 HTML,解析 learning_about 元素
+- **L40955** 1. 先看内存缓存
+- **L40959** 2. 再看 GM 持久化缓存
+- **L40965** 3. 获取商店页 HTML（依赖 core 1.0.6 headers 透传）
+- **L40976** 解析 HTML
+### L41001 – L42000
+
+- **L41003** 仅在受限/正在了解时显示徽章,正常状态不显示 (避免视觉噪声)
+- **L41012** ---- gamestatus.info 破解状态集成 (参考 steam-game-status.js) ----
+- **L41013** 数据源: https://gamestatus.info/back/api/gameinfo/game/{slug}
+- **L41014** slug 解析: URL 路径提取 → 游戏标题 slugify → steam_prod_id 验证
+- **L41034** 1. 从 URL 路径提取 slug (如 /app/1245620/ELDEN_RING/)
+- **L41037** 2. 从游戏标题生成 slug
+- **L41047** 1. 先看 SGIS 内存缓存
+- **L41049** 2. 再看 GM 持久化缓存
+- **L41052** 3. 构建 slug 候选并逐个尝试 API
+- **L41062** 404 由 core 立即 reject→catch→try next slug(等价于原 onload resolve(null))
+- **L41063** 验证 steam_prod_id 匹配 (防误匹配)
+- **L41065** 增强数据捕获 — 硬件需求 + Metacritic 评分 + 发售日
+- **L41079** API 字段名为 mata_score
+- **L41088** try next slug
+- **L41090** 4. 全部 slug 未命中, 缓存 null 避免反复请求
+- **L41096** ---- 游戏别名 (Steam EN + 小黑盒中文别名) ----
+- **L41097** 异步按需获取,不阻塞首屏。成功缓存 30 天,miss 缓存 6h 限流友好。
+- **L41098** 数据源 1: Steam store API ?l=english → 英文原名 (参考 Steam_Show_English_Name.js 思路)
+- **L41099** 数据源 2: 小黑盒 get_game_detail → result.name 是小黑盒认为的中文名 (常与 Steam 中文名不同,作为别名)
+- **L41100** 例: Steam "毛线先生 (CHUCHEL)" / 小黑盒 "脸黑先生"
+- **L41101** API: https://api.xiaoheihe.cn/game/web/get_game_detail/?_time=xxx&appid=xxx
+- **L41102** 已知限制: 部分游戏不带 hkey 可能无价格,基础信息仍返回;无需 hkey 即可获得 name/developers/score 等
+- **L41104** appId → Promise<result>  (请求去重)
+- **L41106** --- sgis-alias-pure:start ---
+- **L41107** 脏词黑名单（对齐 GameVault PLAN-settings-alias.md §3.7：别名来源无人工复核，需客户端过滤）
+- **L41109** 过滤管线（纯函数）：非 CJK / 长度>30 / 脏词 一律丢弃，返回 '' 表示不可用
+- **L41120** 显示名决策（纯函数，对齐 GameVault 方案 A + §3.1 互斥判据）：
+- **L41121** - zh: 过滤后的小黑盒中文名（'' = 不可用，主名保持原名）
+- **L41122** - replaced: 主名是否替换为 zh（zh 有效且 ≠ 原名；原名空 = App 占位符场景，有中文名即替换）
+- **L41123** - showEnPill: EN 药丸是否值得显示（en 不含于原名也不含于中文显示名 —— 已可见则不重复）
+- **L41133** --- sgis-alias-pure:end ---
+- **L41138** 1. 内存缓存命中
+- **L41142** 2. 请求去重 (并发渲染只发一次)
+- **L41144** 3. 持久化缓存命中
+- **L41150** 4. 拉取 Steam EN + 小黑盒 (并行,任一失败不影响另一个)
+- **L41151** Steam EN 复用主闭包 fetchGameEnName(filters=basic 响应约 3KB + 会话级缓存,与橱窗别名路径共享)
+- **L41158** 英文名 (Steam ?l=english)
+- **L41159** 小黑盒中文名
+- **L41161** 小黑盒分类 (辅助参考)
+- **L41166** 成功存长缓存(30 天),miss 存短缓存(6h,限流保护,允许恢复)
+- **L41181** 小黑盒 API 中文别名 (返回 {name, score, genres, ...})
+- **L41201** 段:游戏别名 (英文名 + 小黑盒中文别名),初次渲染为空,异步填充
+- **L41206** 异步别名 DOM 填充:主名替换 + EN 药丸 + 小黑盒评分/分类 (避免整体重渲染导致滚动丢失)
+- **L41209** 0. 键校验:防止 SPA 切页竞态下把上一款游戏的别名灌进当前面板
+- **L41213** 1. 主名替换 (方案 A:中文名顶替主名,原名进 tooltip;SGIS.overview.name 数据层不动)
+- **L41219** 2. EN 药丸 (hero 块下) —— 只在原名和中文显示名都看不到英文名时才显示,避免三处重复
+- **L41229** 3. 小黑盒额外信息 (评分 + 分类) —— "基本信息" section,显示来源
+- **L41237** 标题前显式标 "小黑盒",确保来源一目了然 (避免与 Steam 评测混淆)
+- **L41251** 状态分类 → 颜色/图标
+- **L41259** 简化破解信息展示 —— 状态徽章 + 破解日期 + 破解组 (带字段标签)
+- **L41260** - 保留: 状态 (破解时间相对描述) + 破解日期 (具体日期) + 破解组 (带 "破解组" 字段标签,避免裸 DINOByTES 看不懂)
+- **L41261** - 移除: AAA (游戏分级标记,非破解时间) + protections (DRM 列表,已有独立徽章) + 评分 chips (游戏评分,非破解时间)
+- **L41265** 破解组 —— 必须带字段标签,避免用户看到裸 "DINOByTES" 看不懂
+- **L41278** 硬件需求区块
+- **L41293** ---- 家庭组共享支持检测 ----
+- **L41295** 从 DOM 检测 Steam 原生家庭共享提示
+- **L41296** Steam 在 /app/* 页面会显示 .game_area_purchase_game 内的共享信息
+- **L41299** 检测页面中是否有 "Steam Family Sharing" 相关文本
+- **L41306** 从 appdetails API 缓存检测
+- **L41312** 先看 DOM
+- **L41315** 从本地缓存检测
+- **L41318** 委托 SGLVAppDetail.loadDetail 共享缓存(与 fetchAppDetailsExtra 复用同一请求)
+- **L41319** category 41 = 家庭共享
+- **L41333** ignore
+- **L41338** 若该游戏已通过家庭组共享给当前用户(isSharedOnly),实际共享状态优先于
+- **L41339** 能力检测,避免出现"共享给你"与"不支持家庭组共享"自相矛盾的描述
+- **L41363** ---- appdetails API 增强信息 (创意工坊/截图/分类/捆绑包等) ----
+- **L41364** 数据源：https://store.steampowered.com/api/appdetails?appids={APP_ID}&l=schinese
+- **L41365** 工坊识别：categories 中 id=30 或描述包含 "创意工坊"/"Steam Workshop"
+- **L41366** 附加信息：screenshots / categories / platforms / packages / genres / metacritic / recommendations 等
+- **L41367** 委托 SGLVAppDetail.loadDetail() 获取 appdetails 数据,
+- **L41368** 消除与 sglv-app-detail.lib.js 的重复 API 调用+解析+缓存逻辑(净减约 120 行)
+- **L41369** 库提供 3 级缓存(内存 5min + 磁盘 24h + 失败黑名单)+ 中文→英文→DOM 三级降级 + 429 退避
+- **L41380** 映射库返回结构到 SGIS 概览期望的结构
+- **L41424** 商店页 DLC 列表 DOM 兜底提取——appdetails API 失败/未返回 dlc 时，
+- **L41425** 从当前商店页 .game_area_dlc_row 提取 DLC AppID（选择器链：data-ds-appid 属性优先 →
+- **L41426** 行内 /app/\d+ 链接正则兜底 → Set 去重，排除本体 AppID）。
+- **L41427** 仅商店域有该结构；SGIS 面板本身也只在商店 app 页激活，此 guard 是防御性的。
+- **L41436** 兜底: 旧行结构无 data-ds-appid 属性时从行内链接解析
+- **L41445** DOM 提取结果并入 extra——
+- **L41446** extra 为 null(SGLVAppDetail 库缺失/API 失败) → 生成仅含 dlc 的完整骨架(其余字段空值,
+- **L41447** 保证概览各区块 if (!extra || !xxx.length) 判断全部安全跳过),source 标记 'dom';
+- **L41448** extra 存在但 dlc 为空(API 未返回) → 合并去重补入,不覆盖已有;
+- **L41449** extra.dlc 已有数据 → 合并 DOM 新增项(去重)
+- **L41476** 工坊标记渲染 (类似家庭共享指示器)
+- **L41492** 工具函数: 大数字简写 (如 5178439 -> 517.8万)
+- **L41499** 应用类型本地化映射
+- **L41509** 年龄限制等级文案
+- **L41517** 异步获取 DLC 名称映射
+- **L41518** 调用 appdetails?appids={dlcId}&filters=basic 获取每个 DLC 的名称
+- **L41519** 使用并发限制 (mapLimit 模式), 缓存 24h
+- **L41527** 并发 4 个
+- **L41544** 单个 DLC 失败不阻塞其他
+- **L41547** 简单的并发池
+- **L41556** ---- ITAD 历史价格 (改用 SGLVITAD 独立库) ----
+- **L41557** 原 lookupItadId / fetchItadGameInfo / fetchItadPriceHistory 已迁移至 sglv-itad.lib.js
+- **L41558** 硬编码 Key 作为兜底, 用户配置的 Key 优先 (通过 SGLVITAD.setApiKey 动态切换)
+- **L41564** 未过期直接用。过期的先留着，请求成功后再覆盖，失败时下次还能先画出来。
+- **L41567** 使用 SGLVITAD 库 (用户 Key 优先, 兜底 Key 兜底)
+- **L41569** 步骤1: Steam AppID → ITAD GameID
+- **L41575** 步骤2: 并行获取游戏信息和价格历史 (库内部已处理归一化和缓存)
+- **L41585** 步骤3: 补充 daysFromRelease (业务逻辑, 不在库中)
+- **L41592** ignore
+- **L41609** 库未加载或无 Key: 回退到 CheapShark → AugmentedSteam
+- **L41613** Fallback: 使用 AugmentedSteam API 获取历史价格
+- **L41643** 折扣趋势曲线图: 折扣记录 > 2 个时绘制, 无数据或 <= 2 个时隐藏
+- **L41644** 手写 SVG 绘制段(~45 行)迁移 SGLVCharts.lineChart(area 形态)。
+- **L41645** 数据整形(cut>0 过滤/时间升序)与 <=2 隐藏守卫不变; 原视觉语义全量注入:
+- **L41646** 时间比例 x 轴(xValues, 86400000 单日护栏)/y 域 0..max(cut,10)/#a4d007 渐变 0.28→0.02
+- **L41647** 逐点 -cut% 标注(annotations point)/圆点描边 #0e141b 1.5/逐点 tooltip(完整日期 · -cut%)。
+- **L41648** 几何坐标由 sglv-charts.test.js C9 断言固化。
+- **L41681** SVG 价格历史走势图 (零依赖, 支持时间范围筛选, 参考 Steam_Buff charts.js)
+- **L41682** 绘制段迁移 SGLVCharts.lineChart(详见函数内注释), 数据整形/区间过滤/y 域计算保留
+- **L41727** 手写 SVG 绘制段(~70 行)迁移 SGLVCharts.lineChart(area+dots+rangeButtons 形态)。
+- **L41728** y 域(±15% padding/下限钳 0)与区间过滤(<2 点回退全量)保留函数内; 区间按钮组由库产出
+- **L41729** (sgis-chart-range-btn, data-range), 点击重绘仍走 bindPriceChartRangeEvents; 最低价大圆点+价格标注
+- **L41730** 经 dots.itemStyle + annotations 注入; 逐点 tooltip(日期 · 价格 (-cut%) @ 商店)不变。
+- **L41731** 几何坐标由 sglv-charts.test.js C9 断言固化(含 6m/1y/all 三态)。
+- **L41758** 绑定价格图表时间范围按钮事件
+- **L41791** 史低价格卡片
+- **L41792** 安全数值转换, 修复 price?.toFixed is not a function
+- **L41801** 折扣记录摘要（每个折扣百分比第一次到达的天数，参考 Python seen_cuts 逻辑）
+- **L41809** 完整价格历史列表（显示折扣百分比）
+- **L41813** 计算距发行天数
+- **L41819** ignore
+- **L41845** ---- 成就标签 ----
+- **L41854** v2.34.1 借 SGLVCore v1.0.6 onHttpError 读 400 响应体：Steam 对无成就体系的游戏返回
+- **L41855** HTTP 400 + {"playerstats":{"success":false}}，翻译成语义哨兵 NO_ACHIEVEMENTS，
+- **L41856** 渲染层据此显示「该游戏暂无成就」而非裸「HTTP 400」（用户误以为程序故障）。
+- **L41857** 无成就是游戏固有属性 → 30min 负缓存，避免每次切 Tab 反复打 400。
+- **L41921** ---- : renderAchievementsContent 段化 ----
+- **L41922** 数据准备 + 4 段渲染器,主函数降级为组装器
+- **L41927** v2.34.1 无成就哨兵（HTTP 400 + success:false）→ 与空数据同一友好态，不算故障
+- **L41964** v2.34.1 错误分类话术——裸「HTTP 403/503」会让用户以为程序故障；
+- **L41965** 按状态码给出可行动的提示（隐私设置 / API Key / Steam 服务 / 网络）+ 重试按钮
+### L42001 – L43000
+
+- **L42101** v2.45.0：需要 Key 的功能才触发同意门 —— 先讲用途与风险，同意后送去设置页填 Key
+- **L42110** 已放行（已同意 / 存量用户）→ 送去设置页
+- **L42116** v2.34.1 重试：错误结果不落缓存，清内存态后走正常加载（loading 中重复点击被 achievementsLoading 挡掉）
+- **L42127** ---- 动态标签 (游戏新闻/更新) ----
+- **L42128** 新闻正文清洗——原 /\\[a-zA-Z]/ 正则双重转义失效（实际匹配"反斜杠+字母"），
+- **L42129** BBCode 标签([url]/[img]/[list]等)与 {STEAM_CLAN_LOC_IMAGE}/gid/hash.png 图片占位符原样泄漏到
+- **L42130** 面板原文模式与 AI 翻译总结输入。现剥离全部 BBCode/占位符并丢弃超长裸链。
+- **L42146** 官方公告源优先，为空时回退全源——部分游戏仅经 steam_news/patch_notes
+- **L42147** 等其它 feed 发布动态，限定 feeds 过滤会导致面板误显示"暂无游戏动态"
+- **L42183** ---- : renderDynamicsContent 段化 ----
+- **L42184** 数据准备 + 4 段渲染器(空态/原文/AI/AI 触发),主函数降级为组装器
+- **L42238** 截断部分恢复提示横幅
+- **L42309** 触发 AI 翻译
+- **L42358** ==================== 用户档案浮窗 ====================
+- **L42360** ---- 获取用户摘要 (GetPlayerSummaries) ----
+- **L42379** 获取最近游玩（参考 steam-friend-manager 个人库浮窗）
+- **L42396** 格式化游玩时长（分钟→小时）
+- **L42402** ---- 获取 Steam 等级 (从社区页面抓取) ----
+- **L42419** ---- 获取好友数量 ----
+- **L42426** v2.3.24: API Key 缺省时回退 access_token
+- **L42436** 轻量愿望单计数（参考 Steam-Wishlist-Exporter 的获取链路，仅供概览 KPI 卡片展示）
+- **L42437** 优先级: 会话已加载 → GDynamicStore(零请求) → 6h缓存 → GetWishlist API(单请求)
+- **L42439** 1. 中央面板本次会话已加载的愿望单列表
+- **L42443** 2. GDynamicStore 即时读取（商店页面，零请求且数据最新）
+- **L42447** ignore
+- **L42448** 3. 与愿望单标签页共享的 6h 全量缓存
+- **L42451** 4. 计数缓存（避免重复 API 请求）
+- **L42455** 5. GetWishlist API 单请求兜底
+- **L42463** ignore
+- **L42468** ==================== 社交标签页 - 好友列表完整数据 ====================
+- **L42469** 参考 steam-friend-manager 的批量获取+缓存策略
+- **L42470** 流程: GetFriendList → GetPlayerSummaries(批量100) → GetPlayerBans(批量100)
+- **L42471** 缓存: 完整数据 6h, VAC 独立 24h, 等级独立 7天
+- **L42472** GetPlayerSummaries 单次上限
+- **L42473** GetPlayerBans 单次上限
+- **L42475** ==================== SVG 国旗 (移植自 steam-friend-manager) ====================
+- **L42476** 内联 SVG 国旗, 不依赖外部 CDN (flagcdn.com), 加载更快/不跨域/失败时降级为文本代码徽章
+- **L42530** ==================== 国家/地区名称映射 (zh-CN) ====================
+- **L42544** 生成 inline SVG 国旗 (默认 18x13), 失败回退文本代码徽章
+- **L42555** 获取国家信息 { name, flag }
+- **L42562** 计算好友天数 (friend_since 是 unix 秒)
+- **L42573** 获取在线状态文字
+- **L42579** 统一鉴权参数——优先 API Key，缺省时回退页面 access_token（免配置也可获取好友数据）
+- **L42586** ignore
+- **L42590** 获取好友完整数据 (列表+摘要+VAC), 带缓存与增量更新
+- **L42592** 鉴权优化——API Key 或 access_token 任一可用即可
+- **L42597** 1. 检查完整缓存 (6h TTL)
+- **L42606** 2. 获取好友列表 (含 friend_since)
+- **L42615** 3. 批量获取摘要 (每批 100)
+- **L42627** 4. 批量获取 VAC 封禁 (每批 100), 优先用独立缓存
+- **L42649** VAC 独立缓存 24h
+- **L42652** 5. 合并数据 (参考 friend-manager fetchAllData 的 enriched 逻辑)
+- **L42673** 修复: 预填国家名+SVG国旗, 渲染时直接用, 不再依赖外部 CDN
+- **L42677** VAC 信息
+- **L42682** 等级 (从独立缓存读取, fetchFriendsLevels 填充)
+- **L42687** 6. 读取等级缓存 (独立 7天 TTL, 可能不完整)
+- **L42695** 完整数据缓存 6h
+- **L42697** 同步更新好友数量缓存
+- **L42702** 懒加载好友等级 (GetSteamLevel 单次只接受一个 steamid, 使用 mapLimit 并发)
+- **L42703** 参考 friend-manager 的并发池思想：100 并发，点击一次即可自动同步全部未知等级
+- **L42705** v2.3.24: API Key 缺省时回退 access_token
+- **L42728** 仅在用户主动触发（按钮点击）时显示实时进度；后台预加载不干扰按钮状态
+- **L42774** 手动同步全部好友 VAC/游戏封禁状态 (GetPlayerBans 支持批量 100)
+- **L42776** v2.3.24: API Key 缺省时回退 access_token
+- **L42851** 好友游戏数量懒加载（参考 steam-friend-manager 社交仪表盘"游戏总数排行"）
+- **L42852** GetOwnedGames include_appinfo=0 轻量请求（不拉游戏名，响应更小）；mapLimit 6 并发；12h 缓存；私密资料跳过
+- **L42880** 私密资料或无游戏
+- **L42883** 单个失败跳过，下轮再补
+- **L42887** 直接更新按钮文案，避免整页重绘导致搜索框失焦
+- **L42897** ---- 获取 Steam 官方新闻 (促销/更新/活动) ----
+- **L42899** 重写官方动态数据获取——接入 featuredcategories API 获取结构化特惠/促销数据
+- **L42901** 1. store.steampowered.com/api/featuredcategories — 当前特惠/每日优惠/聚光灯（含促销活动页URL）
+- **L42902** 2. api.steampowered.com/ISteamNews/GetNewsForApp — Steam 官方新闻公告
+- **L42903** 返回结构: { specials:[], dailyDeals:[], spotlights:[], news:[], totalCount:N, fetchedAt:ts }
+- **L42907** 兼容旧版缓存（旧版返回数组，新版返回对象）
+- **L42912** ---- 1. featuredcategories API：获取当前特惠/每日优惠/聚光灯 ----
+- **L42917** 1a. 特惠游戏 (specials)
+- **L42934** Unix 时间戳
+- **L42941** 1b. 每日优惠 (cat_dailydeal) — key 不固定，可能是 cat_dailydeal 或数字索引
+- **L42967** 1c. 聚光灯/促销活动 (cat_spotlight) — 含促销活动页 URL
+- **L42975** 从 URL 提取活动名称，如 /sale/Games-Composed-in-Germany
+- **L42978** 去重：同一 saleId 只保留一条
+- **L42986** 捕获 discount_expiration 时间戳（部分 spotlight 有此字段）
+- **L42996** ---- 2. Steam 官方新闻公告 ----
+- **L42997** 原 ISteamNews appid=593050 实为 Dead Rising 4 的 DLC appid，
+- **L42998** 恒返回空导致"官方新闻"分区始终为 0 条。改用 Steam 官方新闻 RSS（RDF 格式，
+- **L42999** 无需 key），RSS 失败时回退旧源保持兼容。
+### L43001 – L44000
+
+- **L43026** 旧源（恒空，仅兜底）
+- **L43041** ignore individual appid failures
+- **L43055** ---- SteamCardExchange 卡牌数据库 (全部有交易卡牌的游戏) ----
+- **L43056** 数据源: https://www.steamcardexchange.net/api/request.php?GetInventory
+- **L43057** 返回格式: { data: [ [[appid, name], ..., [size]], ... ] }
+- **L43058** 解析为: { appId: { name, maxLevel } } (maxLevel = size, 即徽章最高可达等级)
+- **L43063** { appId: { name, maxLevel } }
+- **L43082** 检查本地缓存
+- **L43097** data[i] = [[appid, name], ..., [size]]
+- **L43111** 注入到 SGLVBadge 库, 供勋章页卡牌支持检测复用 (免额外 API 请求)
+- **L43127** 桥接卡牌数据库函数到 SGLV_API，供外层 renderGamesList 使用
+- **L43131** 桥接 SGIS 玩家档案数据到 SGLV_API，供个人展柜标签页复用
+- **L43134** 桥接 SGIS 徽章数据和活动 appid 映射, 供展柜徽章展示复用
+- **L43137** 桥接 REGIONS 国家码→币种查询，供主作用域 wlCurrencyOf 兜底链使用（REGIONS 在子闭包内，外层不可见）
+- **L43142** 桥接汇率桥接层供主作用域使用 —— computeWishlistStats 经 aggregate 折算(getUsdRates),
+- **L43143** computeWishlistStatsCached 货币指纹小时级快照(getRatesTs);拿不到时调用方降级(传 0/null)
+- **L43147** ---- 获取用户勋章/徽章 ----
+- **L43148** 增加浏览器持久缓存与数据合理性校验, 避免 API 异常时覆盖已有正确缓存
+- **L43151** 7 天 (实际过期由失效条件控制)
+- **L43169** ignore quota errors
+- **L43187** ignore quota errors
+- **L43190** 校验 GetBadges 数据是否比缓存更"合理"
+- **L43191** 核心规则: 等级进度 (playerXp - curLevelXp) 不应低于缓存值 (经验只增不减)
+- **L43195** 等级不能降低
+- **L43197** 总经验不能降低
+- **L43199** 计算当前等级进度 (使用公式得出 curLevelXp, 因为 API 阈值可能异常)
+- **L43216** 如果新进度明显低于缓存进度, 认为 API 数据异常, 不更新缓存
+- **L43238** 获取 API 提供的等级 XP 阈值 (权威值, 避免公式计算误差)
+- **L43242** 数据合理性校验, 如果新数据比缓存差则保留旧缓存
+- **L43252** 网络失败时回退到持久缓存
+- **L43258** ---- 用本地游戏库补全 badge.gameName ----
+- **L43259** GetBadges API 不返回 badge 名称, 用 state.ownedGames 反查
+- **L43260** 增加用 SteamCardExchange API 数据补全名称 (覆盖未拥有但有徽章的游戏)
+- **L43268** 优先用本地游戏库名称, 回退到卡牌数据库API名称
+- **L43271** 补充最大等级信息
+- **L43274** 节日徽章 / 社区徽章: 用 communityitemid / type / completion_time 推断
+- **L43282** ---- 节日 / 活动徽章名称映射 ----
+- **L43283** Steam 节日活动 appid 常见列表 (从社区维护)
+- **L43284** 增加 Steam Awards(Steam 大奖)投票活动 appid + 历年活动
+- **L43339** ===== Steam Awards (Steam 大奖) 投票活动 =====
+- **L43340** Steam Awards 每年秋季特卖期间举办, 有专门的投票 appid
+- **L43350** ===== 其他特殊活动 =====
+- **L43355** ===== Steam 游戏庆祝/周年活动 =====
+- **L43359** 活动徽章图标 CDN 基础 URL (借鉴 steam-badges-card-view 脚本)
+- **L43360** Steam 节日活动徽章图标存储在 steamcommunity/public/images/items/{appid}/ 路径下
+- **L43362** 构建活动徽章图标 URL (icon_64x64.png)
+- **L43368** 推断 badge 是否属于 Steam 节日活动
+- **L43369** 1) 优先查已知 appid 表
+- **L43370** 2) 辅助检测: appid > 3000000 且不在用户游戏库中的, 很可能是节日活动
+- **L43375** 辅助检测 - appid > 3000000 且没有对应游戏名(不在游戏库中)
+- **L43376** Steam 节日活动 appid 通常很大(300万+), 且用户不会"拥有"这些"游戏"
+- **L43383** ==================== 概览标签 (用户 Hero) ====================
+- **L43384** 读取持久化 profile 缓存, 并检查游戏库数量变化标记
+- **L43389** 使用排除家庭组共享和 DLC 后的游戏数量，确保统计一致性
+- **L43391** 如果游戏库数量变化, 视为缓存失效 (游戏数量可能影响统计展示)
+- **L43401** 异步触发 DLC 数据库加载（首次打开侧栏时），加载完成后刷新统计
+- **L43402** 同时触发全库存应用类型获取，补充 Barter.vg 未覆盖的 DLC
+- **L43406** DLC 数据库加载后，启动全库存 type 获取，完成后再次刷新 DLC 数量
+- **L43414** 非强制刷新时, 先尝试使用内存与持久缓存
+- **L43430** 检查是否需要强制失效缓存
+- **L43439** 同时获取 userBadges 用于 XP 计算 (force 时强制刷新)
+- **L43446** v2.3.27: 愿望单计数（KPI 卡片）
+- **L43448** 使用排除家庭组共享和 DLC 后的游戏数量
+- **L43476** 段渲染器 — header
+- **L43536** 段渲染器 — xp
+- **L43574** 段渲染器 — features
+- **L43627** 段渲染器 — sections
+- **L43655** 准备 Profile 渲染所需数据 (从 SGIS.profile 派生所有 KPI 字段)
+- **L43657** 游戏库统计 (排除家庭组共享游戏和 DLC,确保统计准确)
+- **L43712** 统一经 getGameIconUrl（community_assets 新路径 + icon 成功缓存）
+- **L43782** 异步加载最近游玩游戏中文名；经 applyGameAliases（scope 限定 SGIS 作用域）
+- **L43788** 跳转到动态标签(展示详细统计)
+- **L43811** ==================== KPI 卡片 + 进度环点击交互 ====================
+- **L43812** 游戏数量 → 弹出中央游戏库浮窗（先收起侧边栏避免遮挡）
+- **L43820** DLC 数量 → 弹出中央游戏库浮窗并切换到仅 DLC 筛选
+- **L43826** 延迟触发仅 DLC 筛选，等待浮窗渲染完成
+- **L43833** 徽章数量 → 跳转 Steam 勋章页面
+- **L43840** 愿望单数量 → 跳转 Steam 愿望单页面
+- **L43848** 好友进度环 → 切换到社交标签页
+- **L43857** SteamID 复制按钮
+- **L43867** 旧缓存档案无愿望单计数时，后台补取并局部更新卡片
+- **L43874** ignore
+- **L43878** ==================== 动态标签 (Steam 官方新闻 + 个人/家庭组入库) ====================
+- **L43880** v2.3.24: 默认个人入库动态
+- **L43912** 已发起加载但用户切走又切回（如先看 personal 再回 family），
+- **L43913** DOM 可能已被其他 tab 覆盖；此时仍应重新渲染进度条，避免用户看到残留旧内容
+- **L43921** 进度条 + 游戏骨架屏（参考 steam-friend-manager 加载体验），让用户在等待中看到结构
+- **L43925** 防止切走/刷新后旧回调更新到不存在的 DOM
+- **L43952** 统一经 getGameIconUrl（community_assets 新路径 + icon 成功缓存）
+- **L43954** 许可页校准的条目仅日级精度（本地零点），不显示伪造的 HH:MM 时刻
+- **L43958** 家庭组入库条目显示购买者（owner_steamids 末位成员，persona 名需转义）
+- **L43973** ---- 回归补拆: renderActivityContent 段化 ----
+- **L43974** 官方动态 4 分区 + personal/family 共用分页时间线段 + 事件绑定段,主函数降级为组装器
+### L44001 – L45000
+
+- **L44007** 处理 body 中的 %1$s 占位符——Steam API 返回的本地化模板未格式化
+- **L44011** 检测是否包含 %1$s 或类似占位符
+- **L44013** 尝试用实际截止时间替换
+- **L44019** 预估截止时间：周末特惠2天(截止明天)，其他促销2-3天
+- **L44027** 替换所有 %N$s 占位符
+- **L44032** 结构化官方动态——促销活动/每日优惠/当前特惠/官方新闻
+- **L44041** 分区1: 促销活动 (Spotlights — 含活动页URL)
+- **L44059** 分区2: 每日优惠 (Daily Deals)
+- **L44078** 分区3: 当前特惠 (Current Specials — 含折扣到期倒计时)
+- **L44099** 分区4: 官方新闻 (ISteamNews)
+- **L44118** personal/family 共用分页时间线段——每页 100 条，默认仅第一页，滚动到底自动追加下一页
+- **L44140** 绑定子标签切换
+- **L44148** 切换子标签时重置入库分页
+- **L44156** 入库动态分页——哨兵进入视口自动加载下一页（每页 100 条），个人/家庭组通用
+- **L44188** 默认个人入库动态，官方动态移至最后
+- **L44205** 共拥游戏被个人许可页校准时在 footer 说明（家人新入库不再改变我的入库日期）
+- **L44217** 家庭组入库页含个人已拥有的共拥游戏为既定正确行为，修正过时的"排除个人已拥有"虚假声明
+- **L44218** 注明购买者归属语义（对齐 family-analysis 购买动态）
+- **L44233** 异步加载入库动态游戏中文名；经 applyGameAliases（scope 限定 SGIS 作用域）
+- **L44239** ==================== 勋章标签 (Steam 官方勋章) ====================
+- **L44259** 异步加载卡牌数据库, 加载完成后重新 enrich + 渲染以显示 maxLevel
+- **L44266** 静默失败, 不影响基本功能
+- **L44274** 价值分析仪表板 + 智能分析浮窗 + 徽章图标加载
+- **L44276** : 社区页勋章段渲染器提为顶层 (共享区)
+- **L44277** 工具函数:时间戳格式化
+- **L44283** 工具函数:稀有度文案 (5 档)
+- **L44292** 工具函数:价值分档色 (高/中/低)
+- **L44295** 工具函数:获取徽章图标 URL (1)卡牌封面 → 2)Steam 活动 CDN → 3)游戏胶囊图)
+- **L44311** 段:单条徽章行 (含智能分析 tooltip)
+- **L44312** ctx = { markets, valueScores }
+- **L44364** 段:折叠 group (头部 + 进度条 + body)
+- **L44395** 段:价值 Top 6 卡片
+- **L44444** 段:英雄区 (4 KPI + 进度条 + 等级分布迷你条)
+- **L44494** 段:评分说明 footer
+- **L44512** 段:数据驱动的徽章行图标刷新 (市场数据回填后)
+- **L44539** 组装器:数据准备 + 段渲染器串联 + 副作用
+- **L44554** 分类:节日/游戏/社区
+- **L44600** 段渲染器上下文 (闭包共享 markets/valueScores)
+- **L44608** ignore
+- **L44628** 副作用:异步拉市场 + 刷新徽章行图标
+- **L44635** 绑定折叠事件
+- **L44652** 价值 Top 6 section
+- **L44665** 节日活动 section 段渲染器
+- **L44684** 游戏勋章 section 段渲染器
+- **L44706** 社区勋章 section 段渲染器(单 group, 复用 _renderUserBadgeRow)
+- **L44737** ==================== 成就标签 (自制成就系统 + AI 人格分析) ====================
+- **L44739** 炫彩 SVG 成就图标库 - 每个成就独立的渐变配色
+- **L44741** 收藏家 - 礼物盒 (蓝紫渐变)
+- **L44743** 收藏家皇冠 (金黄渐变)
+- **L44745** 时钟入门 (青蓝渐变)
+- **L44747** 时钟沙漏 (橙红渐变)
+- **L44749** 完美主义 (绿对勾)
+- **L44751** 骰子 - 涉猎广泛 (多彩)
+- **L44753** 早鸟 (太阳/日出)
+- **L44755** 夜猫子 (月亮+星星)
+- **L44757** 老用户 (钻石)
+- **L44761** 自制成就定义 (炫彩 SVG 图标)
+- **L44778** 排除家庭组共享游戏和 DLC，确保成就统计准确
+- **L44783** 完美游戏 (有成就且全部解锁 - 这里用 playtime > 60h 作为近似)
+- **L44785** 游戏类型多样性 (从游戏名推断不了，用 0 占位)
+- **L44787** 早鸟 (acquiredTime 在发行 7 天内)
+- **L44793** 夜猫子 (游戏时长 > 5000h 且游戏数 > 200)
+- **L44795** 老用户 (从 SteamID 创建时间估算 - 用 account creation time)
+- **L44796** 需要额外 API
+- **L44807** ==================== 社交标签页渲染 (参考 friend-manager) ====================
+- **L44836** KPI 渐变色表 + renderKpi 单一定义——原 renderSocialContent
+- **L44837** renderUserAchievementsContent 两处逐字重复定义,现提升到 SGIS 闭包共享层,
+- **L44838** 内部经共享工厂 kpiCards(tone:'sgis') 拼装,两个消费方调用语句不变
+### L45001 – L46000
+
+- **L45038** 渲染单个好友卡片
+- **L45053** 修复: 用内联 SVG 国旗 + 国家名, 不再依赖外部 CDN, 加载更稳定
+- **L45079** 绑定社交页事件
+- **L45109** 同步全部等级
+- **L45126** 100 并发，点击一次自动同步全部未知等级
+- **L45143** 同步封禁状态按钮
+- **L45185** ==================== 洞察数据本地计算 (参考 AIPage analyzeLibrary) ====================
+- **L45186** 改为调用主闭包缓存版本(PCC 持久化)— 跨 session 复用,避免每次开洞察标签页都全量重算
+- **L45187** 修复 ReferenceError — computeInsightDataCachedSgis 在 SGLV 子闭包内,通过 SGLV_API 桥接调用
+- **L45196** ---- 回归补拆: renderUserAchievementsContent(洞察 Tab) 段化 ----
+- **L45197** KPI/画像/维度/AI/口味/成就 6 段渲染器 + 事件绑定段,主函数降级为组装器
+- **L45206** ── KPI 卡片 (参考 AIPage LocalKpiCard) ──
+- **L45207** KPI_GRADIENTS/renderKpi 已提升至 SGIS 闭包共享层(见 renderSocialContent 定义之前)
+- **L45221** ── 玩家画像区 (参考 AIPage persona 卡片) ──
+- **L45263** ── 维度评分卡片 (参考 AIPage LocalDimensionCard) ──
+- **L45289** ── AI 深度分析区 (参考 AIPage "游戏库深度分析",4 状态) ──
+- **L45298** 六维度配色, 新增绿色渐变给"犀利毒舌"
+- **L45348** ── 底部成就引导 (移除重复展示, 改为简洁跳转入口指向中央面板) ──
+- **L45364** 游戏口味标签画像 — 从愿望单标签 + 游玩模式 + 画像特征推断
+- **L45366** 1) 收集愿望单标签频率 (用户主动添加的标签反映真实兴趣)
+- **L45378** 取频率最高的标签 (至少出现2次)
+- **L45384** 2) 基于游玩模式推断口味标签
+- **L45394** 3) 从 persona traits 提取标签
+- **L45399** 4) 将愿望单标签映射为口味标签
+- **L45409** 5) 合并去重
+- **L45418** 6) 标签大小分级 (基于频率/权重)
+- **L45426** 7) 游玩时长分布条形图 (按维度分数)
+- **L45446** 绑定 AI 深度分析按钮
+- **L45452** 绑定市场洞察按钮
+- **L45458** 绑定成就引导按钮 — 关闭 SGIS 侧边栏并打开中央面板的"游戏成就"页签(展示该游戏的具体成就)
+- **L45463** 触发中央面板打开 + 切换到游戏成就标签(展示当前游戏的成就数据)
+- **L45472** 数据为空时的兜底
+- **L45485** ── 游戏市场洞察区 (基于卡牌/徽章数据) ──
+- **L45512** 异步加载市场洞察游戏中文名；经 applyGameAliases（scope 限定 SGIS 作用域）
+- **L45518** ==================== 游戏市场洞察渲染 (基于 userBadgeMarkets 数据) ====================
+- **L45523** 统计卡牌市场数据
+- **L45615** ==================== AI 深度分析 (参考 AIPage analyzeLibrary + handleLibraryAnalyze) ====================
+- **L45632** 构造输入数据摘要
+- **L45639** 构建个人口味标签摘要 (与洞察页面"游戏口味"标签画像同步)
+- **L45648** 愿望单标签频率 (用户主动添加的标签反映真实兴趣)
+- **L45669** 从远程模板加载提示词, 支持随时修改无需更新脚本
+- **L45709** ==================== AI 市场洞察 (基于卡牌市场数据) ====================
+- **L45758** SGIS Tab 分发表——11 Tab 入口集中注册,
+- **L45759** renderTab 由 if-else 链改表查找;overview 副作用 fetch 外提至 prepare 步骤.
+- **L45760** 表条目: render(渲染入口) + 可选 prepare(数据准备,带副作用 fetch 的 Tab 单独注册);
+- **L45761** renderError 复用 TAB_CACHE_RESET 清理表(与原 if-else 链共用,未变).
+- **L45762** 未注册 Tab 空渲染 + 警告(与原 if-else 链末端无匹配行为一致)
+- **L45767** 异步检测家庭共享支持
+- **L45774** 异步拉取 appdetails 增强信息 (工坊/截图/分类/捆绑包等)
+- **L45778** appdetails 失败/未返回 dlc 时，从商店页 DOM 兜底提取 DLC 列表
+- **L45783** appdetails 到手后, 若有 DLC 则异步获取 DLC 名称
+- **L45794** appdetails 已缓存但 DLC 名称未获取
+- **L45802** 异步获取 gamestatus.info 破解状态（独立于 appDetailsExtra）
+- **L45811** 资料受限状态检测 (DOM 直接检测,首次渲染时已在 renderProfileStatusBadge 中调用)
+- **L45812** 延迟 1.5s 后重检,以防 Steam React SSR 延迟渲染 learning_about 元素
+- **L45817** 重新检测 (清除缓存让 detectProfileFeaturesStatus 重新读取 DOM)
+- **L45821** 仅在状态变化时重渲染 (避免无谓刷新)
+- **L45834** profile Tab 渲染器签名特殊(renderProfile({ force }))，由 renderTab 内 force 透传分支直接调用
+- **L45842** Tab 缓存重置单一数据源——原两张平行手工同步表
+- **L45843** (renderError 重试清理 if-else 链 + renderTab force 清理内联段)合并为 TAB_CACHE_RESET 表驱动。
+- **L45844** 对照矩阵(2026-08-18 摘录实测,键序=Tab 按钮定义顺序):
+- **L45845** both = 重试与 force 共同重置字段
+- **L45846** retry = 仅 renderError 重试路径重置(失败 Tab 局部清理)
+- **L45847** force = 仅 renderTab force 路径重置(显式强制刷新完整清理)
+- **L45848** 差异项: overview(retry 独有 currentPlayers/reviewSummary,force 独有 similarGames/dynamicStoreChecked)
+- **L45849** dynamics(force 独有 aiSummaryLoading/aiSummaryError)
+- **L45850** social(retry 独有 friendsLevels)
+- **L45851** 值语义: null/false/'all' 为字面量;Set/对象存工厂函数,每次重置产出全新实例
+- **L45852** (reviewsFilter/reviewsExpanded 若共享同一引用会跨次泄漏过滤状态,工厂必须保持)
+- **L45878** scope='retry': renderError 重试(失败 Tab 局部清理)
+- **L45879** scope='force': renderTab 强制刷新(完整清理)
+- **L45880** 未登记 tab 安全跳过(与原 default 分支一致)
+- **L45891** 表驱动分发;overview 副作用 fetch 外提至 prepareTabData
+- **L45898** profile 透传 force；价格页用同一个参数决定要不要绕过缓存
+- **L45904** 数据准备步骤（fetch 外提），overview 等带 prepare 的 Tab 在渲染后追加准备逻辑
+- **L45912** 监听 Activity 瀑布流浮窗，浮窗打开时关闭并隐藏个人信息面板
+- **L45935** ---- 初始化 ----
+- **L45939** 后台预加载汇率
+- **L45940** ignore
+- **L45941** 监听游戏库数据更新事件, 侧边栏打开时自动重新渲染
+- **L45946** 主题热切换——侧边栏打开时重渲染当前 Tab（SVG 图表/内联色随新主题色板再生）
+- **L45954** ==================== 评测标签页 ====================
+- **L45956** 评测分数描述映射 (review_score → 中文 + 图标 + 渐变色档)
+- **L45968** cls → 渐变档(pos/mix/neg),用于大字 + 进度条配色
+- **L45975** 获取评测数据：摘要 + 详细评测
+- **L45976** API: store.steampowered.com/appreviews/{appid}?json=1&filter=summary&language=schinese&purchase_type=all
+- **L45977** API: store.steampowered.com/appreviews/{appid}?json=1&filter=all&language=schinese&num_per_page=20
+- **L45983** 并行请求摘要和详细评测
+- **L45992** 摘要数据 (全部时间)
+- **L45994** 详细评测数据 (含最近30天摘要)
+- **L45996** 修复 authorName bug——原代码三目两边都是 'Steam用户' (typo)
+- **L45997** 优先用 author.personaname (Steam 实际昵称),匿名则降级
+### L46001 – L47000
+
+- **L46029** 全部时间摘要
+- **L46037** 最近30天摘要 (来自详细评测请求的 query_summary)
+- **L46049** 单一缓存入口(之前双写 cacheSet + GM_setValue 是冗余)
+- **L46054** 评测标签页渲染入口
+- **L46072** 渲染评测内容（摘要 + 筛选 + 列表）
+- **L46222** 让段渲染器可访问 reviews 总数
+- **L46228** 渲染单条评测
+- **L46317** 筛选评测列表
+- **L46319** 预编译正则表达式 (参考 Steam_Buff review-filter-core.js)
+- **L46329** 游戏时长（分钟）
+- **L46342** 关键词/正则搜索
+- **L46355** onChange 适配层 — 统一 4 类源(筛选按钮/搜索/正则切换/清空)
+- **L46356** 走 onChange({type, value}) 回调, 与 buildListToolbar 的事件分发语义对齐。
+- **L46357** 事件 handler 不再直接 rerender, 而是经 _handleReviewOnChange 适配。
+- **L46377** 绑定筛选按钮事件
+- **L46379** 抽取重渲染逻辑, 供筛选按钮和搜索共用
+- **L46397** onChange 适配 — 4 类源统一经 _handleReviewOnChange 触发 rerender
+- **L46409** 关键词搜索 (防抖 300ms, 参考 Steam_Buff search-suggestions.js)
+- **L46419** 正则模式切换
+- **L46427** 清空搜索按钮(只在该按钮存在时绑定)
+- **L46434** 绑定评测文本展开/收起事件
+- **L46436** 展开/收起改由按钮触发(避免点击全行歧义),文本点击只切换(保留旧行为兼容)
+- **L46439** 点按钮/链接时不展开(让按钮自身处理)
+- **L46445** 展开/收起按钮
+- **L46484** ==================== 跨区送礼推荐 ====================
+- **L46486** Steam 跨区送礼限制区域（不能向其他区域送礼的区域）
+- **L46487** 参考 steam-gift-checker: 俄罗斯/CIS 区域有送礼限制
+- **L46488** 俄罗斯不能向其他区域送礼
+- **L46490** Steam 跨区赠礼价格规则: 低价区(送礼区)价格 × 1.15 > 目标区(收礼区)价格 才可赠送
+- **L46491** (等价于价差 (recipient-sender)/sender < 15%;超出该规则的区域直接不进入推荐)
+- **L46494** 计算跨区送礼推荐方案（仅收录可赠送区域,无可赠送方案返回 null,卡片整体不渲染）
+- **L46500** 找到收礼区（用户当前区域）的价格
+- **L46504** 计算 CNY 价格
+- **L46505** 桥接层统一折算（原三元式中 num(toCNY(null))→0 的路径现直接返回 null，下游 == null/<=0 判定等价）
+- **L46509** 仅收录可赠送区域——不满足 低价区×1.15>目标区 规则的直接跳过
+- **L46510** (用户需求:不显示无法赠送的建议,只显示可以赠送的最优方式)
+- **L46513** 跳过收礼区自身
+- **L46515** 跳过受限区域（不能向其他区域送礼）
+- **L46518** v2.9.101: 桥接层统一折算
+- **L46521** 只推荐比本区便宜的送礼区（跨区送礼省钱的推荐语境）
+- **L46523** 赠礼规则: 送礼区(低价区) × 1.15 > 收礼区(目标区) 价格
+- **L46542** 无任何可赠送方案 → 返回 null,送礼卡片整体不渲染(不出现任何"无法赠送"提示)
+- **L46545** 候选已全部通过赠礼规则,直接按节约金额降序取最优
+- **L46549** 备选方案最多3个
+- **L46562** 渲染送礼推荐卡片 HTML（只渲染可赠送方案,无可赠送方案返回空串不产生任何卡片）
+- **L46596** 将送礼推荐画进价格 pane（无可赠送方案时不留空卡片）
+- **L46608** ==================== CheapShark 历史价格回退 ====================
+- **L46609** 价格历史数据回退链：ITAD → CheapShark → AugmentedSteam
+- **L46612** CheapShark API: 按 steamAppID 查询
+- **L46618** 解析 deals 中的历史价格
+- **L46653** ==================== SGIS 能力导出 (PTW 桥接前置) ====================
+- **L46654** 供游戏数据浮窗(PTW)经 SGLV_API 消费。集中挂出，便于审查与回滚。
+- **L46656** 设计说明（勿改）：
+- **L46657** ① 本闭包的取数函数自带闭包环境，内部引用主 IIFE 的 cacheGet/cacheSet/CACHE_TTL
+- **L46658** sglvGmFetchRetry/apiKey 等能力是安全的；挂出仅是「让函数对象可见」，不跨作用域求值。
+- **L46659** ② 历史两次 ReferenceError 事故(getGameIconUrl :19440 / xpPercent)均发生在
+- **L46660** 「主面板反向引用 SGIS」的场景；本方向(SGIS → 主 IIFE)是安全方向。
+- **L46661** ③ 消费方必须用 `?.` + `typeof === 'function'` 双重防御（见 PTW_HOST 装配处）。
+- **L46662** ④ 以下函数无内部限流保护(fetchReviews / fetchAppDetailsExtra 等)，
+- **L46663** 批量调用方必须用 sglvSmartPool 约束并发 ≤3。
+- **L46665** ---- 成就 ----
+- **L46668** ---- 评测 ----
+- **L46671** ---- 元数据 ----
+- **L46677** ---- 价格 ----
+- **L46684** ---- 徽章 / 卡牌 ----
+- **L46689** ---- 社交 / 玩法 ----
+- **L46698** ==================== 启动 ====================
+- **L46700** 主题层——主题已在 storage 定义后同步应用（见 storage 之后的 boot 调用），此处仅输出主题化启动日志
+- **L46705** 启动时一次性把 IDB 缓存加载到内存（异步，非阻塞）
+- **L46708** 缓存 schema 版本检查：旧版本自动失效
+- **L46712** 失效对应 cache（举例：bundle_db 升级时清空旧 GM v2 缓存）
+- **L46717** 从老 GM 大对象一次性迁移到 IDB
+- **L46719** 同步从 IDB hydrate PCC 持久化计算缓存到 _mem,让 getSync 立即可命中
+- **L46720** _PCC_CACHE 定义在 SGLV 子闭包内,通过 SGLV_API 桥接调用（修复 ReferenceError）
+- **L46725** initUI/autoScan 独立 try-catch，一个失败不影响另一个
+- **L46729** 注册卸载清理，释放事件监听器/MutationObserver，避免内存泄漏
+- **L46733** init() 加 .catch 防止 unhandled rejection

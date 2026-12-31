@@ -1,0 +1,144 @@
+<svg viewBox="0 0 880 520" xmlns="http://www.w3.org/2000/svg" style="font-family: -apple-system, 'Noto Sans CJK SC', sans-serif; background: #1b2838; border-radius: 10px;">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1b2838"/><stop offset="100%" stop-color="#2a475e"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3a6ea5"/><stop offset="100%" stop-color="#66c0f4"/>
+    </linearGradient>
+    <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#66c0f4"/>
+    </marker>
+    <marker id="arrG" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#a7d54f"/>
+    </marker>
+    <marker id="arrA" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#c0a050"/>
+    </marker>
+  </defs>
+
+  <!-- Title -->
+  <text x="440" y="24" text-anchor="middle" fill="#c7d5e0" font-size="15" font-weight="700">ITAD 密钥增强 — 数据流架构对比</text>
+
+  <!-- ===== LEFT: Current Flow ===== -->
+  <text x="215" y="50" text-anchor="middle" fill="#8f98a0" font-size="11" font-weight="600">▼ 当前模式（无 ITAD 密钥 / 硬编码密钥）</text>
+
+  <!-- Settings box -->
+  <rect x="30" y="62" width="130" height="50" rx="6" fill="url(#g1)" stroke="#3a6ea5" stroke-width="1.5"/>
+  <text x="95" y="82" text-anchor="middle" fill="#66c0f4" font-size="10" font-weight="600">⚙️ 设置页面</text>
+  <text x="95" y="98" text-anchor="middle" fill="#8f98a0" font-size="8">Steam API Key · AI Key</text>
+  <text x="95" y="108" text-anchor="middle" fill="#e63946" font-size="8">❌ 无 ITAD Key 配置</text>
+
+  <!-- Price Tab box -->
+  <rect x="210" y="62" width="120" height="50" rx="6" fill="url(#g1)" stroke="#3a6ea5" stroke-width="1.5"/>
+  <text x="270" y="82" text-anchor="middle" fill="#66c0f4" font-size="10" font-weight="600">💱 价格标签页</text>
+  <text x="270" y="98" text-anchor="middle" fill="#8f98a0" font-size="8">renderPrices()</text>
+
+  <!-- Arrow -->
+  <line x1="160" y1="87" x2="208" y2="87" stroke="#66c0f4" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- Data Source 1: AugSteam + Steam -->
+  <rect x="30" y="140" width="150" height="70" rx="6" fill="#1b2838" stroke="#a7d54f" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <text x="105" y="158" text-anchor="middle" fill="#a7d54f" font-size="9" font-weight="600">AugmentedSteam + Steam</text>
+  <text x="105" y="173" text-anchor="middle" fill="#8f98a0" font-size="8">fetchMultiRegionPrices()</text>
+  <text x="105" y="187" text-anchor="middle" fill="#c7d5e0" font-size="8">9 区并发 (3 workers)</text>
+  <text x="105" y="199" text-anchor="middle" fill="#c7d5e0" font-size="8">仅 Steam 商店价格</text>
+
+  <!-- Data Source 2: ITAD hardcoded -->
+  <rect x="210" y="140" width="150" height="70" rx="6" fill="#1b2838" stroke="#c0a050" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <text x="285" y="158" text-anchor="middle" fill="#c0a050" font-size="9" font-weight="600">ITAD (硬编码 Key)</text>
+  <text x="285" y="173" text-anchor="middle" fill="#8f98a0" font-size="8">fetchHistoryPrices()</text>
+  <text x="285" y="187" text-anchor="middle" fill="#c7d5e0" font-size="8">lookup → info → history</text>
+  <text x="285" y="199" text-anchor="middle" fill="#e63946" font-size="8">⚠ 共享额度, 易限流</text>
+
+  <!-- Arrows from price tab to sources -->
+  <path d="M250,112 Q230,125 105,138" fill="none" stroke="#a7d54f" stroke-width="1.2" marker-end="url(#arrG)"/>
+  <path d="M290,112 Q290,125 285,138" fill="none" stroke="#c0a050" stroke-width="1.2" marker-end="url(#arrA)"/>
+
+  <!-- Output: 9 region table -->
+  <rect x="60" y="240" width="270" height="55" rx="6" fill="url(#g1)" stroke="#3a6ea5" stroke-width="1"/>
+  <text x="195" y="258" text-anchor="middle" fill="#66c0f4" font-size="9" font-weight="600">📊 输出：9 区价格表 + 历史最低</text>
+  <text x="195" y="273" text-anchor="middle" fill="#8f98a0" font-size="8">最低价卡片 · 区域对比表 · 史低对比 · 送礼推荐</text>
+  <text x="195" y="285" text-anchor="middle" fill="#8f98a0" font-size="8">数据源：AugmentedSteam + Steam 官方</text>
+
+  <line x1="105" y1="210" x2="120" y2="238" stroke="#a7d54f" stroke-width="1" marker-end="url(#arrG)"/>
+  <line x1="285" y1="210" x2="270" y2="238" stroke="#c0a050" stroke-width="1" marker-end="url(#arrA)"/>
+
+  <!-- Separator -->
+  <line x1="410" y1="40" x2="410" y2="480" stroke="#3a6ea5" stroke-width="1" stroke-dasharray="4,4" opacity="0.4"/>
+
+  <!-- ===== RIGHT: Enhanced Flow ===== -->
+  <text x="640" y="50" text-anchor="middle" fill="#a7d54f" font-size="11" font-weight="600">▼ 增强模式（用户配置 ITAD 密钥）</text>
+
+  <!-- Settings box with ITAD -->
+  <rect x="455" y="62" width="140" height="50" rx="6" fill="url(#g2)" stroke="#a7d54f" stroke-width="2"/>
+  <text x="525" y="80" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">⚙️ 设置页面</text>
+  <text x="525" y="95" text-anchor="middle" fill="#c7d5e0" font-size="8">Steam API Key · AI Key</text>
+  <text x="525" y="107" text-anchor="middle" fill="#a7d54f" font-size="8" font-weight="600">✅ ITAD Key 已配置</text>
+
+  <!-- Price Tab box -->
+  <rect x="640" y="62" width="120" height="50" rx="6" fill="url(#g2)" stroke="#a7d54f" stroke-width="2"/>
+  <text x="700" y="82" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">💱 价格标签页</text>
+  <text x="700" y="98" text-anchor="middle" fill="#c7d5e0" font-size="8">renderPricesEnhanced()</text>
+
+  <line x1="595" y1="87" x2="638" y2="87" stroke="#a7d54f" stroke-width="1.5" marker-end="url(#arrG)"/>
+
+  <!-- Data Source 1: ITAD Overview -->
+  <rect x="455" y="140" width="145" height="65" rx="6" fill="#1b2838" stroke="#a7d54f" stroke-width="1.5"/>
+  <text x="527" y="157" text-anchor="middle" fill="#a7d54f" font-size="9" font-weight="600">ITAD overview/v2</text>
+  <text x="527" y="171" text-anchor="middle" fill="#8f98a0" font-size="8">fetchItadOverview()</text>
+  <text x="527" y="184" text-anchor="middle" fill="#c7d5e0" font-size="8">当前最优 + 史低 + bundle</text>
+  <text x="527" y="196" text-anchor="middle" fill="#c7d5e0" font-size="8">多商店比价 (GOG/Fanatical…)</text>
+
+  <!-- Data Source 2: ITAD Prices multi-region -->
+  <rect x="620" y="140" width="145" height="65" rx="6" fill="#1b2838" stroke="#a7d54f" stroke-width="1.5"/>
+  <text x="692" y="157" text-anchor="middle" fill="#a7d54f" font-size="9" font-weight="600">ITAD prices/v3</text>
+  <text x="692" y="171" text-anchor="middle" fill="#8f98a0" font-size="8">fetchItadMultiRegion()</text>
+  <text x="692" y="184" text-anchor="middle" fill="#c7d5e0" font-size="8">15+ 区域价格</text>
+  <text x="692" y="196" text-anchor="middle" fill="#c7d5e0" font-size="8">独立额度, 不限流</text>
+
+  <!-- Data Source 3: ITAD History (user key) -->
+  <rect x="785" y="140" width="80" height="65" rx="6" fill="#1b2838" stroke="#c0a050" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <text x="825" y="157" text-anchor="middle" fill="#c0a050" font-size="9" font-weight="600">history/v2</text>
+  <text x="825" y="171" text-anchor="middle" fill="#8f98a0" font-size="8">用户 Key</text>
+  <text x="825" y="184" text-anchor="middle" fill="#c7d5e0" font-size="8">价格历史</text>
+  <text x="825" y="196" text-anchor="middle" fill="#c7d5e0" font-size="8">折扣记录</text>
+
+  <!-- Arrows -->
+  <path d="M670,112 Q600,125 527,138" fill="none" stroke="#a7d54f" stroke-width="1.2" marker-end="url(#arrG)"/>
+  <path d="M710,112 Q700,125 692,138" fill="none" stroke="#a7d54f" stroke-width="1.2" marker-end="url(#arrG)"/>
+  <path d="M740,112 Q780,125 825,138" fill="none" stroke="#c0a050" stroke-width="1.2" marker-end="url(#arrA)"/>
+
+  <!-- Output: Enhanced table -->
+  <rect x="475" y="240" width="365" height="65" rx="6" fill="url(#g2)" stroke="#a7d54f" stroke-width="1.5"/>
+  <text x="657" y="258" text-anchor="middle" fill="#fff" font-size="9" font-weight="700">📊 输出：增强价格面板</text>
+  <text x="657" y="273" text-anchor="middle" fill="#c7d5e0" font-size="8">最优价卡片 · 多商店比价表 · 15+区域对比 · 史低徽章</text>
+  <text x="657" y="285" text-anchor="middle" fill="#c7d5e0" font-size="8">活跃 Bundle · 价格历史图表 · 购买建议 · ITAD 来源标注</text>
+  <text x="657" y="297" text-anchor="middle" fill="#a7d54f" font-size="8" font-weight="600">数据源：ITAD API (用户独立额度)</text>
+
+  <line x1="527" y1="205" x2="560" y2="238" stroke="#a7d54f" stroke-width="1" marker-end="url(#arrG)"/>
+  <line x1="692" y1="205" x2="680" y2="238" stroke="#a7d54f" stroke-width="1" marker-end="url(#arrG)"/>
+  <line x1="825" y1="205" x2="770" y2="238" stroke="#c0a050" stroke-width="1" marker-end="url(#arrA)"/>
+
+  <!-- ===== Bottom: Key differences ===== -->
+  <rect x="30" y="330" width="820" height="170" rx="8" fill="#0e1820" stroke="#3a6ea5" stroke-width="1" opacity="0.9"/>
+  <text x="440" y="350" text-anchor="middle" fill="#66c0f4" font-size="12" font-weight="700">关键差异</text>
+
+  <!-- Diff items -->
+  <g transform="translate(50, 365)">
+    <circle cx="6" cy="6" r="5" fill="#e63946"/>
+    <text x="18" y="10" fill="#c7d5e0" font-size="9" font-weight="600">当前</text>
+    <text x="55" y="10" fill="#8f98a0" font-size="9">ITAD Key 硬编码在代码中（line 15445），所有用户共享同一额度</text>
+    <text x="55" y="24" fill="#8f98a0" font-size="9">仅 9 区价格 · 仅 Steam 商店数据 · 无第三方商店比价 · 无 Bundle 信息</text>
+    <text x="55" y="38" fill="#8f98a0" font-size="9">历史价格使用共享 Key，高并发时易触发 429 限流</text>
+  </g>
+
+  <g transform="translate(50, 415)">
+    <circle cx="6" cy="6" r="5" fill="#a7d54f"/>
+    <text x="18" y="10" fill="#c7d5e0" font-size="9" font-weight="600">增强</text>
+    <text x="55" y="10" fill="#a7d54f" font-size="9">用户独立 ITAD Key（每 5 分钟 1000 次请求额度），不受他人影响</text>
+    <text x="55" y="24" fill="#a7d54f" font-size="9">15+ 区域价格 · 多商店比价（GOG/Fanatical/Humble…）· 活跃 Bundle 展示</text>
+    <text x="55" y="38" fill="#a7d54f" font-size="9">overview/v2 一次调用返回：当前最优价 + 历史最低 + 活跃 Bundle · 缓存 2h</text>
+    <text x="55" y="52" fill="#a7d54f" font-size="9">未配置时自动回退到当前模式（硬编码 Key + AugmentedSteam），体验无损</text>
+  </g>
+</svg>

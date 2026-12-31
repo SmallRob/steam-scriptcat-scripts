@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>徽章首页渐进式升级 · 设计稿 v2（收藏为主 · 交易独立浮窗）</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --cream:#f7f5f0;--card:#fff;--line:#e9e3d6;--line-soft:#f0ece2;
+  --ink:#14171e;--body:#3a4256;--muted:#7c7a72;
+  --primary:#2f6f5e;--accent:#c97b3f;--danger:#b06367;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--cream);color:var(--body);font-family:'Outfit','PingFang SC','Microsoft YaHei',sans-serif;font-size:14.5px;line-height:1.62;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(680px 380px at 12% -6%,rgba(47,111,94,.07),transparent 62%),
+             radial-gradient(620px 360px at 92% 4%,rgba(201,123,63,.06),transparent 60%)}
+.wrap{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:44px 24px 72px}
+h1,h2,h3{font-family:'DM Serif Display','Songti SC',serif;color:var(--ink);font-weight:400;letter-spacing:-.005em}
+h1{font-size:31px;line-height:1.25;margin:0 0 10px}
+h2{font-size:23px;margin:0 0 6px}
+h3{font-size:18px;margin:0 0 4px}
+.lede{font-size:15px;max-width:78ch;margin:0 0 4px}
+.meta{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);margin:0 0 38px}
+section{margin-bottom:50px}
+.sub{color:var(--muted);font-size:13.5px;margin:0 0 18px;max-width:82ch}
+.rule{height:1px;background:var(--line);border:0;margin:0 0 50px}
+.verdict{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:0 2px 8px rgba(0,0,0,.04);margin-bottom:40px}
+.verdict h3{font-family:'Outfit',sans-serif;font-weight:600;font-size:15px;color:var(--primary);margin-bottom:8px}
+.verdict ul{margin:0;padding-left:18px}
+.verdict li{margin-bottom:5px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+.note{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.note h4{font-family:'Outfit',sans-serif;font-size:13.5px;color:var(--ink);margin:0 0 6px;font-weight:600}
+.note p{margin:0;font-size:13px}
+.note ul{margin:6px 0 0;padding-left:18px;font-size:13px}
+.note li{margin-bottom:3px}
+.note.dont{border-left:2px solid var(--danger);padding-left:14px}
+.note.keep{border-left:2px solid var(--primary);padding-left:14px}
+.bench{display:grid;grid-template-columns:150px 1fr 78px;gap:12px;align-items:center;padding:7px 0}
+.bench-label{font-size:13px}
+.bench-track{height:16px;background:var(--line-soft);border-radius:6px;overflow:hidden}
+.bench-fill{height:100%;border-radius:6px;background:var(--primary)}
+.bench-fill.alt{background:var(--accent)}
+.bench-val{font-family:'JetBrains Mono',monospace;font-size:12.5px;text-align:right;color:var(--ink)}
+.bench-note{font-size:12.5px;color:var(--muted);margin:-4px 0 16px 162px}
+.kv{display:grid;grid-template-columns:118px 1fr;column-gap:16px;margin:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px}
+.kv dt{color:var(--muted);border-bottom:1px dashed var(--line);padding:9px 0;font-size:13px}
+.kv dd{margin:0;border-bottom:1px dashed var(--line);padding:9px 0;color:var(--ink);font-size:13.5px}
+.kv dt:last-of-type,.kv dd:last-of-type{border-bottom:none}
+.timeline{list-style:none;padding:0;margin:0;position:relative}
+.timeline::before{content:"";position:absolute;left:8px;top:8px;bottom:8px;width:2px;background:var(--primary);opacity:.3}
+.timeline li{position:relative;padding:0 0 24px 34px}
+.timeline li::before{content:"";position:absolute;left:2px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--cream);border:2px solid var(--primary)}
+.timeline .ph{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:3px}
+.timeline .ph strong{font-size:14.5px;color:var(--ink);font-weight:600}
+.timeline .ph code{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--primary);background:rgba(47,111,94,.09);padding:2px 7px;border-radius:5px}
+.timeline .ph .dur{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--muted);margin-left:auto}
+.timeline p{margin:0 0 4px;font-size:13.5px}
+.timeline .gate{font-size:12.5px;color:var(--muted)}
+.timeline .gate b{color:var(--body);font-weight:600}
+.frame{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 4px 16px -2px rgba(0,0,0,.06)}
+.frame-bar{display:flex;align-items:center;gap:8px;padding:9px 14px;background:#efece4;border-bottom:1px solid var(--line);font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%}
+.frame-cap{font-size:12.5px;color:var(--muted);margin:10px 2px 0}
+.badge-n{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--primary);background:rgba(47,111,94,.09);padding:2px 8px;border-radius:5px;display:inline-block;margin-bottom:8px}
+.sbc{--sbg:#171a21;--sbg2:#1b2838;--sline:rgba(255,255,255,.09);--stx:#d6d7d8;--stx2:#8b98a5;--sac:#66c0f4;--sok:#6cdc84;--sbad:#e96969;--spur:#c792ea;--swarn:#e5c07b;
+  background:var(--sbg);color:var(--stx);font-size:12px;line-height:1.5}
+.sbc *{box-sizing:border-box}
+.sbc .pad{padding:14px 16px}
+.srow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sbtn{background:rgba(255,255,255,.06);border:1px solid var(--sline);color:var(--stx);border-radius:6px;padding:5px 10px;font-size:11.5px;font-family:inherit;cursor:pointer}
+.sbtn.on{background:rgba(102,192,244,.16);border-color:rgba(102,192,244,.5);color:#cfe8ff}
+.sbtn.pri{background:rgba(108,220,132,.16);border-color:rgba(108,220,132,.45);color:#b6f0c4}
+.sbtn.gho{background:transparent}
+.ssel{background:rgba(255,255,255,.05);border:1px solid var(--sline);color:var(--stx);border-radius:6px;padding:5px 8px;font-size:11.5px;font-family:inherit}
+.sinput{flex:1;min-width:110px;background:rgba(255,255,255,.05);border:1px solid var(--sline);color:var(--stx);border-radius:6px;padding:6px 10px;font-size:11.5px;font-family:inherit}
+.sep{width:1px;height:18px;background:var(--sline)}
+.kpirow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.kpi{background:var(--sbg2);border:1px solid var(--sline);border-radius:9px;padding:7px 11px;min-width:82px}
+.kpi .lb{font-size:10px;color:var(--stx2);margin-bottom:2px}
+.kpi .vl{font-size:15px;font-weight:700;color:#fff;font-family:'JetBrains Mono',monospace}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:11px}
+@media(max-width:860px){.grid{grid-template-columns:repeat(2,1fr)}}
+.gcard{background:var(--sbg2);border:1px solid var(--sline);border-radius:10px;overflow:hidden;position:relative}
+.gcard .thumb{height:70px;background:linear-gradient(140deg,#2a475e,#1b2838);display:flex;align-items:center;justify-content:center;position:relative}
+.gcard .thumb .gname{font-size:12px;color:#cfe8ff;font-weight:600}
+.gcard .pill{position:absolute;top:6px;left:6px;font-size:10px;padding:2px 7px;border-radius:999px;font-weight:600;cursor:pointer}
+.pill.miss{background:rgba(233,105,105,.18);color:#f0a0a0;border:1px solid rgba(233,105,105,.4)}
+.pill.sur{background:rgba(108,220,132,.16);color:#a8e8bd;border:1px solid rgba(108,220,132,.4)}
+.pill.done{background:rgba(102,192,244,.16);color:#a8d4f5;border:1px solid rgba(102,192,244,.4)}
+.pill.max{background:rgba(255,255,255,.08);color:var(--stx2);border:1px solid var(--sline)}
+.pill.xp{background:rgba(255,255,255,.07);color:var(--stx2);border:1px solid var(--sline);cursor:default}
+.gcard .price{position:absolute;top:6px;right:6px;font-size:10.5px;font-family:'JetBrains Mono',monospace;color:var(--swarn);background:rgba(0,0,0,.35);border-radius:5px;padding:2px 6px}
+.gcard .body{padding:8px 10px 10px}
+.gcard .nm{font-size:12px;color:#fff;font-weight:600;margin-bottom:3px;display:flex;justify-content:space-between;gap:6px;align-items:center}
+.gcard .nm .dt{font-size:10.5px;color:var(--sac);cursor:pointer;flex-shrink:0}
+.gcard .meta{font-size:11px;color:var(--stx2);display:flex;gap:9px}
+.gcard .bar{height:3px;background:rgba(255,255,255,.1);border-radius:2px;margin-top:6px;overflow:hidden}
+.gcard .bar i{display:block;height:100%;background:var(--sac)}
+.overlay{position:relative;background:rgba(0,0,0,.5);padding:20px 16px}
+.modal{background:var(--sbg);border:1px solid rgba(102,192,244,.22);border-radius:12px;max-width:660px;margin:0 auto;overflow:hidden}
+.modal .mhead{padding:12px 15px;border-bottom:1px solid var(--sline);display:flex;align-items:center;gap:8px}
+.modal .mhead .t{font-size:13.5px;font-weight:700;color:#fff}
+.modal .mhead .x{margin-left:auto;color:var(--stx2);cursor:pointer}
+.mbody{padding:13px 15px}
+.mtabs{display:flex;gap:4px;border-bottom:1px solid var(--sline);padding:0 15px}
+.mtabs .tb{padding:8px 11px;font-size:11.5px;color:var(--stx2);cursor:pointer;border-bottom:2px solid transparent}
+.mtabs .tb.on{color:#fff;border-bottom-color:var(--sac)}
+.tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:12px}
+@media(max-width:860px){.tgrid{grid-template-columns:repeat(2,1fr)}}
+.tkpi{background:var(--sbg2);border:1px solid var(--sline);border-radius:9px;padding:9px 11px}
+.tkpi .lb{font-size:10px;color:var(--stx2);margin-bottom:2px}
+.tkpi .vl{font-size:18px;font-weight:700;color:#fff;font-family:'JetBrains Mono',monospace}
+.tkpi.ok .vl{color:var(--sok)}.tkpi.miss .vl{color:var(--sbad)}.tkpi.money .vl{color:var(--swarn)}
+.msec{margin-bottom:12px}
+.msec h5{font-size:11px;color:var(--stx2);margin:0 0 6px;letter-spacing:.4px;font-weight:600}
+.mrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;font-size:11.5px}
+.mrow .nm2{color:var(--stx)}
+.mrow .tg{font-family:'JetBrains Mono',monospace;font-size:10.5px;padding:1px 6px;border-radius:4px}
+.tg.sur{background:rgba(108,220,132,.16);color:#a8e8bd}
+.tg.miss{background:rgba(233,105,105,.16);color:#f0a0a0}
+.tg.have{background:rgba(255,255,255,.07);color:var(--stx2)}
+.mfoot{border-top:1px solid var(--sline);padding:11px 15px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.mnote{font-size:11px;color:var(--stx2);margin-top:8px;line-height:1.55}
+.warnbox{background:rgba(229,192,123,.1);border:1px solid rgba(229,192,123,.35);border-radius:8px;padding:8px 11px;font-size:11px;color:#e8cf94;margin-bottom:12px}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.chip{font-size:10.5px;font-family:'JetBrains Mono',monospace;border:1px solid var(--line);border-radius:5px;padding:2px 7px;color:var(--body);background:var(--card)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>徽章首页渐进式升级 · 设计稿 v2</h1>
+  <p class="lede">基调改为<b>收藏为主、交易并重</b>：首页几乎不动（收藏用户零学习成本），交易能力放进<b>独立浮窗</b>；
+  分类视图只做<b>入口合并</b>，<b>不删功能</b>。整体原则是「升级直观可交易的能力，而不是砍掉收藏模块」。</p>
+  <p class="meta">steam-badges-card-view · v1.18.1 之后 · 2026-11-19 · 设计稿（数值为示意数据）</p>
+
+  <div class="verdict">
+    <h3>与 v1 稿相比，改了什么</h3>
+    <ul>
+      <li><b>保留总览视图与全部收藏能力</b>：首页 KPI、卡片结构、5 个视图全部保留，不做替换。</li>
+      <li><b>视图只「合并入口」不「砍功能」</b>：5 个平铺按钮收进一个「视图」下拉，功能一项不少，工具栏立刻从 44 个控件降到 ~20 个。</li>
+      <li><b>交易做独立浮窗</b>（与「分析中心」同级的独立 overlay），首页只加一个入口按钮 —— 不抢首页主位。</li>
+      <li><b>卡片结构不动</b>：只把已有的「+N套 / -N张」角标<b>变成可点</b>（点 → 打开交易浮窗并定位该游戏），其余角标原样保留。</li>
+      <li><b>详情浮窗不重做</b>：百科信息全部保留，只在底部加一行动作条（找换卡 / 手动发起）。</li>
+      <li><b>筛选用 optgroup 分组</b>（「类型」/「状态」两段），不删选项、不做组合 —— 渐进式。</li>
+    </ul>
+  </div>
+
+  <hr class="rule">
+
+  <!-- ═══ 设计稿 A：首页 ═══ -->
+  <section>
+    <h2>一、设计稿 A · 首页（收藏主体不动，只加两处入口）</h2>
+    <p class="sub">左：现状。右：改版后。<b>差异只有两处</b>——工具栏的视图按钮收成一个下拉；KPI 行末尾多一个「卡牌交易」入口。</p>
+
+    <div class="two">
+      <div>
+        <span class="badge-n">现状</span>
+        <div class="frame">
+          <div class="frame-bar"><span class="dot" style="background:#e96969"></span><span class="dot" style="background:#e5c07b"></span><span class="dot" style="background:#6cdc84"></span></div>
+          <div class="sbc">
+            <div class="pad" style="padding-bottom:8px">
+              <div class="kpirow">
+                <div class="kpi"><div class="lb">徽章</div><div class="vl">612</div></div>
+                <div class="kpi"><div class="lb">未解锁</div><div class="vl">388</div></div>
+                <div class="kpi"><div class="lb">经验</div><div class="vl">84.2k</div></div>
+                <div class="kpi"><div class="lb">可合卡</div><div class="vl">23</div></div>
+                <div class="kpi"><div class="lb">估值</div><div class="vl">$31.4</div></div>
+              </div>
+            </div>
+            <div class="pad" style="padding-top:6px;padding-bottom:10px;border-bottom:1px solid var(--sline)">
+              <div class="srow" style="margin-bottom:7px">
+                <input class="sinput" placeholder="搜索游戏或徽章名称...">
+                <select class="ssel"><option>默认排序</option></select>
+                <select class="ssel"><option>全部徽章</option></select>
+              </div>
+              <div class="srow">
+                <button class="sbtn">全部卡牌游戏</button><button class="sbtn on">总览</button>
+                <button class="sbtn">汇总</button><button class="sbtn">分组</button><button class="sbtn">活动</button>
+                <span class="sep"></span>
+                <button class="sbtn">加载价格</button><button class="sbtn">原版</button>
+                <span class="sep"></span>
+                <button class="sbtn">分析</button><button class="sbtn">导出</button>
+              </div>
+            </div>
+            <div class="pad">
+              <div class="grid">
+                <div class="gcard"><div class="thumb"><span class="gname">CS2</span><span class="pill xp">Lv.3</span><span class="price">$1.24</span></div>
+                  <div class="body"><div class="nm"><span>Counter-Strike 2</span><span class="dt">详情</span></div><div class="meta"><span>12.4k XP</span><span>3 张可掉落</span></div><div class="bar"><i style="width:62%"></i></div></div></div>
+                <div class="gcard"><div class="thumb"><span class="gname">DOTA 2</span><span class="pill xp">Lv.1</span><span class="price">$0.68</span></div>
+                  <div class="body"><div class="nm"><span>Dota 2</span><span class="dt">详情</span></div><div class="meta"><span>8.1k XP</span></div><div class="bar"><i style="width:100%"></i></div></div></div>
+                <div class="gcard"><div class="thumb"><span class="gname">PUBG</span><span class="pill xp">Lv.5</span><span class="price">$3.10</span></div>
+                  <div class="body"><div class="nm"><span>PUBG</span><span class="dt">详情</span></div><div class="meta"><span>21.7k XP</span></div><div class="bar"><i style="width:45%"></i></div></div></div>
+                <div class="gcard"><div class="thumb"><span class="gname">TF2</span><span class="pill xp">Lv.2</span><span class="price">$0.41</span></div>
+                  <div class="body"><div class="nm"><span>Team Fortress 2</span><span class="dt">详情</span></div><div class="meta"><span>5.2k XP</span></div><div class="bar"><i style="width:88%"></i></div></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="frame-cap">现状：5 个视图按钮平铺 + 2 个下拉 + 4 组操作；卡片 8 个角标但交易信号看不见。</p>
+      </div>
+
+      <div>
+        <span class="badge-n">改版后（渐进）</span>
+        <div class="frame">
+          <div class="frame-bar"><span class="dot" style="background:#e96969"></span><span class="dot" style="background:#e5c07b"></span><span class="dot" style="background:#6cdc84"></span></div>
+          <div class="sbc">
+            <div class="pad" style="padding-bottom:8px">
+              <div class="kpirow">
+                <div class="kpi"><div class="lb">徽章</div><div class="vl">612</div></div>
+                <div class="kpi"><div class="lb">未解锁</div><div class="vl">388</div></div>
+                <div class="kpi"><div class="lb">经验</div><div class="vl">84.2k</div></div>
+                <div class="kpi"><div class="lb">可合卡</div><div class="vl">23</div></div>
+                <div class="kpi"><div class="lb">估值</div><div class="vl">$31.4</div></div>
+                <!-- ★ 新增：交易入口（不占主位，排在 KPI 末尾） -->
+                <div class="kpi" style="border-color:rgba(102,192,244,.45);background:rgba(102,192,244,.12);cursor:pointer">
+                  <div class="lb" style="color:#a8d4f5">卡牌交易</div><div class="vl" style="color:#cfe8ff;font-size:13px">找换卡 →</div></div>
+              </div>
+            </div>
+            <div class="pad" style="padding-top:6px;padding-bottom:10px;border-bottom:1px solid var(--sline)">
+              <div class="srow" style="margin-bottom:7px">
+                <input class="sinput" placeholder="搜索游戏或徽章名称...">
+                <select class="ssel"><option>默认排序</option></select>
+                <select class="ssel"><option>全部徽章</option></select>
+              </div>
+              <div class="srow">
+                <!-- ★ 5 个视图按钮 → 1 个下拉（功能一项不少） -->
+                <select class="ssel" style="border-color:rgba(102,192,244,.4);color:#cfe8ff">
+                  <option>视图：总览</option><option>视图：汇总</option><option>视图：全部卡牌游戏</option>
+                  <option>视图：分组（旧版）</option><option>视图：活动</option>
+                </select>
+                <span class="sep"></span>
+                <button class="sbtn">加载价格</button><button class="sbtn">原版</button>
+                <span class="sep"></span>
+                <button class="sbtn pri">卡牌交易</button>
+                <span class="sep"></span>
+                <button class="sbtn">分析</button><button class="sbtn">导出</button>
+              </div>
+            </div>
+            <div class="pad">
+              <div class="grid">
+                <div class="gcard"><div class="thumb"><span class="gname">CS2</span>
+                    <!-- ★ 交易角标：沿用已有的 +N套/-N张，改为可点 -->
+                    <span class="pill miss" title="缺 3 张 · 点击查看可换的卡">缺 3 张</span>
+                    <span class="pill xp">Lv.3</span><span class="price">$1.24</span></div>
+                  <div class="body"><div class="nm"><span>Counter-Strike 2</span><span class="dt">详情</span></div><div class="meta"><span>12.4k XP</span><span>3 张可掉落</span></div><div class="bar"><i style="width:62%"></i></div></div></div>
+                <div class="gcard"><div class="thumb"><span class="gname">DOTA 2</span>
+                    <span class="pill sur" title="溢出 1 套 · 点击查看可换的卡">溢出 1 套</span>
+                    <span class="pill xp">Lv.1</span><span class="price">$0.68</span></div>
+                  <div class="body"><div class="nm"><span>Dota 2</span><span class="dt">详情</span></div><div class="meta"><span>8.1k XP</span></div><div class="bar"><i style="width:100%"></i></div></div></div>
+                <div class="gcard"><div class="thumb"><span class="gname">PUBG</span>
+                    <span class="pill miss" title="缺 5 张 · 点击查看可换的卡">缺 5 张</span>
+                    <span class="pill xp">Lv.5</span><span class="price">$3.10</span></div>
+                  <div class="body"><div class="nm"><span>PUBG</span><span class="dt">详情</span></div><div class="meta"><span>21.7k XP</span></div><div class="bar"><i style="width:45%"></i></div></div></div>
+                <div class="gcard"><div class="thumb"><span class="gname">TF2</span>
+                    <span class="pill xp">Lv.2</span><span class="price">$0.41</span></div>
+                  <div class="body"><div class="nm"><span>Team Fortress 2</span><span class="dt">详情</span></div><div class="meta"><span>5.2k XP</span></div><div class="bar"><i style="width:88%"></i></div></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="frame-cap">改版后：KPI 与卡片结构原样；视图收成一个下拉；新增「卡牌交易」入口；交易角标可点。</p>
+      </div>
+    </div>
+
+    <div class="two" style="margin-top:20px">
+      <div class="note keep">
+        <h4>保留（收藏用户零感知）</h4>
+        <ul>
+          <li>首页 KPI 五项一个不删</li>
+          <li>卡片结构、8 个角标、进度条、详情按钮全部原样</li>
+          <li>5 个视图一个不少（只是入口位置变了）</li>
+          <li>排序 12 项、筛选 13 项一个不删（筛选按类型/状态分组）</li>
+          <li>「原版」回退 Steam 原生页的出口保留</li>
+        </ul>
+      </div>
+      <div class="note dont">
+        <h4>本轮不做（避免大改）</h4>
+        <ul>
+          <li>不删「分组」旧版视图（先合并入口，再观察是否有人用）</li>
+          <li>不把交易 KPI 塞进首页（放交易浮窗里）</li>
+          <li>不重做卡片版式（只把交易角标变成可点）</li>
+          <li>不重做详情浮窗（只加底部动作条）</li>
+          <li>不做筛选的组合筛选（仍是单选，只是分组显示）</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ═══ 设计稿 B：交易浮窗 ═══ -->
+  <section>
+    <h2>二、设计稿 B · 新增「卡牌交易」独立浮窗</h2>
+    <p class="sub">与「分析中心」同级的独立 overlay。交易用户进这一层；收藏用户完全不用打开它。四个区块各司其职，交易 KPI 全部集中在这里（不污染首页）。</p>
+
+    <div class="frame">
+      <div class="frame-bar"><span class="dot" style="background:#e96969"></span><span class="dot" style="background:#e5c07b"></span><span class="dot" style="background:#6cdc84"></span><span style="margin-left:6px">点击「卡牌交易」按钮后弹出</span></div>
+      <div class="sbc">
+        <div class="overlay">
+          <div class="modal">
+            <div class="mhead"><span class="t">卡牌交易</span><span class="x">✕</span></div>
+            <div class="mtabs">
+              <span class="tb">我的卡牌</span><span class="tb on">找换卡</span><span class="tb">对手池</span><span class="tb">报价记录</span>
+            </div>
+            <div class="mbody">
+              <div class="tgrid">
+                <div class="tkpi ok"><div class="lb">可换出的卡</div><div class="vl">12<small style="font-size:10px;color:var(--stx2)"> 种</small></div></div>
+                <div class="tkpi"><div class="lb">能补齐的徽章</div><div class="vl">5<small style="font-size:10px;color:var(--stx2)"> 枚</small></div></div>
+                <div class="tkpi miss"><div class="lb">缺口</div><div class="vl">23<small style="font-size:10px;color:var(--stx2)"> 张</small></div></div>
+                <div class="tkpi money"><div class="lb">可变现</div><div class="vl">$4.82</div></div>
+              </div>
+              <div class="msec">
+                <h5>我的卡牌 · 按交易状态分组</h5>
+                <div class="mrow"><span class="nm2">Counter-Strike 2</span><span class="tg miss">缺 3 张</span><span class="tg sur">可换出 +2 套</span><span class="tg have">$1.24</span></div>
+                <div class="mrow"><span class="nm2">Dota 2</span><span class="tg sur">溢出 1 套</span><span class="tg have">已集齐</span><span class="tg have">$0.68</span></div>
+                <div class="mrow"><span class="nm2">PUBG</span><span class="tg miss">缺 5 张</span><span class="tg sur">可换出 +4 套</span><span class="tg have">$3.10</span></div>
+                <div class="mrow"><span class="nm2">Team Fortress 2</span><span class="tg have">已满级</span><span class="tg have">$0.41</span></div>
+              </div>
+              <div class="msec">
+                <h5>可 1:1 互补的好友</h5>
+                <div class="mrow"><span class="nm2">SteamFriend_A</span><span class="tg sur">可配 1 对</span><span class="tg have">他缺 AK-47 · 你缺 AWP</span></div>
+                <div class="mrow"><span class="nm2">SteamFriend_B</span><span class="tg sur">可配 2 对</span><span class="tg have">我给 2 张 · 我得 2 张</span></div>
+                <div class="mnote">扫描好友公开库存 · 1.5s/人 · 可中止 · 对方库存私密会如实标注</div>
+              </div>
+              <div class="warnbox">
+                ⚠ 对手池（ASF 公开 bot）默认关闭。与超大库存 bot 交易<b>可能被 Steam 临时封禁</b>；
+                匹配本身安全，实际发起交易受影响。只生成报价链接，不会自动发送。
+              </div>
+            </div>
+            <div class="mfoot">
+              <button class="sbtn pri">找换卡</button>
+              <button class="sbtn">手动发起</button>
+              <button class="sbtn">扫描我的库存</button>
+              <span style="font-size:11px;color:var(--stx2);margin-left:auto">SSA：只生成报价链接，绝不自动发送</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="frame-cap">交易浮窗：默认停在「找换卡」，<b>只有加载失败（没扫描库存 / 上次匹配出错）才回落「我的卡牌」</b>；4 个交易 KPI + 我的卡牌 + 好友互补结果 + 对手池风险提示集中于此。</p>
+
+    <div class="two" style="margin-top:20px">
+      <div class="note">
+        <h4>为什么是独立浮窗而不是首页视图</h4>
+        <ul>
+          <li>首页主体是<b>收藏浏览</b>（612 枚徽章的进度感），交易是<b>任务流</b>（扫库存→匹配→报价），两种心智模型不该混在同一页。</li>
+          <li>独立浮窗 = <b>可关闭、可跳过</b>：收藏用户完全不受影响，零学习成本。</li>
+          <li>与既有「分析中心」浮窗同构，交互一致，不新增模式。</li>
+          <li>交易 KPI 只在这里出现，首页的收藏 KPI 保持干净。</li>
+        </ul>
+      </div>
+      <div class="note">
+        <h4>浮窗内部四个区块</h4>
+        <ul>
+          <li><b>我的卡牌</b>：按交易状态分组（缺卡 / 溢出 / 已满级），一眼看到「哪些能换、哪些缺」。</li>
+          <li><b>找换卡</b>：好友互补结果 + 扫描状态 + 可中止。</li>
+          <li><b>对手池</b>：默认关，带封禁风险提示，达成验收线才保留。</li>
+          <li><b>报价记录</b>：已生成的报价链接（本地），方便复用与回溯。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ═══ 设计稿 C：详情浮窗 ═══ -->
+  <section>
+    <h2>三、设计稿 C · 详情浮窗只加一条动作条</h2>
+    <p class="sub">不重做。百科信息全部保留（勋章类型 / 已合成 / 经验 / 掉落 / 价格），只在底部加一行动作条，把交易入口从「好友榜」搬到用户真正在看卡牌的地方。</p>
+
+    <div class="frame">
+      <div class="frame-bar"><span class="dot" style="background:#e96969"></span><span class="dot" style="background:#e5c07b"></span><span class="dot" style="background:#6cdc84"></span><span style="margin-left:6px">卡片上的「详情」按钮</span></div>
+      <div class="sbc">
+        <div class="overlay">
+          <div class="modal" style="max-width:560px">
+            <div class="mhead"><span class="t">Counter-Strike 2 · 游戏勋章 · 普通</span><span class="x">✕</span></div>
+            <div class="mbody">
+              <div class="tgrid" style="grid-template-columns:repeat(4,1fr)">
+                <div class="tkpi"><div class="lb">已合成</div><div class="vl">3<small style="font-size:10px;color:var(--stx2)">/5</small></div></div>
+                <div class="tkpi"><div class="lb">总经验</div><div class="vl">12.4k</div></div>
+                <div class="tkpi"><div class="lb">待掉落</div><div class="vl">3</div></div>
+                <div class="tkpi money"><div class="lb">全套总卡价</div><div class="vl">$1.24</div></div>
+              </div>
+              <div class="msec">
+                <h5>卡牌（保留原样）</h5>
+                <div class="mrow"><span class="nm2">AK-47 | Vulcan</span><span class="tg sur">我多 1 张</span><span class="tg have">$0.41</span></div>
+                <div class="mrow"><span class="nm2">AWP | Asiimov</span><span class="tg miss">我缺 3 张</span><span class="tg have">$0.68</span></div>
+                <div class="mrow"><span class="nm2">M4A4 | Howl</span><span class="tg have">仅 1 张</span><span class="tg have">$0.15</span></div>
+              </div>
+            </div>
+            <!-- ★ 唯一新增：底部动作条 -->
+            <div class="mfoot">
+              <button class="sbtn pri">找换卡</button>
+              <button class="sbtn">手动发起</button>
+              <span style="font-size:11px;color:var(--stx2);margin-left:auto">缺口 3 张 · 可换出 1 张</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="frame-cap">详情浮窗：百科信息一行不减，底部多一条动作条（找换卡 / 手动发起 + 缺口摘要）。</p>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ═══ 控件账 ═══ -->
+  <section>
+    <h2>四、控件账：功能一项没删，只是入口合并</h2>
+    <p class="sub">这是「渐进式」的关键——<b>能力不减</b>，只是把 5 个平铺视图按钮收进 1 个下拉、交易能力移进独立浮窗。</p>
+    <div class="two">
+      <div>
+        <span class="badge-n">现状</span>
+        <div class="bench"><span class="bench-label">工具栏可见控件</span><div class="bench-track"><div class="bench-fill" style="width:100%"></div></div><span class="bench-val">~44</span></div>
+        <div class="bench"><span class="bench-label">首页可见 KPI</span><div class="bench-track"><div class="bench-fill" style="width:62%"></div></div><span class="bench-val">8</span></div>
+        <div class="bench"><span class="bench-label">交易入口</span><div class="bench-track"><div class="bench-fill" style="width:12%"></div></div><span class="bench-val">1</span></div>
+        <div class="bench"><span class="bench-label">卡片浮层元素</span><div class="bench-track"><div class="bench-fill" style="width:100%"></div></div><span class="bench-val">8</span></div>
+      </div>
+      <div>
+        <span class="badge-n">改版后</span>
+        <div class="bench"><span class="bench-label">工具栏可见控件</span><div class="bench-track"><div class="bench-fill alt" style="width:45%"></div></div><span class="bench-val">~20</span></div>
+        <div class="bench"><span class="bench-label">首页可见 KPI</span><div class="bench-track"><div class="bench-fill alt" style="width:70%"></div></div><span class="bench-val">9</span></div>
+        <div class="bench"><span class="bench-label">交易入口</span><div class="bench-track"><div class="bench-fill alt" style="width:30%"></div></div><span class="bench-val">3</span></div>
+        <div class="bench"><span class="bench-label">卡片浮层元素</span><div class="bench-track"><div class="bench-fill alt" style="width:100%"></div></div><span class="bench-val">8</span></div>
+      </div>
+    </div>
+    <p class="bench-note">卡片浮层元素不变（收藏信息优先），交易信号只是「其中两个变成可点」；首页 KPI 多的是那个「卡牌交易 →」入口。</p>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ═══ 规划 ═══ -->
+  <section>
+    <h2>五、开发规划（阶段 0 已完成）</h2>
+    <ol class="timeline">
+      <li>
+        <div class="ph"><strong>阶段 0 · 价格与价值口径统一</strong><code>已完成 v1.18.1</code><span class="dur">1 天</span></div>
+        <p>新增纯函数 <code>sbcMarketSummary</code>（+ <code>sbcMedian</code> / <code>sbcAvgNoMax</code>）作为唯一派生点；修正 netIncome 口径（改用「忽略最高价均价」，此前高估）；卡片角标 / 详情浮窗 / 分析面板两个 tab 的表头与 tooltip 全部标注口径；价值角标声明与价格无关。</p>
+        <p class="gate"><b>门禁</b>：114 全绿；变异 11/11 变红（含「生产端绕过统一派生」「口径文案回退」）；<b>验收</b>：两处数值零差异，用户可从标签判断每个数字是什么口径。</p>
+      </li>
+      <li>
+        <div class="ph"><strong>阶段 1 · 分类视图入口合并</strong><code>工具栏</code><span class="dur">0.5 天</span></div>
+        <p>5 个视图按钮收进一个「视图」下拉（当前视图显示为按钮文本）；筛选下拉用 optgroup 分「类型 / 状态」两段；排序不动。功能一项不删。</p>
+        <p class="gate"><b>门禁</b>：工具栏可见控件数断言（≤ 22）；视图选项集合断言（5 项齐全）；<b>验收</b>：任何旧视图仍可达。</p>
+      </li>
+      <li>
+        <div class="ph"><strong>阶段 2 · 卡牌交易浮窗</strong><code>新增浮窗</code><span class="dur">~2 天</span></div>
+        <p>新增「卡牌交易」独立 overlay（与分析中心同级）：4 个交易 KPI + 我的卡牌（按状态分组）+ 找换卡结果 + 对手池（默认关）+ 报价记录；首页加一个入口按钮、工具栏加一个按钮。</p>
+        <p class="gate"><b>门禁</b>：交易 KPI 纯函数单测（未扫描库存显示「—」不显示 0）；浮窗可开关、不阻塞首页；<b>验收</b>：浮窗内可完成「扫描 → 匹配 → 生成报价」全链路。</p>
+      </li>
+      <li>
+        <div class="ph"><strong>阶段 3 · 交易角标可点 + 详情动作条</strong><code>直观升级</code><span class="dur">~1 天</span></div>
+        <p>卡片上已有的「+N套 / -N张」角标改为可点（打开交易浮窗并定位该游戏）；详情浮窗底部加动作条（找换卡 / 手动发起 + 缺口摘要），百科信息不动。</p>
+        <p class="gate"><b>门禁</b>：角标点击 → 浮窗定位到对应游戏的断言；<b>验收</b>：收藏用户界面零变化，交易用户两步可达。</p>
+      </li>
+      <li>
+        <div class="ph"><strong>阶段 4 · 对手池验收</strong><code>实验 · 可砍</code><span class="dur">0.5 天</span></div>
+        <p>实机跑一轮：命中率是否 ≥ 好友模式的 3 倍、扫 50 个 bot 是否 ≤ 3 分钟且 0 次 429。<b>不达标就关开关下线</b>（模块已在 v1.18.0 落地，默认关闭，不影响其它功能）。</p>
+        <p class="gate"><b>验收</b>：达标则保留并写进 README；不达标则删除模块与入口，只保留「手动发起 + 好友匹配」。</p>
+      </li>
+    </ol>
+    <div class="two" style="margin-top:24px">
+      <div class="note keep">
+        <h4>每阶段的通用门禁</h4>
+        <ul>
+          <li><code>node --test test/*.test.js</code> 全绿才提交。</li>
+          <li>新增守卫必须做变异验证（注入违规确认变红）。</li>
+          <li>版本号与提交一一对应，README/UPDATE 同步。</li>
+          <li>每阶段都可单独回滚（不与其他阶段耦合）。</li>
+        </ul>
+      </div>
+      <div class="note dont">
+        <h4>明确不做</h4>
+        <ul>
+          <li>不改分析面板 8 个 tab 的内部实现。</li>
+          <li>不做筛选的组合筛选（仍是单选）。</li>
+          <li>不重做卡片版式与详情浮窗的信息结构。</li>
+          <li>不删任何现有视图与选项（只合并入口）。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <section>
+    <h2>六、待你拍板（改版后仍然成立的两点）</h2>
+    <div class="note" style="margin-top:0">
+      <ul>
+        <li><b>「分组」旧版视图</b>：本稿按「先合并入口、观察使用」保留在视图下拉里。若你觉得它已无人用，下一版直接下线（只影响视图下拉里的一项）。</li>
+        <li><b>交易浮窗的默认页签</b>：默认停在「我的卡牌」（看状态）还是「找换卡」（看匹配结果）？前者对收藏用户更友好，后者对交易用户更直接。</li>
+      </ul>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

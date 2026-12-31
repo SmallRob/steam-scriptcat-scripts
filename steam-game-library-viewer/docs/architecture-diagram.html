@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SGLV Steam 游戏库展示 · 架构图</title>
+<style>
+  :root {
+    --bg-0: #0b1020;
+    --bg-1: #11172d;
+    --bg-2: #161d36;
+    --bg-3: #1c2541;
+    --line: #2a365a;
+    --line-soft: #1f2a4a;
+    --text-0: #e8ecf8;
+    --text-1: #b8c1de;
+    --text-2: #8a94b6;
+    --text-3: #5b6588;
+    --accent: #6ea8ff;
+    --accent-2: #9b8cff;
+    --accent-3: #5fd6c2;
+    --ui: #5b8bff;
+    --biz: #c98bff;
+    --data: #5fd6c2;
+    --ext: #ffb86b;
+    --infra: #ff8fb3;
+    --module: #ffd166;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background:
+      radial-gradient(1200px 800px at 10% -10%, rgba(110,168,255,0.10), transparent 60%),
+      radial-gradient(1000px 700px at 110% 10%, rgba(155,140,255,0.10), transparent 60%),
+      var(--bg-0);
+    color: var(--text-0);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei",
+      "Segoe UI", "Helvetica Neue", "Source Han Sans CN", system-ui, sans-serif;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 32px 28px 56px;
+  }
+
+  header.page {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+  }
+  .page-title h1 {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    margin: 0 0 6px 0;
+    background: linear-gradient(90deg, #8ab4ff 0%, #c5b3ff 50%, #7be0d0 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .page-title p {
+    margin: 0;
+    color: var(--text-2);
+    font-size: 13px;
+    letter-spacing: 0.4px;
+  }
+  .meta {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--bg-1);
+    color: var(--text-1);
+    font-size: 12px;
+    letter-spacing: 0.3px;
+  }
+  .chip .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 20px;
+    margin: 18px 0 22px;
+    padding: 12px 16px;
+    border: 1px solid var(--line-soft);
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0)) , var(--bg-1);
+    border-radius: 12px;
+  }
+  .legend .item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--text-1);
+  }
+  .legend .swatch {
+    width: 14px; height: 14px;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18);
+  }
+
+  .layers {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .layer {
+    position: relative;
+    border: 1px solid var(--line-soft);
+    background:
+      linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0)) ,
+      var(--bg-1);
+    border-radius: 14px;
+    padding: 14px 16px 18px;
+  }
+  .layer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 12px;
+  }
+  .layer-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-0);
+    letter-spacing: 0.4px;
+  }
+  .layer-title .num {
+    width: 22px; height: 22px;
+    border-radius: 6px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+    background: var(--bg-3);
+    color: var(--text-0);
+    border: 1px solid var(--line);
+  }
+  .layer-tag {
+    font-size: 11.5px;
+    color: var(--text-2);
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--bg-2);
+    border: 1px solid var(--line-soft);
+  }
+
+  .node-grid {
+    display: grid;
+    gap: 10px;
+  }
+  .node-grid.cols-6 { grid-template-columns: repeat(6, 1fr); }
+  .node-grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
+  .node-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+  .node-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .node-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 1100px) {
+    .node-grid.cols-6, .node-grid.cols-5 { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 980px) {
+    .node-grid.cols-6, .node-grid.cols-5, .node-grid.cols-4, .node-grid.cols-3 { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 620px) {
+    .node-grid.cols-6, .node-grid.cols-5, .node-grid.cols-4, .node-grid.cols-3, .node-grid.cols-2 { grid-template-columns: 1fr; }
+  }
+
+  .node {
+    position: relative;
+    border: 1px solid var(--line-soft);
+    background: var(--bg-2);
+    border-radius: 10px;
+    padding: 10px 12px;
+    transition: transform .15s ease, border-color .15s ease, background .15s ease;
+    cursor: default;
+  }
+  .node:hover {
+    transform: translateY(-1px);
+    border-color: var(--accent);
+    background: var(--bg-3);
+  }
+  .node .name {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-0);
+  }
+  .node .badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 16px; height: 16px;
+    border-radius: 4px;
+    background: var(--bg-3);
+    color: var(--text-1);
+    font-size: 10px;
+    font-weight: 700;
+    border: 1px solid var(--line);
+  }
+  .node .desc {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--text-2);
+    line-height: 1.55;
+  }
+  .node .meta-row {
+    margin-top: 8px;
+    display: flex; flex-wrap: wrap; gap: 6px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--bg-3);
+    color: var(--text-1);
+    border: 1px solid var(--line-soft);
+  }
+  .pill.proto { color: #cfe2ff; border-color: rgba(110,168,255,0.35); background: rgba(110,168,255,0.10); }
+  .pill.tech { color: #b8f0e6; border-color: rgba(95,214,194,0.35); background: rgba(95,214,194,0.10); }
+  .pill.ver { color: #ffd9b3; border-color: rgba(255,184,107,0.35); background: rgba(255,184,107,0.10); }
+
+  .layer.ui .node { border-color: rgba(91,139,255,0.35); }
+  .layer.ui .name { color: #cfe0ff; }
+  .layer.biz .node { border-color: rgba(201,139,255,0.35); }
+  .layer.biz .name { color: #ead6ff; }
+  .layer.data .node { border-color: rgba(95,214,194,0.35); }
+  .layer.data .name { color: #bdf3e8; }
+  .layer.ext .node { border-color: rgba(255,184,107,0.35); }
+  .layer.ext .name { color: #ffe2bd; }
+  .layer.infra .node { border-color: rgba(255,143,179,0.35); }
+  .layer.infra .name { color: #ffd0dd; }
+  .layer.module .node { border-color: rgba(255,209,102,0.35); }
+  .layer.module .name { color: #ffe9b0; }
+
+  .connectors {
+    position: relative;
+    height: 56px;
+    margin: -2px 0;
+  }
+  .connectors svg {
+    position: absolute;
+    inset: 0;
+    width: 100%; height: 100%;
+    overflow: visible;
+  }
+  .conn {
+    fill: none;
+    stroke: rgba(180, 195, 230, 0.35);
+    stroke-width: 1.4;
+    stroke-dasharray: 3 4;
+  }
+  .conn.emph {
+    stroke: rgba(110, 168, 255, 0.55);
+    stroke-dasharray: none;
+  }
+  .conn-label {
+    fill: var(--text-1);
+    font-size: 10.5px;
+    font-weight: 500;
+    paint-order: stroke;
+    stroke: var(--bg-0);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+  .conn-label-bg {
+    fill: var(--bg-1);
+    stroke: var(--line-soft);
+    stroke-width: 1;
+  }
+
+  .protocol-panel {
+    margin-top: 28px;
+    border: 1px solid var(--line-soft);
+    background: var(--bg-1);
+    border-radius: 12px;
+    padding: 16px 18px 18px;
+  }
+  .protocol-panel h3 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    color: var(--text-0);
+    letter-spacing: 0.3px;
+  }
+  .protocol-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px 14px;
+  }
+  @media (max-width: 860px) { .protocol-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px) { .protocol-grid { grid-template-columns: 1fr; } }
+  .protocol-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--bg-2);
+    border: 1px solid var(--line-soft);
+    font-size: 12px;
+  }
+  .protocol-item .from-to {
+    color: var(--text-1);
+  }
+  .protocol-item .proto-tag {
+    font-size: 10.5px;
+    color: #cfe2ff;
+    border: 1px solid rgba(110,168,255,0.35);
+    background: rgba(110,168,255,0.10);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  .data-flow-panel {
+    margin-top: 28px;
+    border: 1px solid var(--line-soft);
+    background: var(--bg-1);
+    border-radius: 12px;
+    padding: 16px 18px 18px;
+  }
+  .data-flow-panel h3 {
+    margin: 0 0 14px;
+    font-size: 14px;
+    color: var(--text-0);
+    letter-spacing: 0.3px;
+  }
+  .flow-steps {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+  }
+  @media (max-width: 980px) { .flow-steps { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 620px) { .flow-steps { grid-template-columns: 1fr; } }
+  .flow-step {
+    position: relative;
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--bg-2);
+    border: 1px solid var(--line-soft);
+    text-align: center;
+  }
+  .flow-step .step-num {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+    background: linear-gradient(135deg, var(--ui), var(--biz));
+    color: #fff;
+    margin-bottom: 8px;
+  }
+  .flow-step .step-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-0);
+    margin-bottom: 4px;
+  }
+  .flow-step .step-desc {
+    font-size: 11px;
+    color: var(--text-2);
+    line-height: 1.5;
+  }
+  .flow-arrow {
+    position: absolute;
+    right: -12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-3);
+    font-size: 14px;
+    z-index: 1;
+  }
+  .flow-step:last-child .flow-arrow { display: none; }
+
+  details.mermaid-source {
+    margin-top: 28px;
+    border: 1px solid var(--line-soft);
+    background: var(--bg-1);
+    border-radius: 12px;
+    padding: 0 18px;
+  }
+  details.mermaid-source > summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 14px 0;
+    font-size: 14px;
+    color: var(--text-0);
+    display: flex; align-items: center; gap: 8px;
+  }
+  details.mermaid-source > summary::before {
+    content: "\25B8";
+    color: var(--text-2);
+    transition: transform .15s ease;
+  }
+  details.mermaid-source[open] > summary::before { transform: rotate(90deg); }
+  details.mermaid-source pre {
+    margin: 0 0 16px 0;
+    background: var(--bg-2);
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    padding: 14px 16px;
+    color: var(--text-1);
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    overflow: auto;
+    max-height: 480px;
+  }
+
+  footer.page {
+    margin-top: 28px;
+    color: var(--text-3);
+    font-size: 12px;
+    text-align: right;
+  }
+
+  a:focus-visible, .node:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+
+    <header class="page">
+      <div class="page-title">
+        <h1>SGLV Steam 游戏库展示 · 架构图</h1>
+        <p>五层分层视图 · 自上而下展示界面层 → 业务逻辑层 → 数据获取层 → 外部服务层 → 基础设施层</p>
+      </div>
+      <div class="meta">
+        <span class="chip"><span class="dot"></span>Tampermonkey · GM API</span>
+        <span class="chip"><span class="dot" style="background:#9b8cff;box-shadow:0 0 8px #9b8cff"></span>JavaScript ES6+ · IIFE 模块</span>
+        <span class="chip"><span class="dot" style="background:#5fd6c2;box-shadow:0 0 8px #5fd6c2"></span>IndexedDB · GM_setValue · 内存缓存</span>
+        <span class="chip"><span class="dot" style="background:#ffb86b;box-shadow:0 0 8px #ffb86b"></span>Steam API · 外部数据源</span>
+      </div>
+    </header>
+
+    <div class="legend" aria-label="图例">
+      <div class="item"><span class="swatch" style="background:#5b8bff"></span>界面层 UI Layer</div>
+      <div class="item"><span class="swatch" style="background:#c98bff"></span>业务逻辑层 Business Logic</div>
+      <div class="item"><span class="swatch" style="background:#5fd6c2"></span>数据获取层 Data Access</div>
+      <div class="item"><span class="swatch" style="background:#ffb86b"></span>外部服务层 External Services</div>
+      <div class="item"><span class="swatch" style="background:#ff8fb3"></span>基础设施层 Infrastructure</div>
+      <div class="item"><span class="swatch" style="background:#ffd166"></span>可插拔模块 Modules</div>
+    </div>
+
+    <main class="layers" id="layers">
+
+      <!-- ======== 1. 界面层 ======== -->
+      <section class="layer ui" id="layer-1">
+        <div class="layer-head">
+          <div class="layer-title">
+            <span class="num">1</span> 界面层 · UI Layer
+          </div>
+          <div class="layer-tag">Steam 页面注入 · DOM 操作 · CSS3 动画</div>
+        </div>
+        <div class="node-grid cols-5">
+          <div class="node">
+            <div class="name"><span class="badge">G</span>游戏橱窗</div>
+            <div class="desc">游戏库存展示,三种视图模式(卡片/横版封面/列表),搜索排序筛选,KPI 统计卡。</div>
+            <div class="meta-row">
+              <span class="pill tech">SVG 图标</span>
+              <span class="pill tech">分页</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">S</span>统计仪表</div>
+            <div class="desc">游玩时间趋势、数量分布、热力图、时长甜甜圈图、Sparkline 迷你趋势线。</div>
+            <div class="meta-row">
+              <span class="pill tech">Canvas</span>
+              <span class="pill tech">图表</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">T</span>入库趋势</div>
+            <div class="desc">按年/月统计入库数量趋势,折线图展示游戏库增长历史。</div>
+            <div class="meta-row">
+              <span class="pill tech">趋势图</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">P</span>游玩数据</div>
+            <div class="desc">游玩时长排行、最近游玩、游戏详情、时长分布统计。</div>
+            <div class="meta-row">
+              <span class="pill tech">排行</span>
+              <span class="pill tech">详情</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">A</span>我的成就</div>
+            <div class="desc">自定义成就系统,6大分类32项,稀有度分级,成就点数等级,炫彩 SVG 图标。</div>
+            <div class="meta-row">
+              <span class="pill tech">SVG</span>
+              <span class="pill tech">等级</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">C</span>云存档</div>
+            <div class="desc">Steam 云存档数据分析,存档大小分布,增量变更追踪,后台静默更新。</div>
+            <div class="meta-row">
+              <span class="pill tech">增量 diff</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">W</span>愿望单</div>
+            <div class="desc">Steam 愿望单管理,三阶段渐进加载,价格折扣信息,分类筛选。</div>
+            <div class="meta-row">
+              <span class="pill tech">渐进加载</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">F</span>游戏收藏浮窗</div>
+            <div class="desc">供应商分类、绝版收藏、PS会免、Epic赠送、锁区游戏、年度大作、DLC 收藏。</div>
+            <div class="meta-row">
+              <span class="pill tech">拖拽</span>
+              <span class="pill tech">浮窗</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">U</span>个人侧边栏</div>
+            <div class="desc">概览/洞察/社交/勋章/设置,个人信息面板侧滑栏。</div>
+            <div class="meta-row">
+              <span class="pill tech">侧滑</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">N</span>导航栏入口</div>
+            <div class="desc">Steam 页面注入游戏库按钮,触发模态面板初始化,Toast 通知系统。</div>
+            <div class="meta-row">
+              <span class="pill tech">DOM 注入</span>
+              <span class="pill tech">Toast</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="connectors" aria-hidden="true">
+        <svg viewBox="0 0 1000 56" preserveAspectRatio="none">
+          <path class="conn emph" d="M500,0 L500,28 L500,56" />
+          <g>
+            <rect class="conn-label-bg" x="430" y="20" width="240" height="18" rx="4"/>
+            <text class="conn-label" x="440" y="33">桥接接口 (ctx) · 事件驱动 · DOM 事件</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- ======== 2. 业务逻辑层 ======== -->
+      <section class="layer biz" id="layer-2">
+        <div class="layer-head">
+          <div class="layer-title">
+            <span class="num">2</span> 业务逻辑层 · Business Logic
+          </div>
+          <div class="layer-tag">主脚本 (v2.9.50) · 数据计算 · 缓存策略 · 多语言</div>
+        </div>
+        <div class="node-grid cols-4">
+          <div class="node">
+            <div class="name"><span class="badge">M</span>主脚本引擎</div>
+            <div class="desc">steam-game-library-viewer-2.9.50.user.js,18910 行,IIFE 宿主,桥接所有模块。</div>
+            <div class="meta-row">
+              <span class="pill ver">v2.9.50</span>
+              <span class="pill tech">IIFE</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">K</span>KPI 统计引擎</div>
+            <div class="desc">游戏数量/时长/价格统计,Sparkline 趋势线,热力图数据计算。</div>
+            <div class="meta-row">
+              <span class="pill tech">统计</span>
+              <span class="pill tech">聚合</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">E</span>成就系统</div>
+            <div class="desc">6大分类32项成就判定,稀有度计算,点数等级系统,解锁时间记录。</div>
+            <div class="meta-row">
+              <span class="pill tech">规则引擎</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">I</span>洞察分析</div>
+            <div class="desc">游玩习惯分析,游戏价值评估,入库模式识别,个性化建议生成。</div>
+            <div class="meta-row">
+              <span class="pill tech">分析</span>
+              <span class="pill tech">建议</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">L</span>i18n 多语言</div>
+            <div class="desc">中英文双语支持,T 对象存储翻译键,根据 Steam 页面语言自动切换。</div>
+            <div class="meta-row">
+              <span class="pill tech">中/EN</span>
+              <span class="pill tech">自动检测</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">X</span>XSS 防护</div>
+            <div class="desc">escHtml 全局转义函数,所有 innerHTML 拼接外部数据时强制调用,输入验证清理。</div>
+            <div class="meta-row">
+              <span class="pill tech">HTML 转义</span>
+              <span class="pill tech">安全</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">D</span>游戏数据库</div>
+            <div class="desc">GAME_DB 供应商-系列-游戏库,DELISTED_DB 绝版数据,seriesDb 系列分类。</div>
+            <div class="meta-row">
+              <span class="pill tech">@resource</span>
+              <span class="pill tech">JSON</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">R</span>渲染引擎</div>
+            <div class="desc">DOM 构建与更新,rAF 分片渲染(24卡/帧),搜索防抖(200ms),渐进式更新。</div>
+            <div class="meta-row">
+              <span class="pill tech">rAF 分片</span>
+              <span class="pill tech">防抖</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="connectors" aria-hidden="true">
+        <svg viewBox="0 0 1000 56" preserveAspectRatio="none">
+          <path class="conn emph" d="M500,0 L500,28 L500,56" />
+          <g>
+            <rect class="conn-label-bg" x="410" y="20" width="280" height="18" rx="4"/>
+            <text class="conn-label" x="420" y="33">GM_xmlhttpRequest · 并发池 · 两阶段抓取</text>
+          </g>
+          <path class="conn" d="M150,0 C150,28 150,28 150,56" />
+          <path class="conn" d="M850,0 C850,28 850,28 850,56" />
+        </svg>
+      </div>
+
+      <!-- ======== 3. 数据获取层 ======== -->
+      <section class="layer data" id="layer-3">
+        <div class="layer-head">
+          <div class="layer-title">
+            <span class="num">3</span> 数据获取层 · Data Access
+          </div>
+          <div class="layer-tag">SGLVCore (v1.0.3) · 并发控制 · 智能重试 · 持久化计算缓存</div>
+        </div>
+        <div class="node-grid cols-4">
+          <div class="node">
+            <div class="name"><span class="badge">F</span>fetchGameList</div>
+            <div class="desc">通过 IPlayerService 获取用户游戏列表,支持增量更新与全量刷新。</div>
+            <div class="meta-row">
+              <span class="pill proto">REST JSON</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">D</span>fetchGameDetail</div>
+            <div class="desc">游戏详情抓取,两阶段批量(twoPhaseFetch):快速阶段+仔细阶段,429 降并发。</div>
+            <div class="meta-row">
+              <span class="pill proto">REST</span>
+              <span class="pill tech">两阶段</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">P</span>PCC 持久化缓存</div>
+            <div class="desc">PersistentComputeCache:IDB+内存镜像+输入签名+schema 版本,支持预热。</div>
+            <div class="meta-row">
+              <span class="pill tech">IDB</span>
+              <span class="pill tech">签名</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">C</span>concurrentPool</div>
+            <div class="desc">智能并发池,429 自动降并发+指数退避,可配置并发数,节流进度回调。</div>
+            <div class="meta-row">
+              <span class="pill tech">429 退避</span>
+              <span class="pill tech">节流</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">N</span>gmFetch 封装</div>
+            <div class="desc">GM_xmlhttpRequest 统一封装:gmFetchJson/gmFetchText,自动重试,超时处理。</div>
+            <div class="meta-row">
+              <span class="pill proto">GM API</span>
+              <span class="pill tech">重试</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">B</span>负缓存</div>
+            <div class="desc">negCache 负结果缓存(30min TTL),避免重复请求已知不存在的资源。</div>
+            <div class="meta-row">
+              <span class="pill tech">30min TTL</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">H</span>coverChain</div>
+            <div class="desc">封面三级降级:内存缓存→持久化缓存→CDN 链(Akamai→Cloudflare)→API→SVG。</div>
+            <div class="meta-row">
+              <span class="pill tech">三级降级</span>
+              <span class="pill tech">LRU</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">S</span>StageProgress</div>
+            <div class="desc">多阶段进度条 UI,makeThrottledProgress 节流(800ms),避免频繁 DOM 更新。</div>
+            <div class="meta-row">
+              <span class="pill tech">800ms 节流</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="connectors" aria-hidden="true">
+        <svg viewBox="0 0 1000 56" preserveAspectRatio="none">
+          <path class="conn emph" d="M300,0 L300,28 L300,56" />
+          <path class="conn emph" d="M500,0 L500,28 L500,56" />
+          <path class="conn emph" d="M700,0 L700,28 L700,56" />
+          <g>
+            <rect class="conn-label-bg" x="200" y="20" width="120" height="18" rx="4"/>
+            <text class="conn-label" x="210" y="33">Steam API</text>
+          </g>
+          <g>
+            <rect class="conn-label-bg" x="430" y="20" width="140" height="18" rx="4"/>
+            <text class="conn-label" x="440" y="33">页面抓取 (HTML)</text>
+          </g>
+          <g>
+            <rect class="conn-label-bg" x="630" y="20" width="140" height="18" rx="4"/>
+            <text class="conn-label" x="640" y="33">外部 API (JSON)</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- ======== 4. 外部服务层 ======== -->
+      <section class="layer ext" id="layer-4">
+        <div class="layer-head">
+          <div class="layer-title">
+            <span class="num">4</span> 外部服务层 · External Services
+          </div>
+          <div class="layer-tag">Steam 官方 API · 第三方数据源 · CDN</div>
+        </div>
+        <div class="node-grid cols-5">
+          <div class="node">
+            <div class="name"><span class="badge">I</span>IPlayerService</div>
+            <div class="desc">Steam 玩家服务 API,获取游戏列表、游玩时间、最近活动。</div>
+            <div class="meta-row">
+              <span class="pill proto">api.steampowered.com</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">U</span>ISteamUser</div>
+            <div class="desc">Steam 用户 API,获取用户资料、好友列表、个人资料信息。</div>
+            <div class="meta-row">
+              <span class="pill proto">api.steampowered.com</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">B</span>IStoreBrowse</div>
+            <div class="desc">Steam 商店浏览 API,获取游戏详情、价格、标签、评测数据。</div>
+            <div class="meta-row">
+              <span class="pill proto">store.steampowered.com</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">R</span>Barter.vg</div>
+            <div class="desc">游戏交易数据源,获取游戏捆绑信息、DLC 关联、Bundle 数据库。</div>
+            <div class="meta-row">
+              <span class="pill proto">bartervg.com</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">T</span>steam-tracker</div>
+            <div class="desc">Steam 游戏追踪,绝版/下架游戏状态监控,区域锁信息。</div>
+            <div class="meta-row">
+              <span class="pill proto">steam-tracker.com</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">G</span>gamestatus.info</div>
+            <div class="desc">游戏状态信息源,DRM 状态、在线服务状态、游戏存续信息。</div>
+            <div class="meta-row">
+              <span class="pill proto">gamestatus.info</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">D</span>IsThereAnyDeal</div>
+            <div class="desc">比价数据源,历史最低价、当前折扣、愿望单价格提醒。</div>
+            <div class="meta-row">
+              <span class="pill proto">api.isthereanydeal.com</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">S</span>CheapShark</div>
+            <div class="desc">游戏比价 API,多平台价格对比、商店列表、Deal 信息。</div>
+            <div class="meta-row">
+              <span class="pill proto">api.cheapshark.com</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">P</span>PlayStation</div>
+            <div class="desc">PS Plus 会免游戏数据源,PS 独占中文名获取,store.playstation.com。</div>
+            <div class="meta-row">
+              <span class="pill proto">playstation.com</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">E</span>Epic / CDN</div>
+            <div class="desc">Epic 赠送名单(keylol.com),封面 CDN 链(Akamai/Cloudflare/jsdelivr)。</div>
+            <div class="meta-row">
+              <span class="pill proto">多 CDN</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="connectors" aria-hidden="true">
+        <svg viewBox="0 0 1000 56" preserveAspectRatio="none">
+          <path class="conn emph" d="M350,0 L350,28 L350,56" />
+          <path class="conn emph" d="M650,0 L650,28 L650,56" />
+          <g>
+            <rect class="conn-label-bg" x="270" y="20" width="180" height="18" rx="4"/>
+            <text class="conn-label" x="280" y="33">IndexedDB · GM_setValue</text>
+          </g>
+          <g>
+            <rect class="conn-label-bg" x="580" y="20" width="160" height="18" rx="4"/>
+            <text class="conn-label" x="590" y="33">内存缓存 · LRU 淘汰</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- ======== 5. 基础设施层 ======== -->
+      <section class="layer infra" id="layer-5">
+        <div class="layer-head">
+          <div class="layer-title">
+            <span class="num">5</span> 基础设施层 · Infrastructure
+          </div>
+          <div class="layer-tag">SGLVCore · IndexedDB · GM Storage · 三级缓存</div>
+        </div>
+        <div class="node-grid cols-4">
+          <div class="node">
+            <div class="name"><span class="badge">I</span>IndexedDB KV</div>
+            <div class="desc">sglv_kv 数据库,内存镜像+异步写,容量无 5MB 限制,替代 GM_setValue 大对象。</div>
+            <div class="meta-row">
+              <span class="pill tech">IDB</span>
+              <span class="pill tech">内存镜像</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">G</span>GM Storage</div>
+            <div class="desc">GM_setValue/GM_getValue 存储,配置信息、临时状态、小体积持久化数据。</div>
+            <div class="meta-row">
+              <span class="pill tech">5MB 限制</span>
+              <span class="pill tech">同步</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">M</span>内存缓存</div>
+            <div class="desc">运行时内存缓存,跨视图共享,LRU 淘汰策略,最快访问速度。</div>
+            <div class="meta-row">
+              <span class="pill tech">LRU</span>
+              <span class="pill tech">会话级</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">N</span>NS 命名空间</div>
+            <div class="desc">统一 key 前缀 "sglv_",nsKey() 拼接工具,便于重命名/拆分/合并。</div>
+            <div class="meta-row">
+              <span class="pill tech">sglv_</span>
+              <span class="pill tech">nsKey()</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">V</span>缓存版本控制</div>
+            <div class="desc">CACHE_VERSION schema 版本号,ensureCacheVersions 自动升级,防止旧缓存污染。</div>
+            <div class="meta-row">
+              <span class="pill tech">schema 版本</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">X</span>PCC 预热</div>
+            <div class="desc">PersistentComputeCache 启动预热,hydrate 同步加载 IDB→内存,减少首次计算延迟。</div>
+            <div class="meta-row">
+              <span class="pill tech">hydrate</span>
+              <span class="pill tech">预热</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">E</span>错误边界</div>
+            <div class="desc">渐进式破坏设计,API 内部 try/catch 兜底,任何一步失败不影响宿主运行。</div>
+            <div class="meta-row">
+              <span class="pill tech">try/catch</span>
+              <span class="pill tech">noop 兜底</span>
+            </div>
+          </div>
+          <div class="node">
+            <div class="name"><span class="badge">W</span>Web Workers</div>
+            <div class="desc">离线程计算支持,大批量数据处理不阻塞主线程,渐进式更新 UI。</div>
+            <div class="meta-row">
+              <span class="pill tech">离线程</span>
+              <span class="pill tech">非阻塞</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ======== 可插拔模块 ======== -->
+    <section class="layer module" id="layer-modules" style="margin-top: 18px;">
+      <div class="layer-head">
+        <div class="layer-title">
+          <span class="num">M</span> 可插拔模块 · Modules (@require)
+        </div>
+        <div class="layer-tag">SGLV Suite 模块化架构 · IIFE 暴露 · 桥接注入</div>
+      </div>
+      <div class="node-grid cols-5">
+        <div class="node">
+          <div class="name"><span class="badge">1</span>sglv-core.lib.js</div>
+          <div class="desc">核心基础设施工具集:IDB/负缓存/进度条/并发池/两阶段抓取/GM 封装/PCC。</div>
+          <div class="meta-row">
+            <span class="pill ver">v1.0.3</span>
+            <span class="pill tech">SGLVCore</span>
+          </div>
+        </div>
+        <div class="node">
+          <div class="name"><span class="badge">2</span>sglv-shared-css.lib.js</div>
+          <div class="desc">共享 CSS 样式库:面板/页头/标签栏/KPI 卡片/滚动条/覆盖层,GM_addStyle 注入。</div>
+          <div class="meta-row">
+            <span class="pill ver">v1.1.3</span>
+            <span class="pill tech">SGLVSharedCSS</span>
+          </div>
+        </div>
+        <div class="node">
+          <div class="name"><span class="badge">3</span>sglv-game-collection.lib.js</div>
+          <div class="desc">游戏收藏模块:供应商分类/绝版/PS会免/Epic赠送/锁区/年度大作/DLC 收藏。</div>
+          <div class="meta-row">
+            <span class="pill ver">v1.9.6</span>
+            <span class="pill tech">SGLVCollection</span>
+          </div>
+        </div>
+        <div class="node">
+          <div class="name"><span class="badge">4</span>sglv-cover-fallback.lib.js</div>
+          <div class="desc">封面三级降级库:内存→持久化→CDN 链(Akamai→Cloudflare)→API→SVG 占位。</div>
+          <div class="meta-row">
+            <span class="pill ver">v1.0.0</span>
+            <span class="pill tech">SGLVCoverFallback</span>
+          </div>
+        </div>
+        <div class="node">
+          <div class="name"><span class="badge">5</span>sglv-cloud-save.lib.js</div>
+          <div class="desc">云存档模块:全局云存档列表抓取/HTML 解析/增量 diff/单 App 文件列表。</div>
+          <div class="meta-row">
+            <span class="pill ver">v1.1.0</span>
+            <span class="pill tech">SGLVCloudSave</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======== 数据流 ======== -->
+    <section class="data-flow-panel">
+      <h3>核心数据流 (Core Data Flow)</h3>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-num">1</div>
+          <div class="step-title">用户交互</div>
+          <div class="step-desc">Steam 页面点击游戏库按钮,DOM 注入触发模态面板初始化</div>
+          <span class="flow-arrow">&rarr;</span>
+        </div>
+        <div class="flow-step">
+          <div class="step-num">2</div>
+          <div class="step-title">缓存检查</div>
+          <div class="step-desc">三级缓存查询:内存→IDB→GM_setValue,PCC 预热数据优先</div>
+          <span class="flow-arrow">&rarr;</span>
+        </div>
+        <div class="flow-step">
+          <div class="step-num">3</div>
+          <div class="step-title">数据获取</div>
+          <div class="step-desc">concurrentPool 并发抓取,twoPhaseFetch 两阶段,429 自动退避</div>
+          <span class="flow-arrow">&rarr;</span>
+        </div>
+        <div class="flow-step">
+          <div class="step-num">4</div>
+          <div class="step-title">计算处理</div>
+          <div class="step-desc">统计聚合/成就判定/洞察分析,PCC 持久化计算结果</div>
+          <span class="flow-arrow">&rarr;</span>
+        </div>
+        <div class="flow-step">
+          <div class="step-num">5</div>
+          <div class="step-title">UI 渲染</div>
+          <div class="step-desc">rAF 分片渲染,渐进式更新,StageProgress 进度反馈</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======== 协议矩阵 ======== -->
+    <section class="protocol-panel" aria-label="协议矩阵">
+      <h3>层间交互矩阵 (Interaction Matrix)</h3>
+      <div class="protocol-grid">
+        <div class="protocol-item">
+          <span class="from-to">UI → 业务逻辑</span>
+          <span class="proto-tag">桥接接口 · DOM 事件</span>
+        </div>
+        <div class="protocol-item">
+          <span class="from-to">业务逻辑 → 数据获取</span>
+          <span class="proto-tag">SGLVCore API</span>
+        </div>
+        <div class="protocol-item">
+          <span class="from-to">数据获取 → Steam API</span>
+          <span class="proto-tag">GM_xmlhttpRequest</span>
+        </div>
+        <div class="protocol-item">
+          <span class="from-to">数据获取 → 外部源</span>
+          <span class="proto-tag">GM_xmlhttpRequest</span>
+        </div>
+        <div class="protocol-item">
+          <span class="from-to">数据获取 → 缓存</span>
+          <span class="proto-tag">IDB · GM_setValue</span>
+        </div>
+        <div class="protocol-item">
+          <span class="from-to">模块间通信</span>
+          <span class="proto-tag">window 全局 · init(ctx)</span>
+        </div>
+        <div class="protocol-item">
+          <span class="from-to">UI → 模块</span>
+          <span class="proto-tag">桥接接口 (Host)</span>
+        </div>
+        <div class="protocol-item">
+          <span class="from-to">缓存层级</span>
+          <span class="proto-tag">内存 → IDB → GM</span>
+        </div>
+        <div class="protocol-item">
+          <span class="from-to">封面降级链</span>
+          <span class="proto-tag">缓存 → CDN → API → SVG</span>
+        </div>
+        <div class="protocol-item">
+          <span class="from-to">并发控制</span>
+          <span class="proto-tag">429 退避 · 指数退避</span>
+        </div>
+        <div class="protocol-item">
+          <span class="from-to">进度反馈</span>
+          <span class="proto-tag">StageProgress · 800ms 节流</span>
+        </div>
+        <div class="protocol-item">
+          <span class="from-to">安全防护</span>
+          <span class="proto-tag">escHtml · 输入验证</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======== Mermaid 源码 ======== -->
+    <details class="mermaid-source">
+      <summary>查看等效 Mermaid 源码 (供复用)</summary>
+<pre><code class="language-mermaid">flowchart TB
+  %% ===== 1. 界面层 =====
+  subgraph L1["界面层 · UI Layer"]
+    direction LR
+    NAV["导航栏入口&lt;br/&gt;DOM 注入"]
+    GAME["游戏橱窗&lt;br/&gt;卡片/封面/列表"]
+    STAT["统计仪表&lt;br/&gt;图表/热力图"]
+    TREND["入库趋势&lt;br/&gt;折线图"]
+    PLAY["游玩数据&lt;br/&gt;排行/详情"]
+    ACHV["我的成就&lt;br/&gt;6类32项"]
+    CLOUD["云存档&lt;br/&gt;增量 diff"]
+    WISH["愿望单&lt;br/&gt;三阶段加载"]
+    COLL["游戏收藏浮窗&lt;br/&gt;7大分类"]
+    SIDE["个人侧边栏&lt;br/&gt;概览/设置"]
+  end
+
+  %% ===== 2. 业务逻辑层 =====
+  subgraph L2["业务逻辑层 · Business Logic"]
+    direction LR
+    MAIN["主脚本引擎&lt;br/&gt;v2.9.50"]
+    KPI["KPI 统计引擎"]
+    ACHV_E["成就系统"]
+    INSIGHT["洞察分析"]
+    I18N["i18n 多语言"]
+    XSS["XSS 防护"]
+    DB["游戏数据库"]
+    RENDER["渲染引擎&lt;br/&gt;rAF 分片"]
+  end
+
+  %% ===== 3. 数据获取层 =====
+  subgraph L3["数据获取层 · Data Access"]
+    direction LR
+    FETCH_L["fetchGameList"]
+    FETCH_D["fetchGameDetail"]
+    PCC["PCC 持久化缓存"]
+    POOL["concurrentPool"]
+    GM["gmFetch 封装"]
+    NEG["负缓存"]
+    COVER["coverChain"]
+    STAGE["StageProgress"]
+  end
+
+  %% ===== 4. 外部服务层 =====
+  subgraph L4["外部服务层 · External Services"]
+    direction LR
+    IPL["IPlayerService"]
+    ISU["ISteamUser"]
+    ISB["IStoreBrowse"]
+    BARTER["Barter.vg"]
+    TRACKER["steam-tracker"]
+    STATUS["gamestatus.info"]
+    ITAD["IsThereAnyDeal"]
+    SHARK["CheapShark"]
+    PS["PlayStation"]
+    EPIC["Epic / CDN"]
+  end
+
+  %% ===== 5. 基础设施层 =====
+  subgraph L5["基础设施层 · Infrastructure"]
+    direction LR
+    IDB["IndexedDB KV"]
+    GM_S["GM Storage"]
+    MEM["内存缓存"]
+    NS["NS 命名空间"]
+    VER["缓存版本控制"]
+    PCC_W["PCC 预热"]
+    ERR["错误边界"]
+    WORKER["Web Workers"]
+  end
+
+  %% ===== 模块 =====
+  subgraph LM["可插拔模块 · Modules"]
+    direction LR
+    CORE_LIB["sglv-core&lt;br/&gt;v1.0.3"]
+    CSS_LIB["shared-css&lt;br/&gt;v1.1.3"]
+    COLL_LIB["game-collection&lt;br/&gt;v1.9.6"]
+    COVER_LIB["cover-fallback&lt;br/&gt;v1.0.0"]
+    CLOUD_LIB["cloud-save&lt;br/&gt;v1.1.0"]
+  end
+
+  %% === UI → 业务逻辑 ===
+  NAV --> MAIN
+  GAME --> MAIN
+  STAT --> KPI
+  ACHV --> ACHV_E
+  CLOUD --> CLOUD_LIB
+  COLL --> COLL_LIB
+
+  %% === 业务逻辑 → 数据获取 ===
+  MAIN --> FETCH_L
+  MAIN --> FETCH_D
+  KPI --> PCC
+  RENDER --> STAGE
+
+  %% === 数据获取 → 外部 ===
+  FETCH_L --> IPL
+  FETCH_D --> IPL
+  FETCH_D --> ISU
+  FETCH_D --> ISB
+  COLL_LIB --> BARTER
+  COLL_LIB --> TRACKER
+  COLL_LIB --> STATUS
+  COLL_LIB --> ITAD
+  COLL_LIB --> SHARK
+  COLL_LIB --> PS
+  COLL_LIB --> EPIC
+
+  %% === 数据获取 → 基础设施 ===
+  FETCH_L --> IDB
+  FETCH_D --> IDB
+  PCC --> IDB
+  GM --> GM_S
+  COVER --> MEM
+  NEG --> MEM
+
+  %% === 模块依赖 ===
+  MAIN -.@require.-&gt; CORE_LIB
+  MAIN -.@require.-&gt; CSS_LIB
+  MAIN -.@require.-&gt; COLL_LIB
+  MAIN -.@require.-&gt; COVER_LIB
+  MAIN -.@require.-&gt; CLOUD_LIB
+  COLL_LIB -.依赖.-&gt; CORE_LIB
+  CLOUD_LIB -.依赖.-&gt; CORE_LIB
+
+  classDef ui fill:#1a2a55,stroke:#5b8bff,color:#cfe0ff
+  classDef biz fill:#2a1d4a,stroke:#c98bff,color:#ead6ff
+  classDef data fill:#10302c,stroke:#5fd6c2,color:#bdf3e8
+  classDef ext fill:#3a2a14,stroke:#ffb86b,color:#ffe2bd
+  classDef infra fill:#3a1d2a,stroke:#ff8fb3,color:#ffd0dd
+  classDef module fill:#3a3114,stroke:#ffd166,color:#ffe9b0
+  class NAV,GAME,STAT,TREND,PLAY,ACHV,CLOUD,WISH,COLL,SIDE ui
+  class MAIN,KPI,ACHV_E,INSIGHT,I18N,XSS,DB,RENDER biz
+  class FETCH_L,FETCH_D,PCC,POOL,GM,NEG,COVER,STAGE data
+  class IPL,ISU,ISB,BARTER,TRACKER,STATUS,ITAD,SHARK,PS,EPIC ext
+  class IDB,GM_S,MEM,NS,VER,PCC_W,ERR,WORKER infra
+  class CORE_LIB,CSS_LIB,COLL_LIB,COVER_LIB,CLOUD_LIB module
+</code></pre>
+    </details>
+
+    <footer class="page">
+      SGLV Steam 游戏库展示 · Architecture Overview · v2.9.50 · 纯 CSS · 五层分层视图
+    </footer>
+
+  </div>
+</body>
+</html>

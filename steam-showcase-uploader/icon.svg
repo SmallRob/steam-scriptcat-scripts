@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="ssu-title ssu-desc">
+  <title id="ssu-title">Steam 展柜上传器</title>
+  <desc id="ssu-desc">Steam 深蓝底色上立着一只蓝色描边的展柜画框，框内是带太阳与山峦的风景缩略图；右上角绿色圆形徽章内有向上箭头，底部五格槽位表示批量上传展柜素材。</desc>
+  <defs>
+    <radialGradient id="ssu-bg" cx="38%" cy="30%" r="86%">
+      <stop offset="0" stop-color="#2a475e"/>
+      <stop offset=".55" stop-color="#1b2838"/>
+      <stop offset="1" stop-color="#0b1420"/>
+    </radialGradient>
+    <linearGradient id="ssu-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".16"/>
+      <stop offset=".46" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ssu-frame" x1="9" y1="13" x2="55" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#a4dcfb"/>
+      <stop offset=".48" stop-color="#66c0f4"/>
+      <stop offset="1" stop-color="#2c76a9"/>
+    </linearGradient>
+    <linearGradient id="ssu-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#123b5c"/>
+      <stop offset=".55" stop-color="#1d6a9b"/>
+      <stop offset="1" stop-color="#42aed2"/>
+    </linearGradient>
+    <linearGradient id="ssu-hill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d84a5"/>
+      <stop offset="1" stop-color="#123348"/>
+    </linearGradient>
+    <radialGradient id="ssu-sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff7dc"/>
+      <stop offset=".5" stop-color="#ffd980" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#ffb84d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ssu-badge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c4ec63"/>
+      <stop offset=".48" stop-color="#8ccb1c"/>
+      <stop offset="1" stop-color="#4d8b12"/>
+    </linearGradient>
+    <filter id="ssu-shadow" x="-40%" y="-40%" width="180%" height="200%">
+      <feDropShadow dx="0" dy="2" stdDeviation="1.8" flood-color="#050c15" flood-opacity=".55"/>
+    </filter>
+    <clipPath id="ssu-canvas">
+      <rect x="13" y="17" width="38" height="29" rx="2"/>
+    </clipPath>
+  </defs>
+
+  <!-- Steam 深蓝圆角底 -->
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="url(#ssu-bg)"/>
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="url(#ssu-sheen)"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="13.5" fill="none" stroke="#8db2c9" stroke-opacity=".3"/>
+  <path d="M7 22C18 7 42 4 57 15" fill="none" stroke="#ffffff" stroke-opacity=".07" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- 展柜画框 -->
+  <rect x="9.5" y="13.5" width="45" height="36" rx="4" fill="#0e1c2b" stroke="url(#ssu-frame)" stroke-width="2" filter="url(#ssu-shadow)"/>
+  <g clip-path="url(#ssu-canvas)">
+    <rect x="13" y="17" width="38" height="29" fill="url(#ssu-sky)"/>
+    <circle cx="25.5" cy="25" r="6.6" fill="url(#ssu-sun)"/>
+    <circle cx="25.5" cy="25" r="2.9" fill="#fff3cf" opacity=".92"/>
+    <path d="M13 41.5L24 30.5L31.5 37.5L39 29.5L51 43V46H13Z" fill="url(#ssu-hill)"/>
+    <path d="M13 44L22 38.5L30 44L38 37.5L51 46H13Z" fill="#0d2437" opacity=".88"/>
+    <path d="M13 17h38v3.4h-38z" fill="#ffffff" opacity=".07"/>
+    <path d="M13 46L31 17h7L20 46z" fill="#ffffff" opacity=".06"/>
+  </g>
+  <rect x="13" y="17" width="38" height="29" rx="2" fill="none" stroke="#cfe9fb" stroke-opacity=".25"/>
+  <path d="M11.5 47.5h41" stroke="#ffffff" stroke-opacity=".1" stroke-width="1" stroke-linecap="round"/>
+
+  <!-- 上传徽章：向上箭头 + 托盘线 -->
+  <circle cx="48" cy="14" r="10.6" fill="#0b1420" opacity=".4" filter="url(#ssu-shadow)"/>
+  <circle cx="47.5" cy="13.5" r="9.6" fill="url(#ssu-badge)" stroke="#e0f7a8" stroke-opacity=".9" stroke-width="1.2"/>
+  <path d="M47.5 9v8.4M44.2 13.2l3.3-3.5 3.3 3.5" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M44 18.8h7" stroke="#ffffff" stroke-opacity=".9" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M44.5 9.8a5.6 5.6 0 0 1 4.4-1.7" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/>
+
+  <!-- 底部五格展柜槽位（前两格已上传） -->
+  <g>
+    <rect x="11" y="53" width="7" height="4" rx="2" fill="#66c0f4"/>
+    <rect x="20" y="53" width="7" height="4" rx="2" fill="#66c0f4" opacity=".7"/>
+    <rect x="29" y="53" width="7" height="4" rx="2" fill="#8db2c9" opacity=".28"/>
+    <rect x="38" y="53" width="7" height="4" rx="2" fill="#8db2c9" opacity=".28"/>
+    <rect x="47" y="53" width="7" height="4" rx="2" fill="#8db2c9" opacity=".28"/>
+  </g>
+</svg>

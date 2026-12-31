@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="bg" cx="70%" cy="6%" r="104%">
+      <stop offset="0" stop-color="#4d84bd"/>
+      <stop offset="34%" stop-color="#2c5786"/>
+      <stop offset="70%" stop-color="#183352"/>
+      <stop offset="100%" stop-color="#0e1e34"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="74%" cy="4%" r="54%">
+      <stop offset="0" stop-color="#8fe0ff" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#8fe0ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cool2" cx="8%" cy="92%" r="56%">
+      <stop offset="0" stop-color="#2f79c8" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#2f79c8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="card" x1="14" y1="13" x2="48" y2="49" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4d9dd2"/>
+      <stop offset="55%" stop-color="#215a83"/>
+      <stop offset="100%" stop-color="#123249"/>
+    </linearGradient>
+    <linearGradient id="heart" x1="38" y1="38" x2="55" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffb4cd"/>
+      <stop offset="55%" stop-color="#ff5d8f"/>
+      <stop offset="100%" stop-color="#d92d60"/>
+    </linearGradient>
+    <filter id="soft" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="2.1"/>
+    </filter>
+    <filter id="bloom" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="4.4"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="64" height="64" rx="12" fill="#0e1e34"/>
+  <rect x="0" y="0" width="64" height="64" rx="12" fill="url(#bg)"/>
+  <rect x="0" y="0" width="64" height="64" rx="12" fill="url(#cool2)"/>
+  <rect x="0" y="0" width="64" height="64" rx="12" fill="url(#glow)"/>
+
+  <g fill="#eaf6ff" opacity="0.6">
+    <circle cx="9" cy="10" r="0.9"/>
+    <circle cx="18.6" cy="6" r="0.55"/>
+    <circle cx="27" cy="11" r="0.5"/>
+    <circle cx="57" cy="30" r="0.7"/>
+    <circle cx="6.4" cy="26" r="0.5"/>
+    <circle cx="12" cy="41" r="0.45"/>
+    <circle cx="58" cy="47" r="0.5"/>
+    <circle cx="22" cy="16" r="0.4"/>
+    <circle cx="44" cy="6.4" r="0.45"/>
+  </g>
+
+  <ellipse cx="30" cy="32" rx="19" ry="19" fill="#06101f" opacity="0.55" filter="url(#bloom)"/>
+  <g transform="rotate(-8 30 31)">
+    <rect x="12.5" y="12" width="35" height="36" rx="5.5" fill="url(#card)" stroke="#8fe0ff" stroke-opacity="0.9" stroke-width="1.5"/>
+    <rect x="12.5" y="12" width="35" height="36" rx="5.5" fill="none" stroke="#eaf9ff" stroke-opacity="0.35" stroke-width="0.7"/>
+    <rect x="18.6" y="21" width="22.5" height="2.5" rx="1.25" fill="#d6f1ff" opacity="0.75"/>
+    <rect x="18.6" y="26.8" width="14.5" height="2.3" rx="1.15" fill="#d6f1ff" opacity="0.5"/>
+    <rect x="18.6" y="33.4" width="26" height="10.4" rx="2.6" fill="#4693c6" stroke="#b8ecff" stroke-opacity="0.6" stroke-width="0.8"/>
+    <path d="M28.6 36.1 v4.9 l4.6 -2.45 Z" fill="#f2fcff" opacity="0.95"/>
+  </g>
+
+  <path d="M46 38.4 C42.2 34.6 36.4 36.2 36.4 41.8 C36.4 47 42.2 52 46 54.6 C49.8 52 55.6 47 55.6 41.8 C55.6 36.2 49.8 34.6 46 38.4 Z"
+        fill="#ff5d8f" opacity="0.6" filter="url(#bloom)"/>
+  <path d="M46 38.4 C42.2 34.6 36.4 36.2 36.4 41.8 C36.4 47 42.2 52 46 54.6 C49.8 52 55.6 47 55.6 41.8 C55.6 36.2 49.8 34.6 46 38.4 Z"
+        fill="url(#heart)"/>
+  <path d="M46 38.4 C42.2 34.6 36.4 36.2 36.4 41.8 C36.4 47 42.2 52 46 54.6 C49.8 52 55.6 47 55.6 41.8 C55.6 36.2 49.8 34.6 46 38.4 Z"
+        fill="none" stroke="#fff2f7" stroke-opacity="0.6" stroke-width="0.8"/>
+  <path d="M40.6 41.6 C41.6 39.6 43.4 39 45 39.6" fill="none" stroke="#ffe4ec" stroke-width="1.3" stroke-linecap="round" opacity="0.85"/>
+
+  <path d="M52 3.6 l1.75 5.2 5.2 1.75 -5.2 1.75 -1.75 5.2 -1.75 -5.2 -5.2 -1.75 5.2 -1.75 Z"
+        fill="#ffc247" opacity="0.7" filter="url(#soft)"/>
+  <path d="M52 3.6 l1.75 5.2 5.2 1.75 -5.2 1.75 -1.75 5.2 -1.75 -5.2 -5.2 -1.75 5.2 -1.75 Z"
+        fill="#ffd479"/>
+  <path d="M25.6 33.4 l0.55 1.6 1.6 0.55 -1.6 0.55 -0.55 1.6 -0.55 -1.6 -1.6 -0.55 1.6 -0.55 Z"
+        fill="#ffe7ae" opacity="0.7"/>
+
+  <rect x="0.6" y="0.6" width="62.8" height="62.8" rx="11.6" fill="none"
+        stroke="#8fe0ff" stroke-opacity="0.32" stroke-width="1.2"/>
+</svg>

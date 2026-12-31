@@ -1,0 +1,110 @@
+{
+  "schema": "sglv-ptw-host-contract@1",
+  "apiVersion": 1,
+  "generatedAt": "2026-10-13",
+  "baseline": "steam-game-library-viewer-2.20.0.user.js",
+  "note": "PTW_HOST 契约 v1 快照。成员变更须显式更新本文件并提升 apiVersion。",
+
+  "layers": {
+    "hostIIFE": { "range": "1-8238", "note": "SGLV_API 声明于 :8238，框架层能力全部在此层" },
+    "panelClosure": { "range": "8239-9526", "note": "主面板渲染闭包，含 CollectionHost" },
+    "sgisClosure": { "range": "19432-28687", "note": "SGIS 侧边栏闭包，四大数据维度取数函数全在此层" }
+  },
+
+  "dataAccess": [
+    { "member": "getOwnedGames", "type": "function", "owner": "hostIIFE", "line": 5633, "status": "ready", "note": "state.ownedGames 只读" },
+    { "member": "getActiveSteamId", "type": "function", "owner": "hostIIFE", "line": 8036, "status": "ready" },
+    { "member": "isGameOwnedByMe", "type": "function", "owner": "hostIIFE", "line": 8043, "status": "ready" },
+    { "member": "getShowFamilyShared", "type": "function", "owner": "hostIIFE", "line": 7400, "status": "ready" },
+    { "member": "getPlaytimeSnapshot", "type": "function", "owner": "hostIIFE", "line": 15265, "status": "ready", "note": "ptSnapLoad()" },
+    { "member": "applySnapshotToGames", "type": "function", "owner": "hostIIFE", "line": 15285, "status": "ready" },
+    { "member": "getAcquiredMap", "type": "function", "owner": "hostIIFE", "line": 15343, "status": "ready", "note": "ptGetAcquiredMap(force)" },
+    { "member": "refreshPlaytime", "type": "function", "owner": "hostIIFE", "line": 15298, "status": "ready", "note": "ptRefreshPlaytime(force)" },
+    { "member": "getFamilyInfo", "type": "function", "owner": "hostIIFE", "line": 8796, "status": "ready", "note": "fetchFamilyInfo()" },
+
+    { "member": "getGlobalAchievements", "type": "function", "owner": "sgisClosure", "line": 23945, "status": "needExport", "note": "fetchGlobalAchievements(appId)，需 SGLV_API 补挂" },
+    { "member": "getPlayerAchievements", "type": "function", "owner": "sgisClosure", "line": 23920, "status": "needExport", "note": "fetchPlayerAchievements(appId)" },
+    { "member": "getReviews", "type": "function", "owner": "sgisClosure", "line": 28007, "status": "needExport", "note": "fetchReviews(appId)" },
+    { "member": "getReviewSummary", "type": "function", "owner": "sgisClosure", "line": 21439, "status": "needExport", "note": "fetchReviewSummary" },
+    { "member": "getAppDetailsExtra", "type": "function", "owner": "sgisClosure", "line": 23446, "status": "needExport", "note": "fetchAppDetailsExtra(appId)" },
+    { "member": "getBadgeValueScores", "type": "function", "owner": "sgisClosure", "line": 20153, "status": "needExport", "note": "computeBadgeValueScores(badges, markets)" },
+    { "member": "getMultiRegionPrices", "type": "function", "owner": "sgisClosure", "line": 20371, "status": "needExport", "note": "fetchMultiRegionPrices" },
+    { "member": "getHistoryPrices", "type": "function", "owner": "sgisClosure", "line": 23637, "status": "needExport", "note": "fetchHistoryPrices(ITAD)" },
+    { "member": "getHistoryPricesCheapShark", "type": "function", "owner": "sgisClosure", "line": 28645, "status": "needExport" },
+    { "member": "loadCardDatabase", "type": "function", "owner": "sgisClosure", "line": 25080, "status": "exported", "note": "已在 SGLV_API" },
+    { "member": "getSteamLevel", "type": "function", "owner": "sgisClosure", "line": 24405, "status": "needExport" },
+    { "member": "getCurrentPlayers", "type": "function", "owner": "sgisClosure", "line": 21410, "status": "needExport" },
+    { "member": "getOwnersPlaytime", "type": "function", "owner": "sgisClosure", "line": 21361, "status": "needExport" },
+    { "member": "fetchWishlistFromApi", "type": "function", "owner": "sgisClosure", "line": 19123, "status": "exported", "note": "已在 SGLV_API" },
+    { "member": "computeWishlistStats", "type": "function", "owner": "hostIIFE", "line": 17427, "status": "ready" }
+  ],
+
+  "services": {
+    "note": "新增 Tab 自取数据用。走 SGLVCore 已有的并发池/熔断/限流。",
+    "getAppDetails": { "url": "https://store.steampowered.com/api/appdetails?appids={appId}&l=schinese&filters=categories", "auth": "none", "cache": "appDetailsExtra" },
+    "getStoreReviews": { "url": "https://store.steampowered.com/appreviews/{appId}?json=1&filter=summary&language=schinese&purchase_type=all&day_range=999999", "auth": "none", "cache": "reviews" },
+    "getGlobalAchvPercents": { "url": "https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v0002/?gameid={appId}", "auth": "none", "cache": "globalAchievements" },
+    "getAugmentedAppData": { "url": "https://api.augmentedsteam.com/app/{appId}/v2", "auth": "none", "cache": null, "note": "HLTB/WSGF/在线人数" },
+    "getSimilarGames": { "url": "https://api.augmentedsteam.com/similar/{appId}/v2?count=15", "auth": "none", "cache": null },
+    "getCheapSharkDeals": { "url": "https://www.cheapshark.com/api/1.0/games?steamAppID={appId}", "auth": "none", "cache": null }
+  },
+
+  "utils": [
+    { "member": "h", "line": 395 },
+    { "member": "escHtml", "line": 135 },
+    { "member": "T", "line": 4946 },
+    { "member": "ICONS", "line": 613 },
+    { "member": "isZh", "line": 4945 },
+    { "member": "SGLVCharts", "line": 12705 },
+    { "member": "sglvToast", "line": 112 },
+    { "member": "cacheGet", "line": 7503 },
+    { "member": "cacheSet", "line": 7515 },
+    { "member": "cacheDelete", "line": 7521 },
+    { "member": "cacheTTL", "line": 7473, "note": "CACHE_TTL 24 项" },
+    { "member": "getGameIconUrl", "line": 8467, "exported": true },
+    { "member": "getPosterGood", "line": 7358 },
+    { "member": "formatLastPlayedShort", "line": 14890 },
+    { "member": "renderPagination", "line": 8640 },
+    { "member": "paginate", "line": 7251 },
+    { "member": "buildListToolbar", "line": 6128 },
+    { "member": "hbarRow", "line": 6035 },
+    { "member": "createSkeleton", "line": 6010 },
+    { "member": "emptyHtml", "line": 5808 },
+    { "member": "sglvSmartPool", "line": 7262 },
+    { "member": "getCached", "line": 8349 },
+    { "member": "cacheKey", "line": 8094 },
+    { "member": "applyGameAliases", "line": 8019 },
+    { "member": "computePlaytimeStats", "line": 15021 },
+    { "member": "storage", "line": 7394 },
+    { "member": "getAccessToken", "line": 8154 },
+    { "member": "requestSteamAPI", "line": 8242 },
+    { "member": "getThemeId", "line": 4881, "exported": true },
+    { "member": "applySglvTheme", "line": 0, "exported": true },
+    { "member": "getThemes", "line": 0, "exported": true }
+  ],
+
+  "stats": {
+    "totalMembers": 62,
+    "ready": 26,
+    "exported": 4,
+    "needExport": 16,
+    "frameLayerMissing": 0,
+    "phase1Status": {
+      "note": "Phase 1 T1.1 已装配 PTW_HOST（主脚本 :9492 起），下列状态为装配后实际值",
+      "T1_1_ptwHostAssembled": true,
+      "T1_2_frameworkLib": "script_libs/sglv-ptw-framework.lib.js (673 行)",
+      "T1_6_fallbackPath": "showPtwFallback() 已实现，框架缺失时显示可操作提示卡，绝不静默白屏",
+      "sgisMembersMounted": 24,
+      "ptwHostFnCount": "46 (含 services 6 项)",
+      "frameRequired": [
+        "getOwnedGames", "T", "ICONS", "escHtml", "SGLVCharts",
+        "cacheGet", "cacheSet", "renderPagination", "sglvSmartPool"
+      ],
+      "verifiedBy": [
+        "node --check (语法)",
+        "scripts/verify-ptw-bridge.js (桥接契约)",
+        "scripts/test-ptw-framework.js (24/24 集成测试)"
+      ]
+    }
+  }
+}

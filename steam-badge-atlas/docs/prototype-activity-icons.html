@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>活动徽章图标原型验证 — Steam Badges v1.3.0</title>
+<style>
+:root {
+    --bg: #1b2838;
+    --bg-card: rgba(30,41,59,0.95);
+    --border: rgba(102,192,244,0.2);
+    --text: #f8fafc;
+    --text2: #94a3b8;
+    --accent: #3b82f6;
+    --success: #34d399;
+    --error: #f87171;
+    --amber: #f59e0b;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 20px;
+}
+h1 { font-size: 24px; font-weight: 800; margin-bottom: 4px; }
+h1 span { font-size: 14px; color: var(--accent); font-weight: 400; margin-left: 8px; }
+h2 { font-size: 16px; font-weight: 700; color: var(--text2); margin: 24px 0 12px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+.test-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+}
+.test-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+.test-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+.test-card .icon-wrap { width: 80px; height: 80px; margin: 0 auto 10px; border-radius: 10px; background: rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.test-card img { max-width: 90%; max-height: 90%; object-fit: contain; }
+.test-card .icon-wrap svg { width: 64px; height: 64px; }
+.test-card .name { font-size: 12px; font-weight: 600; color: #e2e8f0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.test-card .meta { font-size: 10px; color: var(--text2); margin-top: 4px; }
+.test-card .status { font-size: 10px; margin-top: 6px; padding: 2px 6px; border-radius: 4px; display: inline-block; font-weight: 600; }
+.status-cdn { background: rgba(16,185,129,0.15); color: var(--success); }
+.status-placeholder { background: rgba(245,158,11,0.15); color: var(--amber); }
+.status-error { background: rgba(244,63,94,0.1); color: var(--error); }
+.status-loading { background: rgba(59,130,246,0.15); color: var(--accent); }
+
+/* API 降级链演示 */
+.pipeline { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+.pipeline-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin: 6px 0; border-radius: 8px; font-size: 13px; }
+.pipeline-row.api { background: rgba(59,130,246,0.08); border-left: 3px solid var(--accent); }
+.pipeline-row.xml { background: rgba(139,92,246,0.08); border-left: 3px solid #8b5cf6; }
+.pipeline-row.dom { background: rgba(245,158,11,0.08); border-left: 3px solid var(--amber); }
+.pipeline-row.fail { background: rgba(244,63,94,0.06); border-left: 3px solid var(--error); opacity: 0.6; }
+.pipeline-arrow { color: var(--text2); font-size: 18px; text-align: center; }
+.pipeline-badge { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+.pipeline-badge.success { background: rgba(16,185,129,0.15); color: var(--success); }
+.pipeline-badge.fail { background: rgba(244,63,94,0.15); color: var(--error); }
+.pipeline-badge.fallback { background: rgba(245,158,11,0.15); color: var(--amber); }
+.pipeline-time { font-size: 10px; color: var(--text2); margin-left: auto; }
+
+/* 控件 */
+.controls { display: flex; gap: 8px; margin: 16px 0; flex-wrap: wrap; }
+button {
+    padding: 8px 16px; border: 1px solid var(--border); border-radius: 6px;
+    background: rgba(255,255,255,0.04); color: var(--text2); cursor: pointer;
+    font-size: 13px; font-weight: 600; transition: all 0.2s;
+}
+button:hover { background: rgba(255,255,255,0.08); color: var(--text); }
+button.accent { background: rgba(59,130,246,0.15); border-color: rgba(59,130,246,0.3); color: #60a5fa; }
+button.accent:hover { background: rgba(59,130,246,0.25); }
+
+.summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+.summary-item { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; text-align: center; }
+.summary-item .num { font-size: 28px; font-weight: 800; }
+.summary-item .label { font-size: 11px; color: var(--text2); margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<h1>🎖️ 活动徽章图标加载原型验证 <span>v1.3.0</span></h1>
+<p style="color:var(--text2);font-size:13px;margin-top:4px;">
+    验证 Steam CDN 图标加载、分类占位兜底、API 三级降级链
+</p>
+
+<div class="controls">
+    <button class="accent" onclick="testAll()">🔄 运行全部测试</button>
+    <button onclick="testCDNonly()">📡 CDN 图标加载</button>
+    <button onclick="testFallback()">🛡️ 占位兜底</button>
+    <button onclick="testPipeline()">📶 API 降级链</button>
+</div>
+
+<div class="summary">
+    <div class="summary-item">
+        <div class="num" style="color:#60a5fa;" id="stat-total">31</div>
+        <div class="label">测试徽章</div>
+    </div>
+    <div class="summary-item">
+        <div class="num" style="color:#34d399;" id="stat-cdn">0</div>
+        <div class="label">CDN 命中</div>
+    </div>
+    <div class="summary-item">
+        <div class="num" style="color:#f59e0b;" id="stat-fallback">0</div>
+        <div class="label">兜底渲染</div>
+    </div>
+    <div class="summary-item">
+        <div class="num" style="color:#f87171;" id="stat-error">0</div>
+        <div class="label">加载失败</div>
+    </div>
+</div>
+
+<h2>📡 活动徽章 CDN 图标加载测试</h2>
+<div class="test-grid" id="cdn-grid"></div>
+
+<h2>🛡️ 分类占位 SVG 兜底测试</h2>
+<div class="test-grid" id="placeholder-grid"></div>
+
+<h2>📶 API 三级降级链模拟</h2>
+<div id="pipeline-container"></div>
+
+<script>
+// ============================================================
+// 模拟数据：STEAM_ACTIVITY_BADGES (子集)
+// ============================================================
+const CDN_BASE = 'https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/items/';
+const TEST_BADGES = [
+    // 2026 — 最新，CDN 命中概率高
+    { name: 'Summer Sale 2026', appId: '4761370', type: 'sale', year: 2026, season: 'summer' },
+    { name: 'Summer Collection 2026', appId: '4844660', type: 'collection', year: 2026, season: 'summer' },
+    // 2025
+    { name: 'Winter Sale 2025', appId: '3558940', type: 'sale', year: 2025, season: 'winter' },
+    { name: 'Winter Collection 2025', appId: '4228010', type: 'collection', year: 2025, season: 'winter' },
+    { name: 'Steam Awards Nomination 2025', badgeId: 70, type: 'nomination', year: 2025 },
+    { name: 'Steam Replay 2025', badgeId: 69, type: 'replay', year: 2025 },
+    { name: 'Summer Sale 2025', appId: '3558920', type: 'sale', year: 2025, season: 'summer' },
+    { name: 'Summer Collection 2025', appId: '3812610', type: 'collection', year: 2025, season: 'summer' },
+    // 2024
+    { name: 'Winter Sale 2024', appId: '2861720', type: 'sale', year: 2024, season: 'winter' },
+    { name: 'Winter Collection 2024', appId: '3412320', type: 'collection', year: 2024, season: 'winter' },
+    { name: 'Steam Replay 2024', badgeId: 68, type: 'replay', year: 2024 },
+    { name: 'Summer Sale 2024', appId: '2861690', type: 'sale', year: 2024, season: 'summer' },
+    { name: 'Summer Collection 2024', appId: '3027110', type: 'collection', year: 2024, season: 'summer' },
+    // 2023
+    { name: 'Winter Sale 2023', appId: '2640280', type: 'sale', year: 2023, season: 'winter' },
+    { name: 'Steam Replay 2023', badgeId: 66, type: 'replay', year: 2023 },
+    { name: 'Summer Sale 2023', appId: '2459330', type: 'sale', year: 2023, season: 'summer' },
+    // 2022
+    { name: 'Steam Awards 2022', appId: '2243720', type: 'awards', year: 2022 },
+    { name: 'Winter Collection 2022', appId: '2243810', type: 'collection', year: 2022, season: 'winter' },
+    { name: 'Summer Sale 2022', appId: '2021850', type: 'sale', year: 2022, season: 'summer' },
+    // 2021
+    { name: 'Steam Awards 2021', appId: '1797760', type: 'awards', year: 2021 },
+    { name: 'Summer Collection 2021', appId: '1659580', type: 'collection', year: 2021, season: 'summer' },
+    // 特殊活动（无 appId，仅 badgeId — 非卡牌类，无需 CDN）
+    { name: 'Clorthax Paradox Party 2022', badgeId: 61, type: 'event', year: 2022 },
+    { name: 'Steam Cup 2022', badgeId: 59, type: 'event', year: 2022 },
+    { name: 'Next Fest Oct 2022', badgeId: 62, type: 'event', year: 2022 },
+    { name: 'Next Fest June 2022', badgeId: 60, type: 'event', year: 2022 },
+    { name: 'The Masked Avenger', badgeId: 51, type: 'event', year: 2021 },
+    { name: 'The Trailblazing Explorer', badgeId: 52, type: 'event', year: 2021 },
+    { name: 'The Gorilla Scientist', badgeId: 53, type: 'event', year: 2021 },
+    { name: 'The Paranormal Professor', badgeId: 54, type: 'event', year: 2021 },
+    { name: 'The Rugged Rockstar', badgeId: 55, type: 'event', year: 2021 },
+    { name: 'Community Patron 2013', badgeId: 1, type: 'community', year: 2013 },
+];
+
+// 分类占位 SVG 映射
+const PLACEHOLDER_MAP = {
+    sale:        { emoji: '🎉', label: 'Sale',        color: '#fbbf24', bg: 'rgba(245,158,11,0.15)' },
+    collection:  { emoji: '📚', label: 'Cards',       color: '#c084fc', bg: 'rgba(139,92,246,0.15)' },
+    nomination:  { emoji: '🏆', label: 'Nominate',    color: '#34d399', bg: 'rgba(16,185,129,0.15)' },
+    replay:      { emoji: '🎮', label: 'Replay',      color: '#60a5fa', bg: 'rgba(59,130,246,0.15)' },
+    event:       { emoji: '🎊', label: 'Event',       color: '#f87171', bg: 'rgba(244,63,94,0.15)' },
+    awards:      { emoji: '⭐', label: 'Awards',       color: '#facc15', bg: 'rgba(250,204,21,0.15)' },
+    community:   { emoji: '🤝', label: 'Community',   color: '#06cfbe', bg: 'rgba(6,207,190,0.15)' },
+    special:     { emoji: '✨', label: 'Special',      color: '#a78bfa', bg: 'rgba(168,85,247,0.15)' },
+};
+
+function makePlaceholderSVG(type) {
+    const p = PLACEHOLDER_MAP[type] || PLACEHOLDER_MAP.special;
+    return `<svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+        <circle cx="32" cy="32" r="28" fill="${p.bg}" stroke="${p.color}" stroke-width="2" stroke-dasharray="4 2"/>
+        <text x="32" y="28" text-anchor="middle" font-size="20">${p.emoji}</text>
+        <text x="32" y="48" text-anchor="middle" font-size="9" fill="${p.color}" font-weight="600">${p.label}</text>
+    </svg>`;
+}
+
+function constructCDNUrl(appId) {
+    // Steam CDN 路径格式：/steamcommunity/public/images/items/{appId}/{hash}.png
+    // hash 通常从 Steam 页面获取；原型中使用常见的 hash 占位测试
+    // 实际上需要从 badge page 提取 hash — 这里测试已知可达 URL 和错误兜底
+    return `${CDN_BASE}${appId}/`;
+}
+
+// 常见 hash 模式 — 某些已知存在的徽章图标
+const KNOWN_HASHES = [
+    'e8f4a2c1b3d5f7a9.png',  // 典型格式
+    'a1b2c3d4e5f6a7b8.png',
+    'icon_medium.png',
+    'badge_icon.png',
+];
+
+let cdnHit = 0, cdnMiss = 0, cdnError = 0;
+let testResults = [];
+
+async function testIconLoad(badge, containerId) {
+    const container = document.getElementById(containerId);
+    const card = document.createElement('div');
+    card.className = 'test-card';
+    container.appendChild(card);
+
+    const iconWrap = document.createElement('div');
+    iconWrap.className = 'icon-wrap';
+    card.appendChild(iconWrap);
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'name';
+    nameEl.textContent = badge.name;
+    card.appendChild(nameEl);
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'meta';
+    metaEl.textContent = (badge.appId ? 'appId:' + badge.appId : 'badgeId:' + badge.badgeId) + ' · ' + (badge.year || '?');
+    card.appendChild(metaEl);
+
+    const statusEl = document.createElement('div');
+    card.appendChild(statusEl);
+
+    // 无 appId 的徽章（badgeId-only 类型）直接显示占位
+    if (!badge.appId) {
+        iconWrap.innerHTML = makePlaceholderSVG(badge.type);
+        statusEl.className = 'status status-placeholder';
+        statusEl.textContent = 'badgeId-only · ' + badge.type;
+        cdnMiss++;
+        testResults.push({ badge: badge.name, status: 'badgeId-only', type: badge.type });
+        updateStats();
+        return;
+    }
+
+    // 有 appId — 尝试加载 CDN 图标
+    statusEl.className = 'status status-loading';
+    statusEl.textContent = '加载中...';
+
+    // 尝试多个 hash 变体
+    let loaded = false;
+    for (const hash of KNOWN_HASHES) {
+        if (loaded) break;
+        const url = CDN_BASE + badge.appId + '/' + hash;
+        try {
+            await new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    iconWrap.innerHTML = '';
+                    const displayImg = document.createElement('img');
+                    displayImg.src = url;
+                    displayImg.alt = badge.name;
+                    iconWrap.appendChild(displayImg);
+                    statusEl.className = 'status status-cdn';
+                    statusEl.textContent = 'CDN ✓';
+                    cdnHit++;
+                    loaded = true;
+                    resolve(true);
+                };
+                img.onerror = () => resolve(false);
+                img.src = url;
+                // 3s 超时
+                setTimeout(() => resolve(false), 3000);
+            });
+        } catch(e) { /* continue */ }
+    }
+
+    if (!loaded) {
+        // 兜底：分类占位 SVG
+        iconWrap.innerHTML = makePlaceholderSVG(badge.type);
+        statusEl.className = 'status status-placeholder';
+        statusEl.textContent = '兜底 · ' + badge.type;
+        cdnMiss++;
+    }
+    testResults.push({ badge: badge.name, status: loaded ? 'cdn' : 'fallback', type: badge.type });
+    updateStats();
+}
+
+async function testAll() {
+    // 清空
+    document.getElementById('cdn-grid').innerHTML = '';
+    document.getElementById('placeholder-grid').innerHTML = '';
+    cdnHit = 0; cdnMiss = 0; cdnError = 0;
+    testResults = [];
+    updateStats();
+
+    // CDN 测试 — 并行加载所有
+    const promises = TEST_BADGES.map(b => testIconLoad(b, 'cdn-grid'));
+    await Promise.allSettled(promises);
+
+    // 占位兜底展示 — 每种类型一个样例
+    renderPlaceholderShowcase();
+
+    // API 降级链
+    renderPipeline();
+}
+
+async function testCDNonly() {
+    document.getElementById('cdn-grid').innerHTML = '';
+    cdnHit = 0; cdnMiss = 0; cdnError = 0;
+    testResults = [];
+    updateStats();
+    const promises = TEST_BADGES.map(b => testIconLoad(b, 'cdn-grid'));
+    await Promise.allSettled(promises);
+}
+
+function testFallback() {
+    document.getElementById('placeholder-grid').innerHTML = '';
+    renderPlaceholderShowcase();
+}
+
+function renderPlaceholderShowcase() {
+    const grid = document.getElementById('placeholder-grid');
+    grid.innerHTML = '';
+    const types = Object.keys(PLACEHOLDER_MAP);
+    types.forEach(type => {
+        const card = document.createElement('div');
+        card.className = 'test-card';
+        card.innerHTML =
+            '<div class="icon-wrap">' + makePlaceholderSVG(type) + '</div>' +
+            '<div class="name">' + PLACEHOLDER_MAP[type].label + '</div>' +
+            '<div class="meta">类型: ' + type + '</div>' +
+            '<div class="status status-placeholder">SVG 兜底</div>';
+        grid.appendChild(card);
+    });
+}
+
+function renderPipeline() {
+    const container = document.getElementById('pipeline-container');
+    container.innerHTML = '';
+
+    // 场景 1: API 成功
+    container.innerHTML += createPipelineHTML(
+        '场景 A: API Key 已配置 · Steam Web API 返回正常',
+        [
+            { level: 'api', text: 'Steam Web API (GetOwnedGames + GetPlayerSummaries)', badge: 'success', badgeText: '200 OK · 80ms', time: '~300ms' },
+            { level: 'p', text: '├─ 返回: 游戏数 + 游玩时长 + 用户信息', badge: 'success', badgeText: '完整数据' },
+        ]
+    );
+
+    // 场景 2: API 失败 → XML 兜底
+    container.innerHTML += createPipelineHTML(
+        '场景 B: API 限流/Key 无效 → XML Profile 解析',
+        [
+            { level: 'api', text: 'Steam Web API', badge: 'fail', badgeText: '429 Too Many Requests', time: '~1.5s' },
+            { level: 'xml', text: 'XML Profile: /profiles/{steamid}/games/?xml=1', badge: 'fallback', badgeText: '200 OK · 450ms', time: '~800ms' },
+            { level: 'p', text: '├─ 返回: 游戏数 + 游玩时长 (无头像/在线状态)', badge: 'fallback', badgeText: '部分数据' },
+        ]
+    );
+
+    // 场景 3: API+XML 都失败 → 页面 DOM 提取
+    container.innerHTML += createPipelineHTML(
+        '场景 C: API + XML 均不可用 → 页面 DOM 兜底提取',
+        [
+            { level: 'api', text: 'Steam Web API', badge: 'fail', badgeText: '连接超时', time: '~8s' },
+            { level: 'xml', text: 'XML Profile (CORS/隐私设置拦截)', badge: 'fail', badgeText: '403 Forbidden', time: '~3s' },
+            { level: 'dom', text: 'DOM 提取: .profile_small_header_* + .profile_count_link', badge: 'fallback', badgeText: '页面已有数据', time: '~20ms' },
+        ]
+    );
+}
+
+function createPipelineHTML(title, rows) {
+    let html = '<div class="pipeline"><strong style="font-size:14px;">' + title + '</strong>';
+    rows.forEach(row => {
+        const level = row.level;
+        html += '<div class="pipeline-row ' + level + '">' +
+            '<span style="flex:1;">' + row.text + '</span>' +
+            '<span class="pipeline-badge ' + row.badge + '">' + row.badgeText + '</span>' +
+            (row.time ? '<span class="pipeline-time">' + row.time + '</span>' : '') +
+            '</div>';
+    });
+    html += '</div>';
+    return html;
+}
+
+function updateStats() {
+    document.getElementById('stat-cdn').textContent = cdnHit;
+    document.getElementById('stat-fallback').textContent = cdnMiss;
+    document.getElementById('stat-error').textContent = cdnError;
+}
+
+function testPipeline() {
+    renderPipeline();
+}
+
+// 页面加载时自动运行
+document.addEventListener('DOMContentLoaded', () => {
+    renderPlaceholderShowcase();
+    renderPipeline();
+});
+</script>
+
+</body>
+</html>

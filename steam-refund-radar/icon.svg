@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="srr-title srr-desc">
+  <title id="srr-title">Steam 退款雷达</title>
+  <desc id="srr-desc">深蓝雷达盘上的绿色扫描光束与金色退款硬币，象征 14 天退款窗口与 2 小时游玩上限的倒计时提醒。</desc>
+  <defs>
+    <radialGradient id="srr-bg" cx="42%" cy="34%" r="84%">
+      <stop offset="0" stop-color="#2a475e"/>
+      <stop offset=".55" stop-color="#1b2838"/>
+      <stop offset="1" stop-color="#0b1420"/>
+    </radialGradient>
+    <linearGradient id="srr-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".16"/>
+      <stop offset=".5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="srr-ring" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#a4d007"/>
+      <stop offset=".55" stop-color="#7fc600"/>
+      <stop offset="1" stop-color="#e9c46a"/>
+    </linearGradient>
+    <linearGradient id="srr-beam" x1="32" y1="32" x2="46.4" y2="12.8" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#a4d007" stop-opacity=".04"/>
+      <stop offset="1" stop-color="#a4d007" stop-opacity=".55"/>
+    </linearGradient>
+    <radialGradient id="srr-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#a4d007" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#a4d007" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="srr-coin" cx="34%" cy="26%" r="80%">
+      <stop offset="0" stop-color="#fff3cd"/>
+      <stop offset=".42" stop-color="#e9c46a"/>
+      <stop offset="1" stop-color="#a4791f"/>
+    </radialGradient>
+    <filter id="srr-soft" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="1.1"/>
+    </filter>
+  </defs>
+
+  <!-- 圆角底色：Steam 深蓝 -->
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="url(#srr-bg)"/>
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="url(#srr-sheen)"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="13.5" fill="none" stroke="#8db2c9" stroke-opacity=".28"/>
+
+  <!-- 雷达盘：同心圈 + 刻度 -->
+  <circle cx="32" cy="32" r="26" fill="#07131f" fill-opacity=".42"/>
+  <circle cx="32" cy="32" r="24" fill="url(#srr-glow)"/>
+  <circle cx="32" cy="32" r="24" fill="none" stroke="#9fc3d6" stroke-opacity=".17"/>
+  <circle cx="32" cy="32" r="16.5" fill="none" stroke="#9fc3d6" stroke-opacity=".12"/>
+  <g stroke="#cfe3ee" stroke-linecap="round">
+    <path d="M32 5.5v3M32 55.5v3M5.5 32h3M55.5 32h3" stroke-width="1.6" stroke-opacity=".42"/>
+    <path d="M15.3 15.3l2 2M48.7 48.7l2 2M48.7 15.3l-2 2M15.3 48.7l-2 2" stroke-width="1.2" stroke-opacity=".24"/>
+  </g>
+
+  <!-- 扫描扇区与前沿光束 -->
+  <path d="M32 32 L32 8 A24 24 0 0 1 46.4 12.8 Z" fill="url(#srr-beam)"/>
+  <path d="M32 32 L46.4 12.8" stroke="#a4d007" stroke-width="2.2" stroke-linecap="round" opacity=".75" filter="url(#srr-soft)"/>
+  <path d="M32 32 L46.4 12.8" stroke="#d8ff72" stroke-width="1" stroke-linecap="round"/>
+
+  <!-- 雷达回波：绿色=可退，金色=临界 -->
+  <circle cx="43" cy="23" r="3.6" fill="#a4d007" opacity=".35" filter="url(#srr-soft)"/>
+  <circle cx="43" cy="23" r="1.7" fill="#c6f04a"/>
+  <circle cx="21" cy="42" r="1.4" fill="#e9c46a" opacity=".9"/>
+
+  <!-- 外圈：绿→金，对应两种徽章状态 -->
+  <circle cx="32" cy="32" r="27" fill="none" stroke="url(#srr-ring)" stroke-width="2.2"/>
+
+  <!-- 中央退款硬币 ¥ -->
+  <circle cx="32" cy="33.5" r="10" fill="#000000" opacity=".38" filter="url(#srr-soft)"/>
+  <circle cx="32" cy="32" r="10.5" fill="url(#srr-coin)" stroke="#fff4d0" stroke-opacity=".8" stroke-width="1"/>
+  <path d="M27.4 26.8 L32 33 L36.6 26.8 M32 33v7 M28.2 34.6h7.6 M28.2 37h7.6"
+        fill="none" stroke="#4a3608" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

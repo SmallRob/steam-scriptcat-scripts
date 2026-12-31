@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>SGLV 主题 lib 诊断页</title>
+<style>
+  body { font-family: -apple-system, sans-serif; margin: 0; padding: 20px; background: #1b2838; color: #c7d5e0; }
+  h1 { color: #66c0f4; font-size: 18px; margin: 0 0 16px; }
+  h2 { color: #a78bfa; font-size: 14px; margin: 16px 0 8px; border-bottom: 1px solid #2a3f5f; padding-bottom: 4px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; padding: 4px 8px; background: rgba(255,255,255,0.04); border-radius: 3px; margin-bottom: 4px; }
+  .ok { color: #4caf50; }
+  .err { color: #f44336; }
+  .warn { color: #fbbf24; }
+  code { background: rgba(0,0,0,0.3); padding: 1px 5px; border-radius: 3px; font-size: 11px; }
+  pre { background: rgba(0,0,0,0.3); padding: 8px; border-radius: 4px; font-size: 10px; overflow: auto; max-height: 200px; }
+  .stage { padding: 8px 12px; background: rgba(102,192,244,0.08); border: 1px solid rgba(102,192,244,0.2); border-radius: 4px; margin: 8px 0; }
+  .stage h3 { margin: 0 0 4px; font-size: 12px; color: #66c0f4; }
+  button { background: #66c0f4; color: #1b2838; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: 600; }
+  button:hover { background: #4ba8d4; }
+  .token-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; font-size: 11px; }
+  .token-grid > div { padding: 4px 8px; background: rgba(255,255,255,0.04); border-radius: 3px; }
+  .token-grid .name { color: #a78bfa; font-family: monospace; }
+  .token-grid .val { color: #4caf50; font-family: monospace; font-size: 10px; word-break: break-all; }
+  .token-grid .miss { color: #f44336; }
+  .pane-frame { background: #0e1621; border: 1px solid #2a3f5f; border-radius: 6px; padding: 12px; min-height: 60px; }
+  .pane-frame .title { font-size: 11px; color: #8a9ba8; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+  <h1>🔍 SGLV 主题 lib 加载诊断</h1>
+  <p style="font-size:12px; color:#8a9ba8;">依次加载 core / theme / ptw 三个 lib,检查每一步的符号导出、CSS 注入、token 解析。</p>
+
+  <div id="stages"></div>
+
+  <h2>📋 CSS 变量(token)解析</h2>
+  <div id="token-grid" class="token-grid"></div>
+
+  <h2>🎨 PTW 浮窗基座样式验证</h2>
+  <div id="ptw-frame" class="pane-frame">
+    <div class="title">.sglv-ptw-win 模拟容器(应自动应用主题样式):</div>
+    <div id="ptw-mock">游戏数据分析 — 浮窗占位</div>
+  </div>
+
+  <h2>📜 已注入的 &lt;style&gt; 标签</h2>
+  <div id="style-list"></div>
+
+  <h2>🪟 实际打开 PTW 浮窗(端到端测试)</h2>
+  <button id="open-ptw">打开 游戏数据分析 浮窗</button>
+  <button id="close-ptw" style="background:#888;">关闭</button>
+
+<script>
+const stages = document.getElementById('stages');
+const tokenGrid = document.getElementById('token-grid');
+const styleList = document.getElementById('style-list');
+
+function log(stage, status, msg, detail) {
+  const cls = status === 'ok' ? 'ok' : status === 'err' ? 'err' : 'warn';
+  const icon = status === 'ok' ? '✓' : status === 'err' ? '✗' : '⚠';
+  stages.insertAdjacentHTML('beforeend', `
+    <div class="stage">
+      <h3>${icon} ${stage}</h3>
+      <div class="${cls}">${msg}</div>
+      ${detail ? `<pre>${detail}</pre>` : ''}
+    </div>
+  `);
+}
+
+function snapshot() {
+  const html = document.documentElement;
+  const cs = getComputedStyle(html);
+  return {
+    SGLVCore: !!(window.SGLVCore),
+    SGLVSharedCSS: typeof window.SGLVSharedCSS === 'string' ? window.SGLVSharedCSS.length : 0,
+    SGLVTheme: !!(window.SGLVTheme),
+    SGLVPTW: !!(window.SGLVPTW),
+    SGLVCharts: !!(window.SGLVCharts),
+    SGLVCollection: !!(window.SGLVCollection),
+    dataSglvTheme: html.getAttribute('data-sglv-theme') || '(none)',
+    styleTags: [...document.querySelectorAll('style[id]')].map(s => s.id),
+  };
+}
+
+async function loadScript(name) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = name;
+    s.onload = () => resolve();
+    s.onerror = (e) => reject(new Error('加载失败: ' + name));
+    document.head.appendChild(s);
+  });
+}
+
+(async () => {
+  // Stage 1: 加载 core
+  try {
+    await loadScript('sglv-libs-core.lib.js');
+    const s = snapshot();
+    log('Stage 1 · 加载 sglv-libs-core.lib.js', s.SGLVCore ? 'ok' : 'err',
+      `SGLVCore: ${s.SGLVCore ? '已加载' : '未加载'}; SGLVSharedCSS 字符串长度: ${s.SGLVSharedCSS}; SGLVCharts: ${s.SGLVCharts}`,
+      '已注入 :root 含 16 个 --sglv-* 基础 token\nSGLVSharedCSS 由主脚本在 Stage 4 注入');
+  } catch (e) {
+    log('Stage 1 · 加载 core', 'err', e.message);
+    return;
+  }
+
+  // Stage 2: 加载 theme
+  try {
+    await loadScript('sglv-libs-theme.lib.js');
+    const s = snapshot();
+    log('Stage 2 · 加载 sglv-libs-theme.lib.js', s.SGLVTheme ? 'ok' : 'err',
+      `SGLVTheme: ${s.SGLVTheme ? '已加载' : '未加载'}; data-sglv-theme="${s.dataSglvTheme}"; 已注入 style 标签: ${s.styleTags.length} 个`,
+      s.styleTags.length ? s.styleTags.join('\n') : '(无)');
+  } catch (e) {
+    log('Stage 2 · 加载 theme', 'err', e.message);
+    return;
+  }
+
+  // Stage 3: 加载 ptw
+  try {
+    await loadScript('sglv-libs-ptw.lib.js');
+    const s = snapshot();
+    log('Stage 3 · 加载 sglv-libs-ptw.lib.js', s.SGLVPTW ? 'ok' : 'err',
+      `SGLVPTW: ${s.SGLVPTW ? '已加载' : '未加载'}; 全部已加载 style 标签: ${s.styleTags.length} 个`,
+      s.styleTags.join('\n'));
+  } catch (e) {
+    log('Stage 3 · 加载 ptw', 'err', e.message);
+    return;
+  }
+
+  // Stage 4: 模拟主脚本注入 SGLVSharedCSS
+  const beforeCount = document.querySelectorAll('style').length;
+  if (typeof GM_addStyle === 'function') {
+    GM_addStyle(window.SGLVSharedCSS);
+  } else {
+    const s = document.createElement('style');
+    s.textContent = window.SGLVSharedCSS;
+    document.head.appendChild(s);
+  }
+  const after = snapshot();
+  log('Stage 4 · 注入 SGLVSharedCSS (主脚本 GM_addStyle 行为)',
+    'ok', `注入前 ${beforeCount} 个 <style>,注入后 ${after.styleTags.length} 个有 id 的 <style>`,
+    '这一步模拟主脚本 line 670 的 GM_addStyle(CSS_STYLES)');
+
+  // Token 解析
+  const html = document.documentElement;
+  const cs = getComputedStyle(html);
+  const tokens = [
+    'sglv-bg', 'sglv-border', 'sglv-text', 'sglv-text-secondary',
+    'sglv-r-xl', 'sglv-shadow-lg', 'sglv-sp-3', 'sglv-sp-4',
+    'sglv-ease', 'sglv-dur', 'sglv-fs-lg', 'sglv-fs-md',
+    'sglv-surface-1', 'sglv-surface-2', 'sglv-border-subtle',
+    'sglv-accent-wash', 'sglv-accent-soft', 'sglv-scrim',
+  ];
+  const PTW_REQUIRED = ['sglv-bg', 'sglv-r-xl', 'sglv-shadow-lg', 'sglv-sp-3', 'sglv-ease'];
+  tokens.forEach(t => {
+    const val = cs.getPropertyValue('--' + t).trim();
+    const isPTWRequired = PTW_REQUIRED.includes(t);
+    const inCore = ['sglv-bg', 'sglv-border', 'sglv-text', 'sglv-text-secondary'].includes(t);
+    const inTheme = !inCore;
+    const html = `<div>
+      <div class="name">--${t}</div>
+      <div class="val ${val ? 'ok' : (inTheme ? 'err' : 'warn')}">${val || (inTheme ? '❌ 未解析(theme lib 可能未加载)' : '⚠️ 未在 core 定义')}</div>
+      <div style="font-size:9px;color:#64748b;">${inCore ? 'core' : 'theme'}${isPTWRequired ? ' · PTW 必需' : ''}</div>
+    </div>`;
+    tokenGrid.insertAdjacentHTML('beforeend', html);
+  });
+
+  // Style 列表
+  document.querySelectorAll('style[id]').forEach(s => {
+    const len = s.textContent.length;
+    styleList.insertAdjacentHTML('beforeend', `<div class="row"><div><code>${s.id}</code></div><div>${len} chars</div><div>${s.textContent.slice(0, 80).replace(/\n/g, ' ')}...</div></div>`);
+  });
+
+  // PTW 浮窗基座样式验证
+  const mockWin = document.getElementById('ptw-mock');
+  mockWin.className = 'sglv-ptw-win';
+  mockWin.innerHTML = '<div class="sglv-ptw-head">头部</div><div class="sglv-ptw-body">内容</div>';
+  setTimeout(() => {
+    const winCs = getComputedStyle(mockWin);
+    const headCs = getComputedStyle(mockWin.querySelector('.sglv-ptw-head'));
+    log('Stage 5 · .sglv-ptw-win 计算样式',
+      winCs.backgroundColor !== 'rgba(0, 0, 0, 0)' && winCs.backgroundColor !== '' ? 'ok' : 'err',
+      `background: ${winCs.backgroundColor}; border-radius: ${winCs.borderRadius}; box-shadow: ${winCs.boxShadow.slice(0, 60)}...`);
+    log('Stage 5 · .sglv-ptw-head 计算样式',
+      headCs.padding !== '0px' ? 'ok' : 'err',
+      `padding: ${headCs.padding}; gap: ${headCs.gap}`);
+  }, 100);
+
+  // 实际打开 PTW 浮窗
+  let ptwOpened = false;
+  document.getElementById('open-ptw').onclick = () => {
+    if (ptwOpened) return;
+    ptwOpened = true;
+    // 模拟主脚本:用最小 PTW_HOST 打开 overview tab
+    if (window.SGLVPTW && typeof window.SGLVPTW.open === 'function') {
+      try {
+        // 注入 host 桩(PTW 需要 PTW_HOST 才能 mount overview)
+        window.PTW_HOST = window.PTW_HOST || {
+          getOwnedGames: () => [{ appid: 10, name: 'Sample Game', playtime: 600, lastPlayed: Math.floor(Date.now() / 1000) - 86400 * 30 }],
+          computePlaytimeStats: () => ({ totalHours: 10, playRate: 1, playedCount: 1, totalGames: 1, avgHours: 10 }),
+          T: new Proxy({}, { get: (_, k) => k }),
+          ICONS: new Proxy({}, { get: () => '<svg></svg>' }),
+          isZh: true,
+          escHtml: s => String(s).replace(/[<>&]/g, c => ({ '<':'&lt;','>':'&gt;','&':'&amp;' }[c])),
+          emptyHtml: t => `<div class="sglv-empty">${t}</div>`,
+          SGLVCharts: window.SGLVCharts,
+          kpiCards: () => '<div>kpi</div>',
+          ptPlaytimeMedian: arr => arr.sort((a,b)=>a-b)[Math.floor(arr.length/2)] || 0,
+          hbarRow: () => '<div>bar</div>',
+          getGameIconUrl: () => '',
+          applyGameAliases: () => {},
+          formatLastPlayedShort: () => '1d',
+          getAcquiredMap: async () => ({}),
+          fetchRecentPlayedGames: async () => [],
+        };
+        window.SGLVPTW.open({ tab: 'all' });
+        log('Stage 6 · 实际打开 PTW 浮窗', 'ok', 'PTW.open() 执行完毕,查看页面上的浮窗');
+      } catch (e) {
+        log('Stage 6 · 实际打开 PTW 浮窗', 'err', e.message);
+      }
+    } else {
+      log('Stage 6 · 实际打开 PTW 浮窗', 'err', 'SGLVPTW.open 不可用');
+    }
+  };
+  document.getElementById('close-ptw').onclick = () => {
+    if (window.SGLVPTW) window.SGLVPTW.close();
+  };
+})();
+</script>
+</body>
+</html>
