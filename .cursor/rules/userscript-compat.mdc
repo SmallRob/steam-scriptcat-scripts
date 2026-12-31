@@ -1,0 +1,47 @@
+---
+description: Userscript 开发完整规约 —— 沙箱、GM 接口、语法、依赖、网络与真机验证
+globs: **/*.user.js,**/*.lib.js
+alwaysApply: false
+---
+
+# Userscript 不是普通 JS
+
+`*.user.js` 及其 `@require` 的 `*.lib.js` 运行在油猴 / 脚本猫等**脚本管理器沙箱**里，不是浏览器原生 JS。静态检查（`node --check`、ESLint、AST 守卫、jsdom）全绿 ≠ 真机可用。参考沉淀：`C:\workspace\steam-workspace\GM_Docs\`、`C:\workspace\steam-workspace\.asdm\skills\tampermonkey-scripts\`。
+
+## 0. 最高原则：真机优先
+- 历史文档 / ESLint 默认规则（含 `prefer-const`、`no-var`）与**真机实测**冲突时，一律以目标脚本管理器实测为准，并把结论写入 `.workbuddy/memory/`。
+- 实例（2026-11-20）：ptw-tabs 3.1.2 把 `const currentSub/currentDim` 改成 `let` 消「Assignment to constant variable」，油猴实测无法使用，3.1.1 正常 → 本地真源保持 3.1.1。
+- 需要可写游标时优先 `var`（全环境兼容且静态守卫放行），但任何语法改动都要真机加载 + 关键交互才算验证。
+
+## 1. 头部元数据 = 权限契约
+- 必需：`@name` / `@namespace` / `@version`（语义化）/ `@description` / `@match` / `@grant`。
+- `@match` 决定脚本作用范围；只能操作匹配的页面。
+- 用到的每个 `GM_*` 必须 `@grant` 显式声明，否则静默失败；最小权限，不申请不必要的接口。
+- 跨域请求必须 `@connect` 声明目标域名（首次会弹授权提示）；跨源无 CORS 的资源，页面 `fetch` 救不了，只能如实降级。
+- `@require` / `@resource` 一律钉版本（不用 `@main`）；`@resource` 须配 `@grant GM_getResourceText`。
+- 本地真源（`libs/`）与头部 `@require` 版本必须一致；不一致时禁止靠升级到未经真机验证的版本消红。
+
+## 2. GM 接口约束
+- `GM_xmlhttpRequest`：必须设 `timeout` + `ontimeout`；管理器侧故障（MV3 消息桥断）时 GM 的 timeout 可能不触发 → 加脚本侧本地看门狗。
+- `GM_getValue`：必须给默认值，避免 undefined 污染后续逻辑；不同脚本的 GM 存储不共享。
+- `GM_addValueChangeListener` 与 `GM_removeValueChangeListener` 成对注册/注销。
+- `@grant none` 时脚本直接在页面上下文执行、**无法使用任何 GM 接口**；`unsafeWindow` 会破坏安全模型，取到的数据必须自行校验。
+- 模板反例勿照抄：只声明 3 个 grant 却在正文调 `GM_notification`、或 `@grant none` 却用 `GM_info`。
+
+## 3. 语法与安全
+- IIFE 包装 + `'use strict'`（避免隐式全局）；禁 `eval()` / `Function()`（安全风险）。
+- 不在主线程做大量计算（阻塞 UI）；不改页面脚本、不依赖页面私有 API（随时会变）。
+- HTML 一律转义（XSS）、避免内联事件处理（CSP）；外部输入必须校验。
+- 动态页面用 MutationObserver 等待；数据取数按 SSR → React Fiber → DOM 逐级降级。
+- ESLint 用 `eslint-plugin-userscripts` recommended，`userscriptVersions` 覆盖 greasemonkey / tampermonkey / violentmonkey；未声明的 GM 全局加入 globals，避免 `no-undef` 误报。
+
+## 4. 网络与容错
+- 并发数 2–5，相邻请求加随机延时；遇 429 自动降并发。
+- 请求失败：重试 3 次 + 错误日志；超时：中断操作 + Toast 提示；解析错误：兜底默认值 + `console.warn`。
+- Blob URL 下载后 `URL.revokeObjectURL`；通知类接口首次调用需用户授权。
+
+## 5. 验证清单（缺一不可）
+1. `node --check` + 相关 `node --test` / 项目门禁脚本；
+2. 变异验证（给守卫注入违规确认变红，宁可假阴性不要假阳性）；
+3. **真机脚本管理器**：实际页面加载 + 关键交互 + 控制台无异常（脚本不运行时先查 `@match` / 扩展开关 / Console）；
+4. 版本号多处真相同步（头 `@version`、init 日志、`scriptVersion` 兜底、README 顶部）。

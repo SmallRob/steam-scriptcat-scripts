@@ -2,7 +2,7 @@
 // @name         Steam 笔记管理器
 // @name:en      Steam Notes Manager
 // @namespace    https://github.com/steamplus-kit/steam-badge-atlas
-// @version      1.0.0
+// @version      1.0.1
 // @author       SmallRob
 // @description  管理 Steam 游戏笔记。笔记本体在 Steam 客户端本地（没有 Web API），本脚本通过你自己的 data-hub 读写：读 /notes（中文全文检索），写 /ingest/steam_note。支持按游戏分组、编辑、新建、导出 JSON/Markdown/CSV。数据落在你自己的私有库里，不经过 Steam 社区接口。
 // @description:en Manage Steam game notes. Notes live in the Steam client's local files (there is no web API), so this script reads and writes them through your own data-hub: GET /notes (Chinese full-text search) and POST /ingest/steam_note. Group by game, edit, create, export JSON/Markdown/CSV.
@@ -15,7 +15,6 @@
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        unsafeWindow
-// @connect      hub.leansoftx.com
 // @connect      cdn.jsdelivr.net
 // @run-at       document-idle
 // @noframes
@@ -58,13 +57,18 @@
 (function () {
     'use strict';
 
-    const VERSION = '1.0.0';
+    const VERSION = '1.0.1';
     const NS = 'snm';
 
     // =====================================================================
     // 配置
     // =====================================================================
-    const HUB_DEFAULT_BASE_URL = 'https://hub.leansoftx.com';
+    // Hub 默认地址不在公开源码中硬编码：构建/打包时通过环境变量 HUB_URL 注入下方占位常量，
+    // 或打包环境提供 process.env.HUB_URL；都未注入时为空，由用户在设置里填写 hub 地址（或走远程端点）。
+    const HUB_BUILD_ENV_URL = (typeof process !== 'undefined' && process.env && process.env.HUB_URL)
+        ? String(process.env.HUB_URL).trim().replace(/\/+$/, '')
+        : '';
+    const HUB_DEFAULT_BASE_URL = '__HUB_DEFAULT_BASE_URL__';
     const HUB_ENDPOINT_REMOTE_URL =
         'https://cdn.jsdelivr.net/gh/steamplus-kit/steam-namespace@main/data/hub-endpoint.json';
     const HUB_ENDPOINT_GM_KEY = 'snm_hub_endpoint_cache_v1';
@@ -82,13 +86,20 @@
     const Core = {
         VERSION,
 
-        /** 端点三级回落：用户设置 → 远程 hub-endpoint.json → 内置常量 */
+        /** 端点三级回落：用户设置 → 远程 hub-endpoint.json → 构建注入的默认地址 */
         resolveHubUrl(state = {}) {
             const custom = String(state.hubUrl || '').trim().replace(/\/+$/, '');
             if (custom) return custom;
             const remote = state.remoteEndpoint && state.remoteEndpoint.baseUrl;
             if (remote) return String(remote).replace(/\/+$/, '');
-            return HUB_DEFAULT_BASE_URL;
+            return Core.defaultHubUrl();
+        },
+
+        /** 构建期注入的默认地址（占位常量未替换时回落 process.env.HUB_URL，再回落空串） */
+        defaultHubUrl() {
+            let def = String(HUB_DEFAULT_BASE_URL || '').trim().replace(/\/+$/, '');
+            if (def.indexOf('__HUB_') === 0) def = '';
+            return def || HUB_BUILD_ENV_URL;
         },
 
         /**
@@ -420,7 +431,7 @@
         _configureAuth() {
             const s = Settings.load();
             if (typeof window.SAAAuth === 'undefined' || !window.SAAAuth.configure) return false;
-            if (!s.seal) return false;
+            if (!s.seal || !Hub.baseUrl()) return false;
             try {
                 window.SAAAuth.configure({
                     seal: s.seal,
@@ -440,6 +451,12 @@
          * ⚠️ 不用 fetch：hub 的 CORS 只放行 null origin（本地工具），页面 fetch 会被拦。
          */
         async request(path, opts = {}) {
+            const base = Hub.baseUrl();
+            if (!base) {
+                const err = new Error('未配置 hub 地址：请在设置里填写你的 hub 服务地址');
+                err.code = 'E_NO_HUB_URL';
+                throw err;
+            }
             const method = (opts.method || 'GET').toUpperCase();
             const body = opts.body == null ? null
                 : (typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body));
@@ -460,7 +477,7 @@
                 err.code = 'E_NO_CREDENTIAL';
                 throw err;
             }
-            const url = Hub.baseUrl() + path;
+            const url = base + path;
             const headers = Object.assign({ 'Authorization': 'Bearer ' + token }, opts.headers || {});
             if (body != null && !headers['Content-Type']) headers['Content-Type'] = 'text/plain';
 
@@ -1051,7 +1068,7 @@
   </div>
   <div id="${NS}-settings" class="${NS}-settings ${NS}-hidden">
     <label class="${NS}-field">Hub 地址
-      <input id="${NS}-set-hub" type="text" placeholder="https://hub.leansoftx.com"></label>
+      <input id="${NS}-set-hub" type="text" placeholder="https://你的-hub-地址"></label>
     <label class="${NS}-field">Hub Token（本地自用最省事）
       <input id="${NS}-set-token" type="text" placeholder="粘贴 hub 的 token"></label>
     <label class="${NS}-field">Seal（可选；正式发布用，走设备签名会话）
@@ -1070,7 +1087,7 @@
         try {
             if (!document.body) return;
             UI.mount();
-            // 远程端点热更（失败就保留内置常量，静默）
+            // 远程端点热更（失败则回落构建注入的默认地址，静默）
             Hub.resolveRemoteEndpoint().then(() => {
                 if (UI.open) UI.reload();
             });
