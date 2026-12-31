@@ -29,8 +29,7 @@ Steam 系列的**用户脚本发布仓库**（ScriptCat / Tampermonkey / GreasyF
 | 脚本 | 版本 | 作用 | 安装 |
 |---|---|---|---|
 | [Steam 评测编辑器](steam-recommend-editor/steam-recommend-editor.js) | 1.0.2 | 评测框 BBCode 工具栏、实时预览、Markdown 导出、草稿保护 | [安装](steam-recommend-editor/steam-recommend-editor.js) |
-| [Steam 免费入库助手](steam-free-library-helper/steam-free-library-helper.js) | 3.0.0 | 清单同步、分类、核验、分批领取（面板内完成） | [安装](steam-free-library-helper/steam-free-library-helper.js) |
-| [Steam 免费入库助手 · 后台任务](steam-free-library-helper/steam-free-library-backtask.js) | 2.2.4 | 上一条的后台模块（`@background`，面板关闭后继续执行） | [安装](steam-free-library-helper/steam-free-library-backtask.js) |
+| [Steam 免费入库助手](steam-free-library/steam-free-library.user.js) | 3.0.0 | 清单同步、分类、核验、记录导入与分批领取（商店标签页内完成，无需配套后台脚本） | [安装](steam-free-library/steam-free-library.user.js) |
 | [Steam 个人日历折扣分析](steam-personal-calendar/Steam-Personal-Calendar.user.js) | 1.17.0 | 个人日历折扣、史低与风险分析 | [安装](steam-personal-calendar/Steam-Personal-Calendar.user.js) |
 | [Steam 许可分类器](steam-account-history/Steam-License-Classifier/Steam-License-Classifier.user.js) | 2.6.3 | 账户许可证来源分类与统计 | [安装](steam-account-history/Steam-License-Classifier/Steam-License-Classifier.user.js) |
 | [Steam 消费历史分类器](steam-account-history/Steam-Spending-History-Classifier/Steam-Spending-History-Classifier.user.js) | 2.5.3 | 消费历史分类与复盘 | [安装](steam-account-history/Steam-Spending-History-Classifier/Steam-Spending-History-Classifier.user.js) |
@@ -87,8 +86,6 @@ Steam 系列的**用户脚本发布仓库**（ScriptCat / Tampermonkey / GreasyF
 
 | 作者 | 脚本 | 版本 | 许可 | 来源 | 归档副本 |
 |---|---|---|---|---|---|
-| RayRoad | Steam Market Listings Group | 3.2.9 | MIT | Greasyfork 590179 | [脚本](third-party/steam-market-listings-group/steam-market-listings-group.user.js) |
-| RayRoad | Better_SEE_Inventory | 1.2.2 | MIT | [ScriptCat 9905](https://scriptcat.org/zh-CN/script-show-page/9905) | [脚本](third-party/Better_SEE_Inventory/Better_SEE_Inventory.user.js) |
 | beerlee | Steam Registerkey Enhancer | 1.1.3 | MIT | [GitHub beerleexc](https://github.com/beerleexc/Steam-Registerkey-Enhancer) | [脚本](third-party/Steam-Registerkey-Enhancer/Steam-Registerkey-Enhancer.js) |
 | Jerre Jiang | Steam 游戏库标签筛选 | 1.3.0 | MIT | [GitHub datou1996](https://github.com/datou1996/steam-tag-filter) | [脚本](third-party/steam-tag-filter/steam-tag-filter.js) |
 
@@ -110,8 +107,6 @@ steam-scriptcat-scripts/
 ├── game-plant-export-script/   多平台增强脚本集合
 │   └── <platform>-enhancer/
 └── third-party/                第三方脚本归档（他人创作，保留原作者标记，不接管维护）
-    ├── Better_SEE_Inventory/             RayRoad · ScriptCat 9905
-    ├── steam-market-listings-group/       RayRoad · Greasyfork 590179
     ├── Steam-Registerkey-Enhancer/        beerlee · GitHub beerleexc
     └── steam-tag-filter/                  Jerre Jiang · GitHub datou1996
 ```
