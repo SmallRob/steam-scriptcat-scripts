@@ -74,7 +74,7 @@ Steam 系列的**用户脚本发布仓库**（ScriptCat / Tampermonkey / GreasyF
 
 | 脚本 | 版本 | 作用 | 安装 |
 |---|---|---|---|
-| [GitHub 增强套件](github-enhancer-scripts/github-plus-enhancer.user.js) | 0.3.1 | 个人主页美化与增强 | [安装](github-enhancer-scripts/github-plus-enhancer.user.js) |
+| [GitHub 增强套件](github-enhancer-scripts/github-plus-enhancer.user.js) | 0.3.2 | 界面汉化（含组织设置）、个人主页美化与增强 | [安装](github-enhancer-scripts/github-plus-enhancer.user.js) |
 | [Nexus Mods 增强](nexusmods-enhancer/nexusmods-enhancer.user.js) | 1.6.0 | 模组搜索、下载与收藏增强 | [安装](nexusmods-enhancer/nexusmods-enhancer.user.js) |
 | [Steamdb 增强](steamdb-freepackages-enhancer/steamdb-freepackages-sorter.user.js) | 1.1.2 | SteamDB 免费包排序与筛选 | [安装](steamdb-freepackages-enhancer/steamdb-freepackages-sorter.user.js) |
 
