@@ -53,7 +53,10 @@ Steam 系列的**用户脚本发布仓库**（ScriptCat / Tampermonkey / GreasyF
 | [Steam 创意工坊增强](steam-workshop-enhancer/steam-workshop-enhancer.user.js) | 1.8.3 | 创意工坊订阅、下载、美术资源增强 | [安装](steam-workshop-enhancer/steam-workshop-enhancer.user.js) |
 | [Steam 愿望单分析增强](steam-wishlist-exporter/Steam-Wishlist-Sidebar.user.js) | 1.19.1 | 愿望单侧边栏：折扣、史低、区域比价 | [安装](steam-wishlist-exporter/Steam-Wishlist-Sidebar.user.js) |
 | [Steam 愿望单导出器](steam-wishlist-exporter/wishlist-exporter/Steam-Wishlist-Exporter.user.js) | 2.2.26 | 愿望单清单导出（CSV / JSON）与决策卡片 | [安装](steam-wishlist-exporter/wishlist-exporter/Steam-Wishlist-Exporter.user.js) |
+| [Steam 愿望单助手](steam-wishlist-helper/steam-wishlist-helper.user.js) | 1.0.1 | 愿望单筛选与批量移除（RayRoad） | [安装](steam-wishlist-helper/steam-wishlist-helper.user.js) |
 | [Steam 社区市场增强](steam-market-enhancer/steam-market-enhancer.user.js) | 3.10.4 | 上架汇总、超价/低价检测、批量改价重挂、批量下架 | [安装](steam-market-enhancer/steam-market-enhancer.user.js) |
+| [Steam 市场挂单聚合（Market Listings Group）](steam-market-listings-group/steam-market-listings-group.user.js) | 3.2.9 | 挂单详情聚合筛选、批量下架与重新上架（RayRoad） | [安装](steam-market-listings-group/steam-market-listings-group.user.js) |
+| [Steam 库存增强（Better_SEE_Inventory）](better-see-inventory/better-see-inventory.user.js) | 1.2.2 | 库存页布局重设计：筛选、搜索、分类切换（RayRoad，延续 Steam Economy Enhancer） | [安装](better-see-inventory/better-see-inventory.user.js) |
 | [Steam 展柜上传器](steam-showcase-uploader/steam-showcase-uploader.user.js) | 0.2.2 | 批量上传展柜素材（走 Steam Chat 客户端通道，免 F12） | [安装](steam-showcase-uploader/steam-showcase-uploader.user.js) |
 | [Steam 收藏夹管理器](steam-client-helper/steam-local-clients/steam-collection-manager/steam-collection-manager.user.js) | 1.0.1 | 官方收藏夹的读取与写入（需自建 Hub 服务） | [安装](steam-client-helper/steam-local-clients/steam-collection-manager/steam-collection-manager.user.js) |
 | [Steam 笔记管理器](steam-client-helper/steam-local-clients/steam-notes-manager/steam-notes-manager.user.js) | 1.0.1 | 游戏笔记的读取、检索与编辑（需自建 Hub 服务） | [安装](steam-client-helper/steam-local-clients/steam-notes-manager/steam-notes-manager.user.js) |
