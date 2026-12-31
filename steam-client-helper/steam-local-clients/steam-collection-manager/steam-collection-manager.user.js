@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Steam 收藏夹管理器
 // @name:en      Steam Collection Manager
-// @namespace    https://github.com/SmallRob/steam-card-view
+// @namespace    https://github.com/steamplus-kit/steam-scriptcat-scripts
 // @version      1.0.0
 // @author       SmallRob
 // @description  管理 Steam 官方收藏夹。收藏本体在 Steam 客户端本地（没有 Web API），本脚本通过你自己的 data-hub 读写：读 /collections（本地 Steam 云收藏的镜像），写 /ingest/collection + /ingest/collection_game。可查看每个夹里的游戏、新建/重命名/删除夹、导出 JSON/CSV。数据落在你自己的私有库里。

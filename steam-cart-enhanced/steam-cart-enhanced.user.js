@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Steam 购物车增强
 // @name:en      Steam Cart Enhanced
-// @namespace    https://github.com/SmallRob/steam-card-view
+// @namespace    https://github.com/steamplus-kit/steam-scriptcat-scripts
 // @author       SmallRob
 // @version      1.10.0
 // @description  外币价格看不懂、折扣到期易错过、跨区比价太麻烦：在购物车内直接换算人民币、提醒优惠倒计时、对比跨区价与 ITAD 史低，还支持暂存商品（与「游戏库查看器」「愿望单侧栏」三方互通）；右下角「卡牌回本」按 steam.tools 全库套装快照估算掉卡回血与净成本。v1.6 钱味三件套：比史低合计卡、等一等徽标、≥80% 一键勾选；结算批次随行落盘金额/币种/折扣/时间戳。v1.7 批量管理：粘贴 ID/链接批量加购（3 并发 + 回读校验）、导出可分享清单、转送礼/转自用、清空购物车——全部走 2026-12 新通道（同源表单 + um 网关，无需 token）。v1.8 智能导入：粘贴游戏名清单自动解析、本人/家庭库已有默认跳过、先预览后加购（无折扣/低置信匹配默认不勾）、愿望单折扣一键导入、预算护栏与可晒省钱卡；无 ITAD Key 也能看史低（CheapShark 免费全店史低）。
@@ -3007,7 +3007,7 @@
             if (hit && (nowMs() - hit.ts) < CFG.ITAD_TTL) { if (!hit.none) out[id] = hit; }
             else need.push(id);
         });
-        const UA = { 'User-Agent': 'SteamCartEnhanced/' + VERSION + ' (userscript; +https://github.com/SmallRob/steam-scriptcat-scripts)' };
+        const UA = { 'User-Agent': 'SteamCartEnhanced/' + VERSION + ' (userscript; +https://github.com/steamplus-kit/steam-scriptcat-scripts)' };
         for (const id of need) {
             try {
                 const look = await gmJson(CFG.CS_LOOKUP + encodeURIComponent(String(id)), 15000, UA);

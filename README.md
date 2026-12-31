@@ -126,7 +126,7 @@ steam-scriptcat-scripts/
 
 ## 反馈与问题
 
-请在本仓库提 [Issue](https://github.com/SmallRob/steam-scriptcat-scripts/issues)。
+请在本仓库提 [Issue](https://github.com/steamplus-kit/steam-scriptcat-scripts/issues)。
 
 ## License
 

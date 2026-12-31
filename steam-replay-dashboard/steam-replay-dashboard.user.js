@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Steam 年度回顾仪表板
 // @name:en      Steam Replay Dashboard
-// @namespace    https://github.com/SmallRob/steam-scriptcat-scripts
+// @namespace    https://github.com/steamplus-kit/steam-scriptcat-scripts
 // @version      1.7.0
 // @description  在 Steam 年度回顾页叠加浮窗仪表板：Top3 封面焦点、总时长、每月游戏时间（占比）、一句话短评（换一句）、每月最爱网格、游玩标签雷达、游戏发行年代环、游玩设备表、社区动态、5套配色主题、隐私模式，并提供年度大奖回顾（2016 起历届获奖名单与你的回顾交集）、年度消费与年度入库视图，可一键导出 JSON。
 // @description:en  A floating year-in-review dashboard over Steam Replay: playtime, monthly curve, top games, achievements and platform split, plus a Steam Awards retrospective (winners since 2016 cross-referenced with your replay), a yearly spending view (multi-currency purchase history) and a yearly license view that classifies CDKey, store, free and gift acquisitions. One-click JSON export.

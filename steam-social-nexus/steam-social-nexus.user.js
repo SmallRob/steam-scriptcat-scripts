@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Steam 好友动态与社交中心
-// @namespace    https://github.com/SmallRob/steam-social-nexus
+// @namespace    https://github.com/steamplus-kit/steam-social-nexus
 // @version      4.44.0
 // @description  Steam 好友动态与社交中心：页首直达社交中心深度大盘（玩家画像 / 成就墙 / 好友数据 / 好友排行 / 成就排行 / 游戏比对），两列好友与游戏库、瀑布流浏览、愿望单和成就汇总。社交中心含上手指引、页面说明与一键引导；我的游戏与好友 → 游戏库支持搜索 / 排序 / 12 个核心标签筛选。v4.43.0 社交中心右侧边缘拉手支持显示模式（默认检测到 SGLV 拉手时自动隐藏，避免两个拉手并排；设置里可选始终显示 / 隐藏），与 SGLV 个人信息面板兼容（互斥收起 / 拉手让位 / 层级高于 SGLV 面板）；v4.42.0 动态页隐藏页首默认入口、拉手展开 / 折叠侧边窗口；侧边窗口默认不锁页面滚动、顶栏可切换全屏 / 侧边窗口并记住偏好，顶栏齿轮一键直达设置（API Key / SteamID / 缓存）。图片查看器：翻转/长图滚动/复位（快捷键 H/V/W/0）；按类型批量点赞（左键开始/停止，Shift 配置）；纯图模式导出原图清单。成就墙含缺口分析、全球保守分位、任意游戏全球档案（免 Key）、CSV/HTML 导出。
 // @author       SmallFork & SmallRob

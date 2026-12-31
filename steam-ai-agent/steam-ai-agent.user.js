@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Steam AI Agent 对话智能体
 // @name:en      Steam AI Agent Chat
-// @namespace    https://github.com/SmallRob/steam-ai-agent
+// @namespace    https://github.com/steamplus-kit/steam-ai-agent
 // @version      2.2.0
 // @author       SmallRob
 // @description  Steam 商店和社区的侧边栏 AI 助手。可以问游戏评测、值不值得买、当前折扣和史低、跨区价格、愿望单、官方动态和消费记录。也能直接读取你已安装的其他 Steam 脚本留在本机的缓存：游戏库和游玩时长、好友、家庭共享、市场、徽章、许可来源、点数和个人日历，不额外消耗 Steam 接口配额；社区页也能搜商店页同步过来的游戏库。支持 DeepSeek、智谱、通义、Kimi 等多模型，多段对话和自定义智能体。v1.43.0 起支持上传图片识别：可拖拽、粘贴或插入图片链接，让模型看图回答。v1.44.0 新增宽屏浮窗：一键把侧栏展开成居中的大窗口（可拖动、外点收起），工具调用折叠成「查看过程」、智能吸底滚动。v2.0.0 起移除插件版本共享检查、data-hub 登录与全部数据回流，只保留本机缓存与 Steam 公开接口；所有数据留在本机。

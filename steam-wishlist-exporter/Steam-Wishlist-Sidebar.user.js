@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Steam 愿望单分析增强
 // @name:en      Steam Wishlist Sidebar
-// @namespace    https://github.com/SmallRob/steam-card-view
+// @namespace    https://github.com/steamplus-kit/steam-scriptcat-scripts
 // @version      1.19.1
 // @description  打开 Steam 愿望单，右侧滑出分析面板：谁在打折、谁到了史低、哪些即将发售，一屏看完。封面、横版、列表随意切换，中文 / 拼音 / 英文都能搜，或导出 CSV / JSON。侧边栏里可以选区比价，把各区现价折成账户区货币，并筛出比本区便宜或正在打折的游戏。还有特卖日程、跨区送礼比价、进包次数。入手时机建议可填自己的 AI Key。安装后打开任意愿望单，点屏幕右缘即可试用。汇率多接口轮询 + 本地快照兜底，接口挂掉也不影响把外币折成账户区货币。还可一键把愿望单项加入购物车或暂存箱（与「Steam 购物车增强」联动）。v1.17 决策卡：史低扫描后按「买 / 可入 / 观望 / 等一等」四档给结论，汇总条直接算出等到史低还能省多少，一键复制可晒单的文本战报。v1.19 分类标签视图：按 Steam 社区标签浏览愿望单，支持多选标签「任一匹配 / 同时包含」、标签搜索，并给出命中数量、总价值、均价、折扣率等标签分析。
 // @description:en Open a Steam wishlist and a side panel slides in: what is on sale, what hit its historic low, and what is releasing soon, on one screen. Switch cover, wide-cover, or list view, search in Chinese, pinyin, or English, or export CSV/JSON. Compare regions inside the sidebar, convert every price into your account currency, and filter games that are cheaper or discounted abroad. Also includes the sale calendar, cross-region gift prices, bundle counts, and multi-source exchange rates with a local snapshot fallback. Add items straight to the cart or a shared shelf (works with Steam Cart Enhanced); buy-timing notes can use your own AI key. v1.17 decision card: after a low scan every item is graded buy / ok / hold / wait, the bar shows how much more you'd save at lows, and one click copies a shareable text report. v1.19 category tag view: browse the wishlist by Steam community tags with multi-select any/all matching, tag search and per-tag analysis (hits, total value, avg price, discount rate). After installing, open any wishlist and click the tab on the right edge.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Steam 个人日历折扣分析
 // @name:en      Steam Personal Calendar Discount Analysis Tool
-// @namespace    https://github.com/SmallRob/steam-card-view
+// @namespace    https://github.com/steamplus-kit/steam-scriptcat-scripts
 // @version      1.17.0
 // @description  Steam 个人日历只给外币标价，不告诉你值不值、该不该等。「日历换算」把全页标价换成本币，并补上跨区最低价、试玩版与抢先体验预警、同月扎堆、愿望单预算和折扣雷达；折扣雷达可按折扣力度筛选，促销游戏一键加购或写入「购物车增强」的暂存箱；「月历」页签按全站口径画出每天的发售数与预售数，点一天看清单，你的游戏绿点置顶，放大后只留月历。汇率走 Steam 参考价与即期牌价双锚点，陈旧数据自动弃用，取不到就保持原货币，绝不改错标价。
 // @description:en  Steam's Personal Calendar only shows prices in foreign currencies. Calendar Convert turns every price on the page into your currency and adds cross-region lows, demo and early-access warnings, crowded-month alerts, a wishlist budget and a discount radar. The radar filters by discount depth and sends sale games straight to the cart or to the Steam Cart Enhanced shelf. The Month tab builds a store-wide calendar of daily releases and upcoming games; pick a day to see its list, your own games pinned, with a focused fullscreen view. Rates use dual anchors, stale quotes are rejected, and if nothing can be fetched the original price stays untouched.

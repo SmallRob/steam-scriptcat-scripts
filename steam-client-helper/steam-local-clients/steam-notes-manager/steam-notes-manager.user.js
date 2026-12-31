@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Steam 笔记管理器
 // @name:en      Steam Notes Manager
-// @namespace    https://github.com/SmallRob/steam-card-view
+// @namespace    https://github.com/steamplus-kit/steam-scriptcat-scripts
 // @version      1.0.0
 // @author       SmallRob
 // @description  管理 Steam 游戏笔记。笔记本体在 Steam 客户端本地（没有 Web API），本脚本通过你自己的 data-hub 读写：读 /notes（中文全文检索），写 /ingest/steam_note。支持按游戏分组、编辑、新建、导出 JSON/Markdown/CSV。数据落在你自己的私有库里，不经过 Steam 社区接口。
