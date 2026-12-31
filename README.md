@@ -90,6 +90,7 @@ Steam 系列的**用户脚本发布仓库**（ScriptCat / Tampermonkey / GreasyF
 | RayRoad | Steam Market Listings Group | 3.2.9 | MIT | Greasyfork 590179 | [脚本](third-party/steam-market-listings-group/steam-market-listings-group.user.js) |
 | RayRoad | Better_SEE_Inventory | 1.2.2 | MIT | [ScriptCat 9905](https://scriptcat.org/zh-CN/script-show-page/9905) | [脚本](third-party/Better_SEE_Inventory/Better_SEE_Inventory.user.js) |
 | beerlee | Steam Registerkey Enhancer | 1.1.3 | MIT | [GitHub beerleexc](https://github.com/beerleexc/Steam-Registerkey-Enhancer) | [脚本](third-party/Steam-Registerkey-Enhancer/Steam-Registerkey-Enhancer.js) |
+| Jerre Jiang | Steam 游戏库标签筛选 | 1.3.0 | MIT | [GitHub datou1996](https://github.com/datou1996/steam-tag-filter) | [脚本](third-party/steam-tag-filter/steam-tag-filter.js) |
 
 详见 [third-party/README.md](third-party/README.md)。
 
@@ -110,8 +111,9 @@ steam-scriptcat-scripts/
 │   └── <platform>-enhancer/
 └── third-party/                第三方脚本归档（他人创作，保留原作者标记，不接管维护）
     ├── Better_SEE_Inventory/             RayRoad · ScriptCat 9905
-    ├── steam-market-listings-group/     RayRoad · Greasyfork 590179
-    └── Steam-Registerkey-Enhancer/      beerlee · GitHub beerleexc
+    ├── steam-market-listings-group/       RayRoad · Greasyfork 590179
+    ├── Steam-Registerkey-Enhancer/        beerlee · GitHub beerleexc
+    └── steam-tag-filter/                  Jerre Jiang · GitHub datou1996
 ```
 
 ---
