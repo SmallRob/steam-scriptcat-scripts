@@ -96,6 +96,18 @@ Steam 系列的**用户脚本发布仓库**（ScriptCat / Tampermonkey / GreasyF
 
 ---
 
+## 独立脚本库（外部仓库）
+
+以下脚本托管在独立仓库、由 **原作者 oXnMe 独立维护**，本仓库仅做引用登记。安装、更新与问题反馈请前往对应仓库。
+
+| 脚本 | 作者 | 作用 | 仓库 |
+|---|---|---|---|
+| Steam × PS Plus 叠加层（steam-psplus-overlay） | oXnMe | Steam 商店页展示游戏在 PS Plus 各档位状态、当期动态速览与临期倒计时 | [GitHub steamplus-kit/steam-psplus-overlay](https://github.com/steamplus-kit/steam-psplus-overlay) |
+| Steam 整理助手（steam-tidy） | oXnMe | 按厂商批量忽略、愿望单/关注/群组批量清理、Givee/GamesForFarm 任务自动补做与到期清理 | [GitHub steamplus-kit/steam-tidy](https://github.com/steamplus-kit/steam-tidy) |
+| KeyScanDumper（steam-keyscan-dumper） | oXnMe | Fanatical / Humble Bundle / DailyIndieGame 一键扫描、批量刮取 Key、订单汇总与 Steam 批量激活 | [GitHub steamplus-kit/steam-keyscan-dumper](https://github.com/steamplus-kit/steam-keyscan-dumper) |
+
+---
+
 ## 目录结构
 
 ```
