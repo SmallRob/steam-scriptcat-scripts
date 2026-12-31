@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Better_SEE_Inventory
-// @namespace    https://steamcommunity.com/
-// @version      1.1.0
+// @namespace    https://scriptcat.org/zh-CN/users/222033
+// @version      1.2.2
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22bg%22%20x2%3D%22.4%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23203c59%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23081426%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22top%22%20x2%3D%221%22%20y2%3D%22.65%22%3E%3Cstop%20stop-color%3D%22%23f1ffff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2363eeff%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22url(%23bg)%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke%3D%22%23398aff%22%20d%3D%22m10%2041%2022%2012%2022-12%22%2F%3E%3Cpath%20stroke%3D%22%2328cbff%22%20d%3D%22m10%2031%2022%2012%2022-12%22%2F%3E%3C%2Fg%3E%3Cpath%20fill%3D%22url(%23top)%22%20d%3D%22M32%207%2042%2012.5%2032%2018%2022%2012.5ZM19%2014%2029%2019.5%2019%2025%209%2019.5ZM45%2014%2055%2019.5%2045%2025%2035%2019.5ZM32%2021%2042%2026.5%2032%2032%2022%2026.5Z%22%2F%3E%3C%2Fsvg%3E
-// @description  Steam 库存页：应用栏、筛选与操作区、网格、分页、右侧物品信息/市场信息双标签
+// @description  延续了 Steam Economy Enhancer 的经典功能与操作习惯，重新设计了库存页面的布局与交互方式，在保留 Steam 原生视觉风格的同时，让库存管理更加直观、高效。
 // @match        *://steamcommunity.com/id/*/inventory*
 // @match        *://steamcommunity.com/profiles/*/inventory*
 // @grant        none
@@ -200,13 +200,7 @@ var SETTINGS_DEFAULTS = {
   PRICE_IGNORE_LOWEST_Q: 1,
   PRICE_MIN_LIST_PRICE: 0.03,
   INVENTORY_PRICE_LABELS: 1,
-  QUICK_SELL_BUTTONS: 1,
-  MIN_NORMAL_PRICE: 0.05,
-  MAX_NORMAL_PRICE: 2.50,
-  MIN_FOIL_PRICE: 0.15,
-  MAX_FOIL_PRICE: 10.00,
-  MIN_MISC_PRICE: 0.05,
-  MAX_MISC_PRICE: 10.00
+  QUICK_SELL_BUTTONS: 1
 };
 var SETTINGS_RULES = {
   PRICE_ALGORITHM: { min: 1, max: 4, int: 1 },
@@ -504,7 +498,7 @@ var app = {
   }
 };
 
-/* ---------- 定价与出售设置：localStorage 持久化，缺省值与 SEE 一致 ---------- */
+/* ---------- 定价与出售设置：localStorage 持久化，三类物品的默认区间随钱包变化 ---------- */
 function sanitizeSetting(key, value, fallback) {
   if (typeof SETTINGS_RULES[key] === "undefined") {
     return (value === 1 || value === true || value === "1") ? 1 : 0;
@@ -516,10 +510,28 @@ function sanitizeSetting(key, value, fallback) {
   return rule.int ? Math.round(n) : roundMoney(n);
 }
 
+// 仅未保存过的区间端点跟随钱包，保留用户明确设置的金额。
+var defaultRangeKeys = new Set();
+["NORMAL", "FOIL", "MISC"].forEach(function (type) {
+  defaultRangeKeys.add("MIN_" + type + "_PRICE");
+  defaultRangeKeys.add("MAX_" + type + "_PRICE");
+});
+
+function updateRangeDefaults(values) {
+  var min = minBuyerYuan(), max = walletMaxBuyerCents() / 100;
+  defaultRangeKeys.forEach(function (key) {
+    SETTINGS_DEFAULTS[key] = key.startsWith("MIN_") ? min : max;
+    if (values) values[key] = SETTINGS_DEFAULTS[key];
+  });
+}
+
+updateRangeDefaults();
+
 function applyWalletSettings(values) {
   var signature = [WALLET.currencyId, WALLET.increment, WALLET.floor, WALLET.tradeMax, WALLET.ppct, WALLET.spct].join("|");
   if (values.walletRules === signature) return;
   Object.defineProperty(values, "walletRules", { value: signature, configurable:true });
+  updateRangeDefaults(values);
   var max = walletMaxBuyerCents();
   values.PRICE_MIN_LIST_PRICE = walletPriceBoundary(centsFromMoney(values.PRICE_MIN_LIST_PRICE), true) / 100;
   ["NORMAL", "FOIL", "MISC"].forEach(function (type) {
@@ -539,7 +551,10 @@ var SETTINGS = (function () {
       var saved = JSON.parse(raw);
       if (saved && typeof saved === "object") {
         Object.keys(SETTINGS_DEFAULTS).forEach(function (k) {
-          if (typeof saved[k] !== "undefined") out[k] = sanitizeSetting(k, saved[k], out[k]);
+          if (typeof saved[k] !== "undefined") {
+            defaultRangeKeys.delete(k);
+            out[k] = sanitizeSetting(k, saved[k], out[k]);
+          }
         });
         if (saved.PRICE_MIN_LIST_PRICE != null && !saved.inclusiveMinPrice) {
           out.PRICE_MIN_LIST_PRICE = roundMoney(out.PRICE_MIN_LIST_PRICE + 0.01);
@@ -560,7 +575,10 @@ function saveSettings(patch) {
   Object.keys(SETTINGS_DEFAULTS).forEach(function (k) { next[k] = SETTINGS[k]; });
   if (patch && typeof patch === "object") {
     Object.keys(SETTINGS_DEFAULTS).forEach(function (k) {
-      if (Object.prototype.hasOwnProperty.call(patch, k)) next[k] = sanitizeSetting(k, patch[k], SETTINGS_DEFAULTS[k]);
+      if (Object.prototype.hasOwnProperty.call(patch, k)) {
+        defaultRangeKeys.delete(k);
+        next[k] = sanitizeSetting(k, patch[k], SETTINGS_DEFAULTS[k]);
+      }
     });
   }
   applyWalletSettings(next);
@@ -2689,57 +2707,38 @@ function priceCentsForTile(it) {
   return buyerCentsFromNet(Math.max(net, buy));
 }
 
-function tileHtml(it, extraCls, count, selOverride, useListingPrice, partial) {
-  var sel = selOverride !== undefined ? selOverride : state.selected.has(it.id);
-  var active = state.activeId === it.id;
-  var locked = isLocked(it);
+function decorateTile(tile, unit, index) {
+  var it = unit.rep || unit;
+  var count = unit.ids ? unit.ids.length : 0;
+  var selected = count ? unit.ids.filter(function (id) { return state.selected.has(id); }).length : 0;
+  tile.parentElement.classList.add("sih-visible");
+  tile.parentElement.style.order = index;
+  tile.dataset.id = it.id;
+  tile.dataset.mkey = it.marketHash ? marketKeyOf(it) : "";
+  tile.classList.toggle("selectable", isSelectable(it));
+  tile.classList.toggle("group-rep", !!count);
+  tile.classList.toggle("partial", selected > 0 && selected < count);
+  tile.classList.toggle("activeInfo", unitHasId(unit, state.activeId));
+  tile.classList.toggle("selected", count ? selected === count : state.selected.has(it.id));
+  tile.classList.toggle("dimmed", isLocked(it));
+  applyPriceBadgeToTile(tile, it);
   var badge = "";
   if (it.status === STATUS.PROTECTED) {
-    badge = '<span class="state-badge protected">' + esc(TEXT.badgeProtected + (it.protectUntil ? it.protectUntil.slice(5, 10) : "")) + '</span>';
+    badge = '<span data-sih-badge class="state-badge protected">' + esc(TEXT.badgeProtected + (it.protectUntil ? it.protectUntil.slice(5, 10) : "")) + '</span>';
   } else if (it.status === STATUS.UNTRADABLE) {
-    badge = '<span class="state-badge untradable">' + esc(TEXT.badgeUntradable) + '</span>';
+    badge = '<span data-sih-badge class="state-badge untradable">' + esc(TEXT.badgeUntradable) + '</span>';
   } else if (it.status === STATUS.LISTED) {
     var pending = !it.listing && app.inv && app.inv.listingState === "loading";
-    badge = '<span class="state-badge listed">' + esc(pending ? "查价中" : useListingPrice ? TEXT.badgeGroupListed : TEXT.badgeListed) + '</span>';
+    badge = '<span data-sih-badge class="state-badge listed">' + esc(pending ? "查价中" : count ? TEXT.badgeGroupListed : TEXT.badgeListed) + '</span>';
   }
-  var pc = priceCentsForTile(it);
-  var priceHtml = pc ? '<div class="inventory_item_price' + (it.status === STATUS.LISTED ? ' listed' : '') + '">' + esc(pc === Infinity ? "∞" : fmtCents(pc)) + '</div>' : '';
-  var title = it.name + " · " + statusText(it) + (count ? " · " + count + " 件" : "");
-  var mkey = it.marketHash ? marketKeyOf(it) : "";
-  return '<div class="item' + extraCls +
-    (isSelectable(it) ? ' selectable' : '') +
-    (partial ? ' partial' : '') +
-    (active ? ' activeInfo' : '') +
-    (sel ? ' selected' : '') +
-    (locked ? ' dimmed' : '') +
-    '" data-id="' + esc(it.id) + '"' + (mkey ? ' data-mkey="' + esc(mkey) + '"' : '') +
-    ' title="' + esc(title) + '">' +
-    '<img class="icon" src="' + esc(it.icon) + '" alt="' + esc(it.name) + '">' +
-    priceHtml + badge +
-    (count ? '<div class="group-count">×' + count + '</div>' : '') +
-    '<div class="item-name">' + esc(it.name) + '</div></div>';
+  tile.insertAdjacentHTML("beforeend", badge +
+    (count ? '<div data-sih-badge class="group-count">×' + count + '</div>' : '') +
+    '<div data-sih-badge class="item-name">' + esc(it.name) + '</div>');
 }
 
-/* 网格加载占位：首屏加载/按需续拉分页时显示与单元格同尺寸的骨架屏 */
 function gridIsWaiting() {
   if (state.pageLoading) return true;
   return !!(state.loading && !pageUnits.length && !state.items.length);
-}
-
-function skeletonCount() {
-  var total = state.totalCount || 0;
-  if (!total) return state.perPage;
-  var remain = total - (state.page - 1) * state.perPage;
-  if (remain <= 0) return state.perPage;
-  return Math.min(state.perPage, remain);
-}
-
-function skeletonHtml() {
-  var n = skeletonCount();
-  var one = '<div class="item sih-skeleton" aria-hidden="true"><span class="sk-icon"></span><span class="sk-badge"></span><span class="sk-name"></span></div>';
-  var out = "";
-  for (var i = 0; i < n; i++) out += one;
-  return out;
 }
 
 /* 当前页卡片价格角标：按 SEE 的逐格串行加载方式取价，到价只更新对应格子角标，失败重试一次，不重绘整个网格 */
@@ -2784,14 +2783,15 @@ function tileQuoteCandidates() {
 
 function applyPriceBadgeToTile(tile, it) {
   var pc = priceCentsForTile(it);
-  var priceEl = tile.querySelector(".inventory_item_price");
+  var priceEl = tile.querySelector(".inventory_item_price[data-sih-badge]");
   if (!pc) {
     if (priceEl) priceEl.remove();
     return;
   }
   if (!priceEl) {
     priceEl = document.createElement("div");
-    var icon = tile.querySelector(".icon");
+    priceEl.dataset.sihBadge = "";
+    var icon = tile.querySelector("img");
     if (icon && icon.nextSibling) tile.insertBefore(priceEl, icon.nextSibling);
     else tile.appendChild(priceEl);
   }
@@ -2800,9 +2800,9 @@ function applyPriceBadgeToTile(tile, it) {
 }
 
 function refreshTilesForKey(key) {
-  var holder = document.getElementById("item-holder");
+  var holder = document.getElementById("inventories");
   if (!holder) return;
-  var tiles = holder.querySelectorAll(".item");
+  var tiles = holder.querySelectorAll(".sih-visible .item[data-id]");
   for (var i = 0; i < tiles.length; i++) {
     var tile = tiles[i];
     if (tile.getAttribute("data-mkey") !== key) continue;
@@ -2910,29 +2910,97 @@ function requestTileQuotes() {
   tileQuotePump(pool);
 }
 
+/* 原生分页会延迟挂载。先取已有节点，再取 Steam 缓存，尚未加载的资产交给同一套 Steam 构造方法。 */
+function sessionAsset(it, element) {
+  var session = app.inv && app.inv.ctx[it.contextid];
+  var desc = session && session.descriptions[it.classid + "_" + it.instanceid];
+  if (!desc) return null;
+  return { appid: it.appid, contextid: it.contextid, assetid: it.assetid,
+    classid: it.classid, instanceid: it.instanceid, amount: it.amount,
+    description: desc, element: element, homeElement: element && element.parentElement };
+}
+
+function nativeTile(root, page, it) {
+  var data = window.g_rgAppContextData && window.g_rgAppContextData[it.appid];
+  var ctx = data && data.rgContexts && data.rgContexts[it.contextid];
+  var inv = ctx && ctx.inventory;
+  var asset = inv && inv.m_rgAssets && inv.m_rgAssets[it.assetid];
+  var tile = document.getElementById(it.id);
+  if (tile && tile.dataset.sihTemporary && asset && asset.element && tile !== asset.element) {
+    tile.parentElement.remove();
+    tile = asset.element;
+  }
+  if (tile && tile.isConnected && !root.contains(tile)) return null;
+  if (!tile && asset) tile = asset.element;
+  if (!tile && inv && inv.CreateEmptyItemHolder && inv.BuildItemElement) {
+    var slot = inv.CreateEmptyItemHolder(state.page - 1);
+    var item = slot.children(".item");
+    asset = sessionAsset(it, item[0]);
+    if (!asset) return null;
+    inv.BuildItemElement(asset, item);
+    tile = item[0];
+    tile.dataset.sihTemporary = "1";
+  }
+  if (!tile || tile.id !== it.id || !tile.parentElement) return null;
+  if (!root.contains(tile)) page.appendChild(tile.parentElement);
+  if (inv && inv.LoadItemImage && window.$J) inv.LoadItemImage(window.$J(tile));
+  return tile;
+}
+
+function drawNativeGrid(holder) {
+  var waiting = gridIsWaiting();
+  var active = window.g_ActiveInventory;
+  var first = active && active.m_rgPages && active.m_rgPages[0];
+  var page = first && first.m_$Page && first.m_$Page[0];
+  if (!page || !holder.contains(page)) page = holder.querySelector('.inventory_ctn:not([style*="display: none"]) .inventory_page');
+  var root = page && page.parentElement;
+  var visible = new Set(waiting ? [] : pageUnits.map(unitFirstId));
+  $$(".sih-visible", holder).forEach(function (slot) {
+    slot.classList.remove("sih-visible");
+    slot.style.order = "";
+    var tile = slot.querySelector(".item[data-id]");
+    if (!tile) return;
+    if (tile.dataset.sihTemporary && (!visible.has(tile.id) || !root || !root.contains(tile))) {
+      slot.remove();
+      return;
+    }
+    tile.classList.remove("selectable", "selected", "partial", "activeInfo", "dimmed", "group-rep");
+    delete tile.dataset.id;
+    delete tile.dataset.mkey;
+    $$("[data-sih-badge]", tile).forEach(function (el) { el.remove(); });
+  });
+  $$(".sih-grid-active", holder).forEach(function (el) { el.classList.remove("sih-grid-active"); });
+  holder.setAttribute("aria-busy", String(waiting));
+  holder.dataset.sihHint = waiting ? "正在加载库存…" : pageUnits.length ? "" : TEXT.empty;
+  if (!root || (active && active.m_appid && String(active.m_appid) !== String(state.appid))) return;
+  root.classList.add("sih-grid-active");
+  var shown = 0;
+  if (!waiting) pageUnits.forEach(function (unit, i) {
+    var tile = nativeTile(root, page, unit.rep || unit);
+    if (!tile) return;
+    decorateTile(tile, unit, i);
+    shown++;
+  });
+
+  // 与 Steam 的 EnsurePageItemsCreated 一致，空格仅用于补齐页面，不绑定资产。
+  var needed = state.perPage - shown;
+  var blanks = $$(".inventory_page > .itemHolder.disabled:empty", root);
+  blanks.forEach(function (slot, i) {
+    slot.classList.toggle("sih-fill", i < needed);
+  });
+  for (var i = blanks.length; i < needed; i++) {
+    var blank = document.createElement("div");
+    blank.className = "itemHolder disabled sih-fill";
+    page.appendChild(blank);
+  }
+}
+
 function renderGrid() {
-  var holder = document.getElementById("item-holder");
+  var holder = document.getElementById("inventories");
   if (!holder) return;
   var waiting = gridIsWaiting();
-  var html = "";
-  if (waiting) {
-    html = skeletonHtml();
-  } else {
-    pageUnits.forEach(function (u) {
-      if (u.ids) {
-        var n = u.ids.length;
-        var selCount = u.ids.filter(function (id) { return state.selected.has(id); }).length;
-        html += tileHtml(u.rep, " group-rep", n, selCount === n, true, selCount > 0 && selCount < n);
-      } else {
-        html += tileHtml(u, "", 0);
-      }
-    });
-  }
-  holder.innerHTML = html;
-
+  drawNativeGrid(holder);
   var totalFiltered = filteredItems().length;
-  var emptyEl = document.getElementById("empty-hint");
-  if (emptyEl) emptyEl.style.display = (pageUnits.length || waiting) ? "none" : "block";
   var countEl = document.getElementById("filter-count");
   if (countEl) {
     countEl.textContent = state.grouped
@@ -2987,10 +3055,12 @@ function selectionRejectReason(unit) {
 
 function onGridClick(e) {
   var tile = e.target && e.target.closest ? e.target.closest(".item") : null;
-  if (!tile || !tile.closest("#item-holder")) return;
+  if (!tile || !tile.closest("#inventories")) return;
   var id = tile.getAttribute("data-id");
   var it = getItem(id);
   if (!it) return;
+  e.preventDefault();
+  e.stopPropagation();
   handleGridSelection(e, it, id);
   selectItem(id);
 }
@@ -3051,7 +3121,9 @@ function bindGridDrag(holder) {
       var x = Math.min(e.clientX, down.clientX), y = Math.min(e.clientY, down.clientY);
       Object.assign(box.style, { left:x+"px", top:y+"px", width:w+"px", height:h+"px" });
       hits = [];
-      tiles.forEach(function (tile, i) {
+      tiles.forEach(function (tile) {
+        var i = unitIndexOf(tile.dataset.id);
+        if (i < 0) return;
         var r = tile.getBoundingClientRect();
         var hit = r.left <= x+w && r.right >= x && r.top <= y+h && r.bottom >= y;
         var ids = hit ? selectableIdsOfUnit(units[i]) : [];
@@ -3069,8 +3141,8 @@ function bindGridDrag(holder) {
       tiles.forEach(function (tile) { tile.classList.remove("sih-drag-hit"); });
       if (!e || e.type !== "mouseup" || pageUnits !== units) return;
       function suppress(click) { click.stopImmediatePropagation(); }
-      holder.addEventListener("click", suppress, true);
-      setTimeout(function () { holder.removeEventListener("click", suppress, true); }, 0);
+      window.addEventListener("click", suppress, true);
+      setTimeout(function () { window.removeEventListener("click", suppress, true); }, 0);
       if (!down.ctrlKey && !down.metaKey && !down.shiftKey) state.selected.clear();
       hits.forEach(function (i) {
         selectableIdsOfUnit(units[i]).forEach(function (id) { state.selected.add(id); });
@@ -3088,21 +3160,25 @@ function bindGridDrag(holder) {
 }
 
 function mountGrid() {
-  var left = document.querySelector(".inventory_page_left");
-  if (!left) return;
-  var nativeInv = document.getElementById("inventories");
-  if (nativeInv && nativeInv.style.display !== "none") nativeInv.style.display = "none";
-  var box = document.getElementById("sih-inventories");
-  if (box) return;
-  box = document.createElement("div");
-  box.id = "sih-inventories";
-  box.innerHTML = '<div class="inventory_page" id="sih-page"><div class="itemHolder" id="item-holder"></div></div>' +
-    '<div class="empty-hint" id="empty-hint">' + esc(TEXT.empty) + '</div>';
-  if (nativeInv && nativeInv.parentNode === left) left.insertBefore(box, nativeInv.nextSibling);
-  else left.appendChild(box);
-  var holder = document.getElementById("item-holder");
+  var holder = document.getElementById("inventories");
+  if (!holder) return;
+  var zone = document.getElementById("sih-filter-zone");
+  var toolbar = document.querySelector("fieldset.sme-inv-toolbar");
+  if (zone && toolbar && zone.nextElementSibling !== toolbar) zone.after(toolbar);
+  if (app.grid === holder) return;
+  app.grid = holder;
   bindGridDrag(holder);
-  if (holder) holder.addEventListener("click", onGridClick);
+  holder.addEventListener("click", onGridClick, true);
+  if (app.gridObserver) app.gridObserver.disconnect();
+  app.gridObserver = new MutationObserver(function (changes) {
+    if (changes.some(function (change) {
+      return Array.from(change.addedNodes).some(function (el) {
+        return el.matches && el.matches(".inventory_ctn, .inventory_page, .itemHolder:not(.sih-visible):not(.sih-fill), .item");
+      });
+    })) drawNativeGrid(holder);
+  });
+  app.gridObserver.observe(holder, { childList: true, subtree: true });
+  drawNativeGrid(holder);
 }
 
 function bindPageControls() {
@@ -3300,24 +3376,9 @@ function selectNativeItem(it) {
     var ctx = ctxData && ctxData.rgContexts && ctxData.rgContexts[String(it.contextid)];
     var inv = ctx && ctx.inventory;
     if (!inv || typeof inv.SelectItem !== "function") return;
-    var rg = inv.m_rgAssets && inv.m_rgAssets[it.assetid];
-    if (!rg) {
-      var session = app.inv;
-      var sctx = session && session.ctx ? session.ctx[String(it.contextid)] : null;
-      var desc = sctx && sctx.descriptions ?
-        sctx.descriptions[String(it.classid) + "_" + String(it.instanceid)] : null;
-      if (!desc) return;
-      var el = null;
-      var tiles = document.querySelectorAll("#item-holder .item");
-      for (var i = 0; i < tiles.length; i++) {
-        if (tiles[i].getAttribute("data-id") === it.id) { el = tiles[i]; break; }
-      }
-      rg = {
-        appid: it.appid, contextid: it.contextid, assetid: it.assetid,
-        classid: it.classid, instanceid: it.instanceid, amount: it.amount,
-        description: desc, element: el || document.createElement("div")
-      };
-    }
+    var el = document.getElementById(it.id);
+    var rg = (inv.m_rgAssets && inv.m_rgAssets[it.assetid]) || (el && el.rgItem) || sessionAsset(it, el);
+    if (!rg) return;
     inv.SelectItem(null, rg.element, rg, false);
   } catch (e) { /* ignore */ }
 }
@@ -4535,7 +4596,7 @@ function sellLogPad() {
 /* SEE 用 $(#appid_contextid_assetid).css('background', ...)；v2 卡片用 data-see-state + CSS 着色 */
 function markTile(it, kind) {
   if (!it) return;
-  var tile = document.querySelector('#item-holder .item[data-id="' + it.id + '"]');
+  var tile = document.querySelector('#inventories .item[data-id="' + it.id + '"]');
   if (tile) tile.setAttribute("data-see-state", kind);
 }
 
@@ -4881,7 +4942,7 @@ var CSS_TEXT = [
   "#tabcontent_inventory > #inventory_applogo { display:none !important; width:0 !important; height:0 !important; position:absolute !important; visibility:hidden !important; }",
   "#tabcontent_inventory #sih-app-header, #tabcontent_inventory #sih-app-header *,",
   "#tabcontent_inventory #sih-filter-zone, #tabcontent_inventory #sih-filter-zone *,",
-  "#tabcontent_inventory #sih-inventories, #tabcontent_inventory #sih-inventories *,",
+  "#tabcontent_inventory #inventories .item > img, #tabcontent_inventory #inventories [data-sih-badge],",
   "#tabcontent_inventory #inventory_pagecontrols, #tabcontent_inventory #inventory_pagecontrols *,",
   "#tabcontent_inventory #sih-right-tabs, #tabcontent_inventory #sih-right-tabs *,",
   "#tabcontent_inventory #panel-market, #tabcontent_inventory #panel-market *,",
@@ -5031,38 +5092,39 @@ var CSS_TEXT = [
   "#tabcontent_inventory .action-more-menu .sep { height:1px; background:var(--line); margin:4px 2px; }",
 
   /* 网格与单元格 */
-  "#item-holder { user-select:none; }",
+  "#inventories { user-select:none; }",
   "#sih-marquee { position:fixed; pointer-events:none; z-index:10000; background:rgba(102,192,244,.16); border:1px solid #66c0f4; box-sizing:border-box; }",
-  "#item-holder .item.sih-drag-hit { outline:2px solid #66c0f4; outline-offset:-2px; }",
-  "#tabcontent_inventory #sih-inventories { margin-top:2px; }",
-  "#tabcontent_inventory #sih-inventories .inventory_page { position:relative; }",
-  /* Steam 原生 economy_inventory.css 对 .itemHolder 设了 height:98px + float，复用类名时必须覆盖，否则 5 行网格塌成一行、分页与网格重叠 */
-  "#tabcontent_inventory #sih-inventories .itemHolder { display:grid; grid-template-columns:repeat(5, 96px); gap:8px; width:100%; justify-content:center; height:auto !important; min-height:0 !important; max-height:none !important; margin:0 !important; padding:0 !important; float:none !important; clear:both; position:relative !important; background:none !important; border:0 !important; }",
-  "#tabcontent_inventory #sih-inventories, #tabcontent_inventory #sih-inventories .inventory_page { height:auto !important; overflow:visible !important; }",
+  "#inventories .item.sih-drag-hit { outline:2px solid #66c0f4; outline-offset:-2px; }",
+  "#tabcontent_inventory #sih-filter-zone + .sme-inv-toolbar { width:100%; box-sizing:border-box; margin:6px 0; min-width:0; }",
+  "#tabcontent_inventory #inventories { position:relative; }",
+  "#inventories .sih-grid-active { display:flex !important; flex-wrap:wrap; }",
+  "#inventories .sih-grid-active .itemHolder.disabled.sih-fill { display:block !important; order:100; pointer-events:none; }",
+  "#inventories .sih-grid-active::before, #inventories .sih-grid-active::after, #inventories .sih-grid-active .inventory_page::after { display:none !important; }",
+  "#inventories .sih-grid-active .inventory_page { display:contents !important; }",
+  "#inventories .sih-grid-active .itemHolder { display:none !important; }",
+  "#inventories .sih-grid-active .itemHolder.sih-visible { display:block !important; }",
+  "#inventories .sih-visible .item > :is(.inventory_item_price,.item-name,.group-count,.state-badge) { pointer-events:none; z-index:3; }",
+  "#inventories .sih-visible :is(.provisional_item_badge,.listed_item_badge) { display:none; }",
+  "#inventories[data-sih-hint]:not([data-sih-hint=''])::after { position:absolute; inset:0; display:grid; place-items:center; content:attr(data-sih-hint); pointer-events:none; }",
   /* 第三方扩展（Augmented Steam）自带的页码跳转与自建分页重复，隐藏 */
   "#tabcontent_inventory #es_pagego { display:none !important; }",
-  "#tabcontent_inventory #sih-inventories .item { position:relative; width:96px; height:96px; padding:0 !important; margin:0 !important; background:linear-gradient(160deg,#2b2d31,#232528) !important; border:1px solid #363b42 !important; border-radius:0 !important; overflow:hidden; cursor:pointer; user-select:none; }",
-  "#tabcontent_inventory #sih-inventories .item:hover { border-color:#b0c3d9 !important; background:linear-gradient(160deg,#3a3d42,#2c2f34) !important; z-index:5; }",
-  "#tabcontent_inventory #sih-inventories .item.activeInfo { border-color:#b0c3d9 !important; background:#393b3e !important; }",
-  "#tabcontent_inventory #sih-inventories .item.selected { border-color:var(--blue) !important; box-shadow:inset 0 0 0 1px var(--blue); }",
-  "#tabcontent_inventory #sih-inventories .item .icon { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; padding:4px; }",
-  "#tabcontent_inventory #sih-inventories .item .item-name { position:absolute; left:0; right:0; bottom:0; background:rgba(0,0,0,.78); color:#d8e3ec; font-size:10px; line-height:14px; text-align:center; padding:0 3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:0; transition:opacity .15s; }",
-  "#tabcontent_inventory #sih-inventories .item:hover .item-name { opacity:1; }",
-  "#tabcontent_inventory #sih-inventories .item .inventory_item_price { position:absolute; top:0; right:0; background:#3571a5; color:#fff; padding:1px 4px; font-size:10px; line-height:14px; border:1px solid #5b7c97; border-top:0; border-right:0; }",
-  "#tabcontent_inventory #sih-inventories .item .inventory_item_price.listed { background:#5c7e10; border-color:#7aa62a; }",
-  "#tabcontent_inventory #sih-inventories .item .state-badge { position:absolute; bottom:0; left:0; font-size:9px; line-height:14px; padding:0 4px; color:#fff; background:rgba(0,0,0,.72); border-top-right-radius:2px; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }",
-  "#tabcontent_inventory #sih-inventories .item .state-badge.protected { color:#f0c36d; }",
-  "#tabcontent_inventory #sih-inventories .item .state-badge.listed { color:#a9e06c; }",
-  "#tabcontent_inventory #sih-inventories .item .state-badge.untradable { color:#e08a8a; }",
-  "#tabcontent_inventory #sih-inventories .item.dimmed { opacity:.28; }",
-  "#tabcontent_inventory #sih-inventories .item.sih-skeleton { pointer-events:none; background:linear-gradient(100deg,#22262b 20%,#2c3239 38%,#22262b 56%) !important; background-size:400% 100% !important; border-color:#2e333a !important; animation:sih-shimmer 1.25s ease infinite; }",
-  "#tabcontent_inventory #sih-inventories .item.sih-skeleton .sk-icon { position:absolute; inset:12px 12px 18px; background:rgba(255,255,255,.05); border-radius:2px; }",
-  "#tabcontent_inventory #sih-inventories .item.sih-skeleton .sk-badge { position:absolute; top:0; right:0; width:38px; height:16px; background:rgba(255,255,255,.07); }",
-  "#tabcontent_inventory #sih-inventories .item.sih-skeleton .sk-name { position:absolute; left:8px; right:8px; bottom:6px; height:6px; background:rgba(255,255,255,.06); border-radius:2px; }",
+  "#tabcontent_inventory #inventories .item { position:relative; background:linear-gradient(160deg,#2b2d31,#232528) !important; border:1px solid #363b42 !important; border-radius:0 !important; overflow:hidden; cursor:pointer; user-select:none; }",
+  "#tabcontent_inventory #inventories .item:hover { border-color:#b0c3d9 !important; background:linear-gradient(160deg,#3a3d42,#2c2f34) !important; z-index:5; }",
+  "#tabcontent_inventory #inventories .item.activeInfo { border-color:#b0c3d9 !important; background:#393b3e !important; }",
+  "#tabcontent_inventory #inventories .item.selected { border-color:var(--blue) !important; box-shadow:inset 0 0 0 1px var(--blue); }",
+  "#tabcontent_inventory #inventories .item > img:first-child { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; padding:4px; }",
+  "#tabcontent_inventory #inventories .item .item-name { position:absolute; left:0; right:0; bottom:0; background:rgba(0,0,0,.78); color:#d8e3ec; font-size:10px; line-height:14px; text-align:center; padding:0 3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:0; transition:opacity .15s; }",
+  "#tabcontent_inventory #inventories .item:hover .item-name { opacity:1; }",
+  "#tabcontent_inventory #inventories .item .inventory_item_price { position:absolute; top:0; right:0; background:#3571a5; color:#fff; padding:1px 4px; font-size:10px; line-height:14px; border:1px solid #5b7c97; border-top:0; border-right:0; }",
+  "#tabcontent_inventory #inventories .item .inventory_item_price.listed { background:#5c7e10; border-color:#7aa62a; }",
+  "#tabcontent_inventory #inventories .item .state-badge { position:absolute; bottom:0; left:0; font-size:9px; line-height:14px; padding:0 4px; color:#fff; background:rgba(0,0,0,.72); border-top-right-radius:2px; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }",
+  "#tabcontent_inventory #inventories .item .state-badge.protected { color:#f0c36d; }",
+  "#tabcontent_inventory #inventories .item .state-badge.listed { color:#a9e06c; }",
+  "#tabcontent_inventory #inventories .item .state-badge.untradable { color:#e08a8a; }",
+  "#tabcontent_inventory #inventories .item.dimmed { opacity:.28; }",
   "@keyframes sih-shimmer { 0% { background-position:100% 0; } 100% { background-position:-100% 0; } }",
-  "#tabcontent_inventory #sih-inventories .group-count { position:absolute; right:0; bottom:0; background:#2a475e; border:1px solid #66c0f4; border-right:0; border-bottom:0; color:#fff; font-size:11px; font-weight:600; padding:1px 5px; line-height:15px; }",
-  "#tabcontent_inventory #sih-inventories .item.group-rep:hover .item-name { opacity:1; bottom:16px; }",
-  "#tabcontent_inventory #sih-inventories .empty-hint { display:none; padding:40px 20px; text-align:center; color:var(--muted); font-size:13px; }",
+  "#tabcontent_inventory #inventories .group-count { position:absolute; right:0; bottom:0; background:#2a475e; border:1px solid #66c0f4; border-right:0; border-bottom:0; color:#fff; font-size:11px; font-weight:600; padding:1px 5px; line-height:15px; }",
+  "#tabcontent_inventory #inventories .item.group-rep:hover .item-name { opacity:1; bottom:16px; }",
 
   /* 分页 */
   "#tabcontent_inventory #inventory_pagecontrols { display:flex !important; align-items:center; justify-content:space-between; gap:12px; height:38px !important; width:100% !important; float:none !important; clear:both; margin-top:12px !important; padding:0 !important; background:transparent; border:0; color:var(--text); font-family:var(--font); font-size:13px; line-height:normal; text-align:left; }",
@@ -5170,10 +5232,10 @@ var CSS_TEXT = [
   "#tabcontent_inventory .sih-log-total { padding:0 12px 8px; color:#c7e86c; font-weight:700; white-space:pre-line; }",
   "#tabcontent_inventory .sih-log-total:empty { display:none; }",
   /* SEE 用卡片背景色标记上架结果：success / error / pending / 未检查价格 */
-  "#tabcontent_inventory #sih-inventories .item[data-see-state=success] { background:#407736 !important; }",
-  "#tabcontent_inventory #sih-inventories .item[data-see-state=error] { background:#8a4243 !important; }",
-  "#tabcontent_inventory #sih-inventories .item[data-see-state=pending] { background:#908f44 !important; }",
-  "#tabcontent_inventory #sih-inventories .item[data-see-state=notchecked] { background:#26566c !important; }",
+  "#tabcontent_inventory #inventories .item[data-see-state=success] { background:#407736 !important; }",
+  "#tabcontent_inventory #inventories .item[data-see-state=error] { background:#8a4243 !important; }",
+  "#tabcontent_inventory #inventories .item[data-see-state=pending] { background:#908f44 !important; }",
+  "#tabcontent_inventory #inventories .item[data-see-state=notchecked] { background:#26566c !important; }",
 
   /* 弹框与提示 */
   "#tabcontent_inventory #sih-modal { display:none; position:fixed; inset:0; z-index:5000; background:rgba(0,0,0,.72); align-items:center; justify-content:center; }",
@@ -5632,8 +5694,6 @@ function ensurePageReady(page) {
   var job = ensureInventoryLoaded(Math.max(target, CONFIG.lazyBatchCount));
   var seq = app.loadSeq;
   state.pageLoading = true;
-  var emptyEl = document.getElementById("empty-hint");
-  if (emptyEl) emptyEl.style.display = "none";
   var token = progressStart();
   return Promise.resolve(job).then(function () {
     if (seq !== app.loadSeq) return;
@@ -5748,6 +5808,7 @@ function observeMounts() {
   var targets = [
     document.getElementById("tabcontent_inventory"),
     document.getElementById("active_inventory_page"),
+    document.getElementById("inventories"),
     document.querySelector(".inventory_page_left"),
     document.querySelector(".inventory_page_right")
   ].filter(Boolean);

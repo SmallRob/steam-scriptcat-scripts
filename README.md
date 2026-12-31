@@ -52,7 +52,6 @@ Steam 系列的**用户脚本发布仓库**（ScriptCat / Tampermonkey / GreasyF
 | [Steam 个人主页美化增强](steam-profile-beautifier/steam-profile-beautifier.user.js) | 1.24.0 | SteamID 卡、头部徽章、好友 Top20、自定义游戏展柜、热力图 | [安装](steam-profile-beautifier/steam-profile-beautifier.user.js) |
 | [Steam 徽章分析增强](steam-badge-atlas/steam-badges-card-view.user.js) | 1.35.3 | 徽章墙、卡牌行情、交易与收藏辅助 | [安装](steam-badge-atlas/steam-badges-card-view.user.js) |
 | [Steam 创意工坊增强](steam-workshop-enhancer/steam-workshop-enhancer.user.js) | 1.8.3 | 创意工坊订阅、下载、美术资源增强 | [安装](steam-workshop-enhancer/steam-workshop-enhancer.user.js) |
-| [Steam 库存增强（Better SEE Inventory）](steam-inventory/Better_SEE_Inventory.js) | 1.1.0 | 库存页应用栏、筛选、网格与物品双标签 | [安装](steam-inventory/Better_SEE_Inventory.js) |
 | [Steam 愿望单分析增强](steam-wishlist-exporter/Steam-Wishlist-Sidebar.user.js) | 1.19.1 | 愿望单侧边栏：折扣、史低、区域比价 | [安装](steam-wishlist-exporter/Steam-Wishlist-Sidebar.user.js) |
 | [Steam 愿望单导出器](steam-wishlist-exporter/wishlist-exporter/Steam-Wishlist-Exporter.user.js) | 2.2.26 | 愿望单清单导出（CSV / JSON）与决策卡片 | [安装](steam-wishlist-exporter/wishlist-exporter/Steam-Wishlist-Exporter.user.js) |
 | [Steam 社区市场增强](steam-market-enhancer/steam-market-enhancer.user.js) | 3.10.4 | 上架汇总、超价/低价检测、批量改价重挂、批量下架 | [安装](steam-market-enhancer/steam-market-enhancer.user.js) |
@@ -81,6 +80,21 @@ Steam 系列的**用户脚本发布仓库**（ScriptCat / Tampermonkey / GreasyF
 
 ---
 
+## 第三方脚本归档（third-party/）
+
+以下脚本由**原作者独立维护**，本仓库只做归档、保留原始作者标记，脚本文件与来源版本**逐字节一致**；
+更新走原作者渠道（脚本自带 `@updateURL` / `@downloadURL`）。
+
+| 作者 | 脚本 | 版本 | 许可 | 来源 | 归档副本 |
+|---|---|---|---|---|---|
+| RayRoad | Steam Market Listings Group | 3.2.9 | MIT | Greasyfork 590179 | [脚本](third-party/steam-market-listings-group/steam-market-listings-group.user.js) |
+| RayRoad | Better_SEE_Inventory | 1.2.2 | MIT | [ScriptCat 9905](https://scriptcat.org/zh-CN/script-show-page/9905) | [脚本](third-party/Better_SEE_Inventory/Better_SEE_Inventory.user.js) |
+| beerlee | Steam Registerkey Enhancer | 1.1.3 | MIT | [GitHub beerleexc](https://github.com/beerleexc/Steam-Registerkey-Enhancer) | [脚本](third-party/Steam-Registerkey-Enhancer/Steam-Registerkey-Enhancer.js) |
+
+详见 [third-party/README.md](third-party/README.md)。
+
+---
+
 ## 目录结构
 
 ```
@@ -92,8 +106,12 @@ steam-scriptcat-scripts/
 │   ├── README.md               该脚本的详细说明（部分脚本有）
 │   ├── docs/                   该脚本的设计文档
 │   └── assets/ · market/       图标、截图与商店素材
-└── game-plant-export-script/   多平台增强脚本集合
-    └── <platform>-enhancer/
+├── game-plant-export-script/   多平台增强脚本集合
+│   └── <platform>-enhancer/
+└── third-party/                第三方脚本归档（他人创作，保留原作者标记，不接管维护）
+    ├── Better_SEE_Inventory/             RayRoad · ScriptCat 9905
+    ├── steam-market-listings-group/     RayRoad · Greasyfork 590179
+    └── Steam-Registerkey-Enhancer/      beerlee · GitHub beerleexc
 ```
 
 ---
@@ -103,7 +121,7 @@ steam-scriptcat-scripts/
 - **需要自建 Hub 服务的脚本**：`Steam 收藏夹管理器` 与 `Steam 笔记管理器` 依赖你自己的本地 Hub 服务读写 Steam 客户端本地文件（浏览器访问不到本机文件）。脚本默认连接 `https://hub.leansoftx.com`，可在脚本设置里改成你自己的地址。
 - **需要 API Key 的脚本**：`Steam 好友管理器`、`Steam AI Agent` 等会在设置面板里引导申请 Steam Web API Key；Key 只存本地，不上传。
 - **需要模型 API Key 的脚本**：`Steam AI Agent` 支持 DeepSeek / 智谱 / 通义 / MiniMax 等多家服务，Key 存本地存储。
-- **第三方维护的脚本**不在本仓库内 —— 本仓库只收录自研脚本。
+- **第三方脚本**归档在 `third-party/`（他人创作，保留原作者标记，文件与来源版本逐字节一致），更新与问题反馈走原作者渠道。
 - `@require` 的共享库托管在 `SmallRob/steam-namespace`，数据文件（如绝版清单、Humble Choice、年度数据）同样从该仓库经 CDN 分发。
 
 ## 反馈与问题
