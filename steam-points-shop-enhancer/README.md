@@ -1,7 +1,7 @@
 # Steam 点数商店增强 / Points Shop Enhancer
 
-> 对应脚本：`steam-points-shop-enhancer.user.js`（当前版本 `2.8.0`）
-> 更新日期: 2026年12月11日
+> 对应脚本：`steam-points-shop-enhancer.user.js`（当前版本 `2.8.1`）
+> 更新日期: 2027年1月1日
 > 图标源文件：[`assets/icon.svg`](assets/icon.svg)（内联进 `@icon`，无外链）
 
 ## 简介
@@ -129,4 +129,4 @@
 
 ## 更新日志
 
-完整版本历史见 [CHANGELOG.md](./CHANGELOG.md)（最新：v2.8.0 · 支出分类（送礼 / 其他兑换）+ 明细采集修复）。
+完整版本历史见 [CHANGELOG.md](./CHANGELOG.md)（最新：v2.8.1 · 修复已拥有游戏获取失败时索引为 0 款、搜索无候选）。

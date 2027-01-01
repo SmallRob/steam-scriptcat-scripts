@@ -3,6 +3,20 @@
 > Steam 点数商店增强（Steam Points Shop Enhancer）
 > 版本规则：修复 +patch / 新功能 +minor / 破坏性 +major。最新在最上面。
 
+### v2.8.1 — 修复扩展环境下索引 0 款（搜索无候选）
+
+**修复**
+
+- **已拥有游戏获取失败时不再把索引清空**：Steam 未登录 / 访客请求访问
+  `dynamicstore/userdata/` 会返回 HTTP 200 且 `rgOwnedApps: []`。旧逻辑把空数组当作
+  「确实一款都没拥有」的合法结果（空 `Set` 仍然 truthy），`buildSearchIndex` 与卡牌库求交集
+  后只剩 0 款游戏，侧边栏显示「已索引 0 款游戏 [已拥有]」、搜索框搜不到任何结果。
+  现在空数组视为访客响应，继续走 L3 降级（显示全部卡牌游戏），搜索始终有候选。
+- **L2 请求显式带商店同源 `Origin`**：MV3 扩展的 Service Worker 跨源 `fetch` 默认不带
+  `Origin` / `Referer`，Steam 会把这类请求当成访客返回空 `rgOwnedApps`；带上
+  `Origin: https://store.steampowered.com` 后返回真实已拥有列表（与 ScriptCat / 页面内请求一致）。
+  扩展隔离世界读不到页面变量 `GDynamicStore` 时 L2 这条路径就会触发这个问题。
+
 ### v2.8.0 — 支出分类（送礼 / 其他兑换）+ 明细采集修复（无年份日期 + 翻页真正生效）
 
 **新功能**

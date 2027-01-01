@@ -2,7 +2,7 @@
 // @name         Steam 点数商店增强
 // @name:en      Steam Points Shop Enhancer
 // @namespace    steam-points-shop-enhancer
-// @version      2.8.0
+// @version      2.8.1
 // @description  点数商店找物品太费劲？侧边栏按名称 / 拼音首字母搜你拥有的有卡牌游戏，一键跳到对应点数物品页；悬停展开当前特卖与活动入口、Steam 热卖游戏，换季未上线自动沿用上一场。附带点数余额与历史趋势分析。实验：可交易物品旁标注市场价与预计税后收入（默认关闭，菜单开启）。免 webapi_token，登录即用。
 // @description:en  Search card-enabled games by name or pinyin in the sidebar and jump straight to their Points Shop page. Hover for current sale and event entries plus Steam top sellers, falling back to the previous sale. Includes points balance and history insights. Experimental: marketable items show market price and estimated net earnings (off by default, menu toggle). No webapi_token needed.
 // @author       SmallRob
@@ -36,7 +36,7 @@
 // ==/UserScript==
 
 (function () {
-    // v2.8.0 插件版本清单注册（共享宿主 v0.3.0）—— 让 Steam AI Agent 能读到本插件版本号。
+    // v2.8.1 插件版本清单注册（共享宿主 v0.3.0）—— 让 Steam AI Agent 能读到本插件版本号。
     // ⚠️ 共享宿主缺失时静默跳过，绝不影响本插件主流程。
     try {
         var __PH = (typeof unsafeWindow !== 'undefined' && unsafeWindow.__PLUGIN_HOST__)
@@ -57,7 +57,7 @@
         if (__host) {
             var registered = __host.register({
                 id: '@steam-points-shop-enhancer/main',
-                version: '2.8.0',
+                version: '2.8.1',
                 displayName: 'Steam 点数商店增强',
                 description: '点数商店侧边栏搜索 + 特卖/热卖发现面板',
                 author: 'SmallRob',
@@ -1058,13 +1058,24 @@
 
         // L2: dynamicstore/userdata API（Cookie 认证，无需 token）
         try {
-            const data = await gmFetch('https://store.steampowered.com/dynamicstore/userdata/', { json: true, timeout: 15000 });
+            // 显式带商店同源 Origin：MV3 扩展的 Service Worker 跨源 fetch 默认不带 Origin / Referer，
+            // Steam 会把这类请求当成访客，返回空 rgOwnedApps；带 Origin 才返回用户真实库。
+            const data = await gmFetch('https://store.steampowered.com/dynamicstore/userdata/', {
+                json: true,
+                timeout: 15000,
+                headers: { Origin: 'https://store.steampowered.com' },
+            });
             if (data?.rgOwnedApps && Array.isArray(data.rgOwnedApps)) {
                 const set = new Set(data.rgOwnedApps.map(Number).filter(n => Number.isFinite(n) && n > 0));
-                state.ownedAppIds = set;
-                state.ownedAppIdsAt = Date.now();
-                console.log(`[SPSE] dynamicstore/userdata 获取 ${set.size} 个 owned appids`);
-                return set;
+                // 空数组是访客 / 登录态未生效的响应，不能当作「确实一款都没拥有」，
+                // 否则索引会被过滤成 0 款、搜索无候选；交给 L3 降级为全部卡牌游戏。
+                if (set.size > 0) {
+                    state.ownedAppIds = set;
+                    state.ownedAppIdsAt = Date.now();
+                    console.log(`[SPSE] dynamicstore/userdata 获取 ${set.size} 个 owned appids`);
+                    return set;
+                }
+                console.warn('[SPSE] dynamicstore/userdata 返回 0 个 owned appids（访客响应），将降级显示全部卡牌游戏');
             }
         } catch (e) {
             console.warn('[SPSE] dynamicstore/userdata 获取失败:', e.message);
