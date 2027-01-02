@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Steam 好友管理器
 // @namespace    steam-friend-manager
-// @version      1.6.7
-// @description  在 Steam 好友页面增强展示好友天数、国家/地区旗帜、VAC封禁、最近在线、在线状态。提供控制浮窗、好友总览（个人信息+KPI+筛选表格一体化）、家庭组浮窗、个人游戏库浮窗、游戏库浮窗（精品游戏/系列游戏/Humble Choice 月包库/TGA 获奖游戏+分析入库）。支持好友动态监控、入库/游玩动态追踪、绝版收藏检测、共同好友查询。
+// @version      1.6.8
+// @description  在 Steam 好友页面增强展示好友天数、国家/地区旗帜、VAC封禁、最近在线、在线状态。提供控制浮窗、好友总览（个人信息+KPI+筛选表格一体化）、家庭组浮窗、个人游戏库浮窗、游戏库浮窗（精品游戏/系列游戏/Humble Choice 月包库/TGA 获奖游戏+分析入库）。支持好友动态监控、入库/游玩动态追踪、绝版收藏检测、共同好友查询。v1.6.8 家庭组刷新改为复用已打开的商店页后台同步，无商店页时后台不激活打开并自动关闭，不再跳转新页面。
 // @author       SmallFork & SmallRob & Antigravity
 // @license      MIT
 // @match        https://steamcommunity.com/*/friends*
@@ -32,6 +32,9 @@
 // @grant        GM_addStyle
 // @grant        GM_getResourceText
 // @grant        GM_info
+// @grant        GM_openInTab
+// @grant        GM_addValueChangeListener
+// @grant        GM_removeValueChangeListener
 // @run-at       document-idle
 // @tag          Steam
 // @icon         data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%23171a21'/><circle cx='50' cy='38' r='16' fill='%2366c0f4'/><path d='M50 58c-18 0-32 10-32 22v4c0 2 2 4 4 4h56c2 0 4-2 4-4v-4c0-12-14-22-32-22z' fill='%2366c0f4'/><circle cx='78' cy='28' r='10' fill='%23f59e0b'/><path d='M74 28l3 3 6-6' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>
@@ -2169,32 +2172,113 @@
         return m ? m[1] : '';
     }
 
-    // 同步标签自关闭：仅当页面由好友页刷新通过 window.open 拉起（window.opener 存在）时才关，
-    // 用户手动打开的家庭管理页不受影响；同步失败时不调用本函数，保留页面便于查看控制台日志
+    // 家庭组同步握手：优先复用已打开的商店页，无响应时后台打开并自动关闭
+    const BRIDGE_REQ_KEY = 'sfd_bridge_request';
+    const BRIDGE_ACK_KEY = 'sfd_bridge_ack';
+    const BRIDGE_STORE_URL = 'https://store.steampowered.com/account/familymanagement?sfd_sync=1';
+
+    // 仅关闭好友页拉起的同步标签，不影响手动打开的家庭管理页
     function closeBridgeTabIfSynced() {
-        try { if (window.opener && !window.opener.closed) window.close(); } catch (e) { /* 忽略 */ }
+        setTimeout(() => {
+            try { if (window.opener && !window.opener.closed) window.close(); } catch (e) { /* 忽略 */ }
+        }, 500);
     }
 
-    // 好友页拉起商店页完成同步；轮询 GM 桥接缓存直到时间戳更新（跨域无法用 BroadcastChannel）
+    function makeBridgeNonce() {
+        return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    }
+
+    function getBridgeTimestamp() {
+        return (storage.getFamilyBridge() || {}).timestamp || 0;
+    }
+
+    let _bridgeStoreBusy = false;
+    let _bridgeLastNonce = '';
+    async function handleBridgeRequest(req) {
+        if (!req || !req.nonce || req.nonce === _bridgeLastNonce || _bridgeStoreBusy) return;
+        _bridgeStoreBusy = true;
+        _bridgeLastNonce = req.nonce;
+        try {
+            const before = getBridgeTimestamp();
+            await runStoreFamilyBridge(true);
+            try { GM_setValue(BRIDGE_ACK_KEY, { nonce: req.nonce, ok: getBridgeTimestamp() > before, timestamp: Date.now() }); } catch (e) { /* 忽略 */ }
+        } catch (e) {
+            try { GM_setValue(BRIDGE_ACK_KEY, { nonce: req.nonce, ok: false, timestamp: Date.now() }); } catch (e2) { /* 忽略 */ }
+        } finally {
+            _bridgeStoreBusy = false;
+        }
+    }
+
+    function watchBridgeRequestsOnStore() {
+        try {
+            if (typeof GM_addValueChangeListener === 'function') {
+                GM_addValueChangeListener(BRIDGE_REQ_KEY, (name, oldVal, newVal) => {
+                    if (newVal && newVal.nonce) handleBridgeRequest(newVal);
+                });
+            }
+        } catch (e) { /* 忽略 */ }
+        setInterval(() => {
+            try {
+                const req = GM_getValue(BRIDGE_REQ_KEY, null);
+                if (req && req.nonce) handleBridgeRequest(req);
+            } catch (e) { /* 忽略 */ }
+        }, 3000);
+    }
+
     function syncFamilyViaStore() {
         return new Promise((resolve) => {
-            const before = (storage.getFamilyBridge() || {}).timestamp || 0;
-            const closeTab = () => { try { if (_syncTab && !_syncTab.closed) _syncTab.close(); } catch (e) { /* 跨域关闭失败时留给商店页自行关闭 */ } };
-            const timer = setInterval(() => {
+            const before = getBridgeTimestamp();
+            const nonce = makeBridgeNonce();
+            let done = false;
+            let tab = null;
+            let pollTimer = null;
+            let fallbackTimer = null;
+            let timeoutTimer = null;
+            const finish = (ok) => {
+                if (done) return;
+                done = true;
+                if (pollTimer) clearInterval(pollTimer);
+                if (fallbackTimer) clearTimeout(fallbackTimer);
+                if (timeoutTimer) clearTimeout(timeoutTimer);
+                if (tab) {
+                    try { if (typeof tab.close === 'function') tab.close(); else if (!tab.closed) tab.close(); } catch (e) { /* 忽略 */ }
+                }
+                try { GM_deleteValue(BRIDGE_REQ_KEY); } catch (e) { /* 忽略 */ }
+                resolve(ok);
+            };
+            const check = () => {
                 const b = storage.getFamilyBridge();
-                if (b && (b.timestamp || 0) > before) { clearInterval(timer); closeTab(); resolve(true); }
-            }, 1500);
-            setTimeout(() => { clearInterval(timer); closeTab(); resolve(false); }, 30000);
-            var _syncTab = window.open('https://store.steampowered.com/account/familymanagement?sfd_sync=1', '_blank');
-            if (!_syncTab) {
-                // 浏览器拦截了自动开新标签（用户手势已过期）：给出明确指引，等待用户手动打开后轮询仍能接上
-                logger.warn('[SFD] 未能自动打开商店页（浏览器拦截），请手动访问 store.steampowered.com/account/familymanagement 完成同步');
-            }
+                if (b && (b.timestamp || 0) > before) { finish(true); return true; }
+                const ack = GM_getValue(BRIDGE_ACK_KEY, null);
+                if (ack && ack.nonce === nonce) { finish(!!ack.ok); return true; }
+                return false;
+            };
+            try { GM_setValue(BRIDGE_REQ_KEY, { nonce, timestamp: Date.now() }); } catch (e) { /* 忽略 */ }
+            pollTimer = setInterval(check, 800);
+            fallbackTimer = setTimeout(() => {
+                if (done || check()) return;
+                try {
+                    if (typeof GM_openInTab === 'function') {
+                        tab = GM_openInTab(BRIDGE_STORE_URL, { active: false, insert: true, setParent: true });
+                    } else {
+                        tab = window.open(BRIDGE_STORE_URL, '_blank');
+                    }
+                } catch (e) {
+                    tab = null;
+                }
+                if (!tab) logger.warn('[SFD] 未能自动打开商店页（浏览器拦截），请手动访问 store.steampowered.com/account/familymanagement 完成同步');
+            }, 4000);
+            timeoutTimer = setTimeout(() => { if (!check()) finish(false); }, 30000);
         });
     }
 
-    // 商店页执行：家庭组 + 共享游戏库 + 成员昵称一次同步
-    async function runStoreFamilyBridge(force) {
+    let _bridgeSyncInFlight = null;
+    function runStoreFamilyBridge(force) {
+        if (_bridgeSyncInFlight) return _bridgeSyncInFlight;
+        _bridgeSyncInFlight = _runStoreFamilyBridge(force).finally(() => { _bridgeSyncInFlight = null; });
+        return _bridgeSyncInFlight;
+    }
+    async function _runStoreFamilyBridge(force) {
         try {
             const prev = GM_getValue('sfd_family_bridge', null);
             if (!force && prev && prev.timestamp && Date.now() - prev.timestamp < FAMILY_BRIDGE_TTL) return;
@@ -5383,15 +5467,24 @@
             dashTipEl.querySelectorAll('img').forEach(im => im.addEventListener('error', () => { const a = im.dataset.appid; if (a && !im.dataset.fb) { im.dataset.fb = '1'; im.src = dashCapsuleFallback(a); } else im.remove(); }));
         }
         dashTipEl.style.display = 'block';
-        const pad = 14; const rect = dashTipEl.getBoundingClientRect();
+        positionFloatingEl(dashTipEl, x, y, 14);
+    }
+    function dashTipHide() { if (dashTipEl) dashTipEl.style.display = 'none'; }
+
+    function positionFloatingEl(el, x, y, pad) {
+        const rect = el.getBoundingClientRect();
         let left = x + pad, top = y + pad;
         if (left + rect.width > window.innerWidth - 10) left = x - rect.width - pad;
         if (left < 4) left = 4;
         if (top + rect.height > window.innerHeight - 10) top = y - rect.height - pad;
         if (top < 4) top = 4;
-        dashTipEl.style.left = left + 'px'; dashTipEl.style.top = top + 'px';
+        el.style.left = left + 'px';
+        el.style.top = top + 'px';
     }
-    function dashTipHide() { if (dashTipEl) dashTipEl.style.display = 'none'; }
+
+    function openStoreApp(appid) {
+        window.open(`https://store.steampowered.com/app/${appid}`, '_blank', 'noopener,noreferrer');
+    }
 
     // 海报卡片悬停预览通用绑定：tooltip 内容 + 一次性懒加载真实海报 + 跟随/隐藏（系列海报/对比弹窗/时间线卡片共用）
     function bindPosterHoverTip(el, tip, appid) {
@@ -6859,7 +6952,7 @@
         const card = h('div', {
             class: `sfd-stress-card ${isOwned ? ownedClass : 'not-owned'}${checking ? ' checking' : ''}`,
             'data-stress-appid': appid,
-            onClick: () => appid > 0 && window.open(`https://store.steampowered.com/app/${appid}`, '_blank', 'noopener,noreferrer')
+            onClick: () => appid > 0 && openStoreApp(appid)
         });
         const thumb = h('div', { class: 'sfd-stress-thumb' });
         const posterImg = h('img', { class: 'sfd-stress-poster', loading: 'lazy' });
@@ -8361,6 +8454,14 @@
         const statusMap = {};
         members.forEach(m => { statusMap[m.steamid] = 'pending'; });
         return new Promise(resolve => {
+            function finishMember(sid) {
+                running--;
+                completed++;
+                statusMap[sid] = 'done';
+                if (onProgress) onProgress(statusMap);
+                if (completed >= members.length) { resolve(); return; }
+                launchNext();
+            }
             function launchNext() {
                 while (running < CONCURRENCY && idx < members.length) {
                     const m = members[idx++];
@@ -8380,21 +8481,11 @@
                             }
                             merged[e.appid].wishers.push(m.steamid);
                         });
-                        running--;
-                        completed++;
-                        statusMap[m.steamid] = 'done';
-                        if (onProgress) onProgress(statusMap);
-                        if (completed >= members.length) { resolve(); return; }
-                        launchNext();
+                        finishMember(m.steamid);
                     }).catch(err => {
                         // 单个成员失败不得阻塞整体推进：计数照常递增，该成员愿望单视为空（merged 不写入）
                         logger.warn('[SFD-WL] 成员愿望单获取失败: ' + m.steamid, err);
-                        running--;
-                        completed++;
-                        statusMap[m.steamid] = 'done';
-                        if (onProgress) onProgress(statusMap);
-                        if (completed >= members.length) { resolve(); return; }
-                        launchNext();
+                        finishMember(m.steamid);
                     });
                 }
             }
@@ -9276,7 +9367,7 @@
         // 宽比例海报：与时间线/精品卡片同源加载链（467x181 header，避免窄版胶囊比例）
         cell.appendChild(appid > 0 ? dashLoadWidePosterImg(img, appid) : img);
         if (appid <= 0) return cell;
-        cell.addEventListener('click', () => window.open(`https://store.steampowered.com/app/${appid}`, '_blank', 'noopener,noreferrer'));
+        cell.addEventListener('click', () => openStoreApp(appid));
         const owners = ownedInfo.owners || [];
         let ownersHtml;
         if (owners.length) {
@@ -9974,14 +10065,7 @@
             seriesPosterPrevEl.appendChild(img);
         }
         seriesPosterPrevEl.style.display = 'block';
-        const pad = 16; const rect = seriesPosterPrevEl.getBoundingClientRect();
-        let left = x + pad, top = y + pad;
-        if (left + rect.width > window.innerWidth - 10) left = x - rect.width - pad;
-        if (left < 4) left = 4;
-        if (top + rect.height > window.innerHeight - 10) top = y - rect.height - pad;
-        if (top < 4) top = 4;
-        seriesPosterPrevEl.style.left = left + 'px';
-        seriesPosterPrevEl.style.top = top + 'px';
+        positionFloatingEl(seriesPosterPrevEl, x, y, 16);
     }
     function seriesPosterPreviewHide() { if (seriesPosterPrevEl) seriesPosterPrevEl.style.display = 'none'; }
     function bindSeriesPosterPreview(el, appid) {
@@ -10267,7 +10351,7 @@
         const img = h('img', { alt: '', loading: 'lazy' });
         cell.appendChild(appid > 0 ? (variant === 'vertical' ? dashLoadVerticalPosterImg(img, appid) : dashLoadWidePosterImg(img, appid)) : img);
         if (appid <= 0) return cell;
-        cell.addEventListener('click', () => window.open(`https://store.steampowered.com/app/${appid}`, '_blank', 'noopener,noreferrer'));
+        cell.addEventListener('click', () => openStoreApp(appid));
         const owners = ownedInfo.owners || [];
         let ownersHtml;
         if (owners.length) {
@@ -10606,7 +10690,7 @@
             dashLoadPosterImg(img, appid, () => { img.style.visibility = 'hidden'; });
             thumb.appendChild(img);
             thumb.title = '点击进入 Steam 商店页面';
-            thumb.addEventListener('click', () => window.open(`https://store.steampowered.com/app/${appid}`, '_blank', 'noopener,noreferrer'));
+            thumb.addEventListener('click', () => openStoreApp(appid));
             return thumb;
         }
 
@@ -10787,7 +10871,7 @@
                 + (ownersHtml ? `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:3px;margin-top:4px">${ownersHtml}</div>` : '');
             // 浮层内的海报走 dashLoadPosterImg 多级回退，img 不带 src 交给加载器驱动；仅 mouseenter 加载一次
             bindPosterHoverTip(card, tip, appid);
-            card.addEventListener('click', () => window.open(`https://store.steampowered.com/app/${appid}`, '_blank', 'noopener,noreferrer'));
+            card.addEventListener('click', () => openStoreApp(appid));
         }
         return card;
     }
@@ -11398,7 +11482,7 @@
                     const featClass = isOwned && ownType ? `sfd-stress-featured owned owned-${ownType}` : (isOwned ? 'sfd-stress-featured owned' : 'sfd-stress-featured');
                     const featCard = h('div', {
                         class: featClass, 'data-stress-appid': appid,
-                        onClick: () => window.open(`https://store.steampowered.com/app/${appid}`, '_blank', 'noopener,noreferrer')
+                        onClick: () => openStoreApp(appid)
                     });
                     const posterImg = h('img', { class: 'sfd-stress-featured-poster' });
                     // 宽比例海报：与网格卡片/时间线同源加载链（467x181 header，避免窄版胶囊比例）
@@ -13901,6 +13985,7 @@
             // 排除 API/工具路径（对齐 SteamDB manifest 排除项）：这些页面不注入 UI、不做家庭桥接
             const _p = location.pathname;
             if (_p.indexOf('/actions/') === 0 || _p.indexOf('/api/') === 0 || _p.indexOf('/dynamicstore/') === 0 || _p.indexOf('/login/') === 0 || _p.indexOf('/widget') === 0) return;
+            watchBridgeRequestsOnStore();
             await runStoreFamilyBridge(location.search.indexOf('sfd_sync=1') !== -1);
             if (location.pathname.indexOf('/account/familymanagement') !== -1) {
                 const sid = storage.getSteamId() || steamIdFromCookie();

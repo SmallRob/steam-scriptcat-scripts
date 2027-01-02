@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Steam 许可分类器
 // @namespace    http://tampermonkey.net/
-// @version      2.6.3
+// @version      2.6.5
 // @description  对Steam账户许可进行分类：商店、零售、礼物、免费，支持绝版游戏检查、备份还原迁移、缓存信息查看。
 // @author       SmallFork
 // @match        https://store.steampowered.com/account/licenses*
@@ -11,11 +11,11 @@
 // @grant        GM_getResourceText
 // @grant        unsafeWindow
 // @resource     delistedData https://raw.githubusercontent.com/SmallFork/json/main/steam_delisted_apps.json
-// @connect      api.steampowered.com
+// @connect      store.steampowered.com
 // @connect      raw.githubusercontent.com
 // @license      MIT
 // @tag          Steam
-// @homepageURL  https://steamkit.cn/
+// @homepageURL  https://steamkit.cn/scripts/slc
 // @icon         data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%23171a21'/><rect x='28' y='18' width='44' height='56' rx='4' fill='%2366c0f4' opacity='.9'/><rect x='34' y='28' width='32' height='4' rx='2' fill='%23171a21' opacity='.5'/><rect x='34' y='36' width='24' height='4' rx='2' fill='%23171a21' opacity='.5'/><rect x='34' y='44' width='28' height='4' rx='2' fill='%23171a21' opacity='.5'/><circle cx='38' cy='58' r='5' fill='%234caf50'/><circle cx='50' cy='58' r='5' fill='%23ff9800'/><circle cx='62' cy='58' r='5' fill='%239c27b0'/><circle cx='50' cy='68' r='5' fill='%23e91e63'/></svg>
 // ==/UserScript==
 
@@ -196,10 +196,12 @@
     const I18N = { 'zh-CN': ZH, 'zh-TW': ZH_TW, 'zh-HK': ZH_TW, 'zh-MO': ZH_TW, 'en': EN };
     let locale = 'zh-CN';
     function detectLang() {
-        const l = (document.documentElement.lang || '').toLowerCase();
-        if (I18N[l]) return l;
-        if (l.startsWith('zh') && (l.includes('tw') || l.includes('hant'))) return 'zh-TW';
-        return l.startsWith('zh') ? 'zh-CN' : 'en';
+        const l = (document.documentElement.lang || '').trim().toLowerCase().replace(/_/g, '-');
+        if (!l) return 'en';
+        if (l === 'zh-tw' || l === 'zh-hk' || l === 'zh-mo' || l.includes('hant')) return 'zh-TW';
+        if (l.startsWith('zh')) return 'zh-CN';
+        if (l.startsWith('en')) return 'en';
+        return 'en';
     }
     const t = k => I18N[locale]?.[k] ?? ZH[k] ?? k;
     const stopEv = (e, fn) => { e.stopPropagation(); e.preventDefault(); fn?.(); };
@@ -220,12 +222,16 @@
         el.className = `slc-toast slc-toast--${type}`; el.textContent = msg;
         document.body.appendChild(el);
         requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('slc-toast--visible')));
+        let timer = null, hidden = false;
         const hide = () => {
+            if (hidden) return; hidden = true;
+            if (timer) { clearTimeout(timer); timer = null; }
             el.classList.remove('slc-toast--visible');
             setTimeout(() => el.remove(), 300);
         };
-        const timer = setTimeout(hide, ms);
-        el.addEventListener('click', () => { clearTimeout(timer); hide(); });
+        // ms<=0：长驻提示，不自动隐藏，由调用方持有句柄手动关闭
+        if (ms > 0) timer = setTimeout(hide, ms);
+        el.addEventListener('click', hide);
         return { el, hide };
     }
 
@@ -731,15 +737,18 @@
     }
 
     function classify(text) {
-        const s = text.trim();
+        // 空白规范化：与日期列处理一致，避免多余空格/不换行空格导致关键词失配
+        const s = String(text ?? '').replace(/[\s\u00a0]+/g, ' ').trim();
         for (const [re, id] of CAT_RE) { if (re.test(s)) return id; }
         return 'other';
     }
 
+    // 仅凭 th / thead / 明确表头标记判断表头行；缺列的数据行交给 markRow 显式标为 other
     const isHdr = row => {
+        if (row.closest('thead')) return true;
         if (row.querySelector('th')) return true;
-        const d = row.querySelector('td.license_date_col')?.textContent?.trim() || '';
-        return d.length > 0 && !/\d/.test(d);
+        if (row.dataset.header === '1') return true;
+        return /(^|\s)(hdr|header|month_row)(\s|$)/i.test(row.className || '');
     };
 
     function dataRows() {
@@ -753,13 +762,18 @@
 
     const MON = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11 };
     function parseDate(str) {
-        const s = str.trim();
+        const s = String(str ?? '').trim();
+        // 构造后回校验年月日一致，避免 2024-02-30 之类被 Date 静默滚动成其他日期
+        const mk = (y, mo, d) => {
+            const dt = new Date(y, mo, d);
+            return (dt.getFullYear() === y && dt.getMonth() === mo && dt.getDate() === d) ? dt.getTime() : null;
+        };
         const m1 = s.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
-        if (m1) return new Date(+m1[1],+m1[2]-1,+m1[3]).getTime();
+        if (m1) return mk(+m1[1], +m1[2] - 1, +m1[3]);
         const m2 = s.match(/([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/);
-        if (m2) { const mo = MON[m2[1].toLowerCase().slice(0,3)]; if (mo !== undefined) return new Date(+m2[3],mo,+m2[2]).getTime(); }
+        if (m2) { const mo = MON[m2[1].toLowerCase().slice(0,3)]; if (mo !== undefined) return mk(+m2[3], mo, +m2[2]); }
         const m3 = s.match(/(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4})/);
-        if (m3) { const mo = MON[m3[2].toLowerCase().slice(0,3)]; if (mo !== undefined) return new Date(+m3[3],mo,+m3[1]).getTime(); }
+        if (m3) { const mo = MON[m3[2].toLowerCase().slice(0,3)]; if (mo !== undefined) return mk(+m3[3], mo, +m3[1]); }
         const d = new Date(s); return isNaN(d) ? null : d.getTime();
     }
 
@@ -799,24 +813,25 @@
             hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;width:100%;cursor:pointer';
             span.style.cssText = 'max-width:500px;overflow-wrap:break-word';
         }
+        // 只更新标题文本节点，保留子元素（如 .slc-load-status）
+        const setTitleText = text => {
+            const textNode = Array.from(span.childNodes).find(n => n.nodeType === Node.TEXT_NODE);
+            if (textNode) textNode.nodeValue = text;
+            else span.insertBefore(document.createTextNode(text), span.firstChild);
+        };
         if (!hdr.dataset.titleInit) {
             hdr.dataset.titleInit = '1';
             const handler = e => {
                 if (e.target.closest('.search-box')) return;
                 const show = hdr.dataset.showOrig === '1';
                 const newText = show ? hdr.dataset.newTitle : hdr.dataset.origTitle;
-                // 只更新文本节点，保留子元素（如 .slc-load-status）
-                const firstNode = span.firstChild;
-                if (firstNode && firstNode.nodeType === Node.TEXT_NODE) {
-                    firstNode.nodeValue = newText;
-                } else {
-                    span.insertBefore(document.createTextNode(newText), span.firstChild);
-                }
+                setTitleText(newText);
                 hdr.dataset.showOrig = show ? '0' : '1';
             };
             hdr.addEventListener('click', handler);
-            disposers.push(() => hdr.removeEventListener('click', handler));
-        } else { span.textContent = title; }
+            // BFCache 恢复重跑时 disposer 已解绑并清除 titleInit，确保重新绑定
+            disposers.push(() => { hdr.removeEventListener('click', handler); delete hdr.dataset.titleInit; });
+        } else { setTitleText(title); }
         hdr.dataset.origTitle = orig; hdr.dataset.newTitle = title;
         document.title = title;
     }
@@ -847,27 +862,37 @@
     // 标记单行并返回：新标记的分类（字符串）/ false=此前已标记过 / null=非数据行。
     // 加载期间的增量统计依赖"仅新标记才计数"来避免重复累加
     function markRow(row) {
-        if (isHdr(row)) { delete row.dataset.category; delete row.dataset.dateTimestamp; delete row.dataset.searchText; return null; }
         // 已标记行快速返回：IndexedDB 恢复的行 dataset 已含 category，
         // 若先走下方 textContent 全行扫描，缓存恢复的每一行都要白付 4 次大字符串遍历。
         // 安全性：无效行在首次标记时即被 remove，缓存中不可能存在含无效文案的已标记行。
         if (row.dataset.category) return false;
+        if (isHdr(row)) { delete row.dataset.category; delete row.dataset.dateTimestamp; delete row.dataset.searchText; return null; }
         // 删除 "未找到许可" 的无效行（仅未标记的新行需要检查）
         if (NO_LICENSE_RE.test(row.textContent)) { row.remove(); return null; }
         const dc = row.querySelector('td.license_date_col');
         const nc = row.querySelector('td:not(.license_date_col):not(.license_acquisition_col):not(.steamdb_license_id_col)');
         const ac = row.querySelector('td.license_acquisition_col');
-        if (!dc || !nc || !ac) return null;
+        if (!dc || !nc || !ac) {
+            // 缺列的非表头行（如月份分隔行/异常行）显式标为 other，由 CSS 与筛选统一隐藏/跳过
+            row.dataset.category = 'other';
+            return 'other';
+        }
         const raw = dc.textContent.trim();
         row.dataset.dateTimestamp = parseDate(raw) ?? 0;
         const norm = raw.replace(/\s+/g,' ').trim().replace(/ *([年月日]) */g,'$1');
         if (dc.textContent !== norm) dc.textContent = norm;
         row.dataset.category = classify(ac.textContent);
-        // 排除 "移除" 按钮文字后提取游戏名（修复 #7：避免 cloneNode 开销）
+        // 排除 "移除" 按钮节点后提取游戏名（克隆节点删除移除链接，避免游戏名含"移除/Remove"被误删）
         const removeLink = nc.querySelector('.free_license_remove_link');
-        const removeText = removeLink?.textContent?.trim() || '';
-        const fullText = nc.textContent?.trim() || '';
-        row.dataset.gameName = removeText ? fullText.replace(removeText, '').trim() : fullText;
+        let fullText;
+        if (removeLink) {
+            const clone = nc.cloneNode(true);
+            clone.querySelectorAll('.free_license_remove_link').forEach(el => el.remove());
+            fullText = clone.textContent?.trim() || '';
+        } else {
+            fullText = nc.textContent?.trim() || '';
+        }
+        row.dataset.gameName = fullText;
         row.dataset.searchText = row.dataset.gameName.toLowerCase();
         return row.dataset.category;
     }
@@ -978,11 +1003,13 @@
         const sq = state.search;
         const fcat = state.filter;
         const vis = [], catCnts = new Map(CATS.map(c=>[c.id,0]));
+        const dateActive = !!(state.dateFrom || state.dateTo);
         for (const row of all) {
             const cat = row.dataset.category;
             if (!cat || cat === 'other') continue;
             const rd = +row.dataset.dateTimestamp||0;
-            if (rd && (rd < fromT || rd > toT)) { row.classList.remove('search-match'); continue; }
+            // 日期筛选激活时隐藏无法解析日期的 ts=0 行，与图表/排序口径一致
+            if (dateActive && (!rd || rd < fromT || rd > toT)) { row.classList.remove('search-match'); continue; }
             const match = !sq || (row.dataset.searchText||'').includes(sq);
             row.classList.toggle('search-match', match);
             if (!match) continue;
@@ -1002,9 +1029,10 @@
             const hasF = !!state.search || state.dateFrom || state.dateTo || state.noFree;
             tb.classList.toggle('search-filtered', hasF);
             refreshNums(vis, catCnts);
+            let nextVisible;
             if (state.showAll) {
                 tb.classList.remove('paginated'); state.totalPages = 1;
-                for (const r of tb.rows) r.classList.remove('page-visible');
+                nextVisible = new Set();
             } else {
                 tb.classList.add('paginated');
                 const newTotalPages = Math.max(1, Math.ceil(vis.length / CFG.PAGE_SIZE));
@@ -1015,9 +1043,13 @@
                 }
                 state.page = Math.max(1, state.page);
                 const start = (state.page-1)*CFG.PAGE_SIZE, end = start+CFG.PAGE_SIZE;
-                const set = new Set(vis.slice(start, end));
-                for (const r of tb.rows) { if (!r.dataset.category) continue; r.classList.toggle('page-visible', set.has(r)); }
+                nextVisible = new Set(vis.slice(start, end));
             }
+            // 仅对可见集合差集切换 page-visible 类，避免每次全表扫描
+            const prevVisible = state.pageVisibleSet || new Set();
+            for (const r of prevVisible) { if (!nextVisible.has(r)) r.classList.remove('page-visible'); }
+            for (const r of nextVisible) { if (!prevVisible.has(r)) r.classList.add('page-visible'); }
+            state.pageVisibleSet = nextVisible;
             updatePager();
         } catch (err) { console.error('[SLC] applyPage error:', err); }
     }
@@ -1049,11 +1081,13 @@
         if (state.showAll) {
             ui.showAllBtn.textContent=t('pagedView'); ui.showAllBtn.classList.add('active-mode');
             ui.prevBtn.disabled=ui.nextBtn.disabled=true; ui.pageInput.value=1; ui.pageInput.disabled=true;
-            if(ss){ss.disabled=true;ss.value='date-desc';state.sortBy='date-desc';}
+            // 显示全部模式仅禁用排序控件，不改写 state.sortBy；退出后恢复原排序显示
+            if(ss)ss.disabled=true;
         } else {
             ui.showAllBtn.textContent=t('showAll'); ui.showAllBtn.classList.remove('active-mode');
             ui.prevBtn.disabled=state.page<=1; ui.nextBtn.disabled=state.page>=state.totalPages;
-            ui.pageInput.value=state.page; ui.pageInput.disabled=false; if(ss)ss.disabled=false;
+            ui.pageInput.value=state.page; ui.pageInput.disabled=false;
+            if(ss){ss.disabled=false;ss.value=state.sortBy;}
         }
         ui.pageTotal.textContent=state.totalPages;
     }
@@ -1101,7 +1135,11 @@
                 if (nav) nav.showFn();
             });
         });
-        disposers.push(() => { modal.remove(); _analysisShell = null; });
+        disposers.push(() => {
+            modal.remove(); _analysisShell = null; ui._lastAnalysisTab = null;
+            // 同步清理 ui 中指向已销毁面板的引用，避免 BFCache 恢复后拿到游离 bodyEl
+            _modalKeys.forEach(k => { if (ui[k] && !ui[k].bodyEl?.isConnected) ui[k] = null; });
+        });
         _analysisShell = {
             modal,
             panelsEl: modal.querySelector('#slc-analysis-panels'),
@@ -1144,7 +1182,7 @@
         const nav = MODAL_NAV.find(n => n.prefix === prefix);
         _analysisMeta[prefix] = { title, iconBg, icon: nav?.icon || ICONS[prefix] || ICONS.info, noteKey };
         let bodyEl = shell.panelsEl.querySelector(`#slc-${prefix}-body`);
-        if (!bodyEl) {
+        if (!bodyEl || !bodyEl.isConnected) {
             const panel = document.createElement('div');
             panel.className = 'slc-panel'; panel.dataset.panel = prefix;
             bodyEl = document.createElement('div');
@@ -1249,10 +1287,12 @@
         if (!ui.donutRefs) ui.donutRefs = createChartModal('donut', t('donutTitle'), '#3b82f6');
         const { modal } = ui.donutRefs;
         const cnts=chartCounts(), total=cnts.get('total')||0;
-        const hash=CATS.map(c=>cnts.get(c.id)).join(',');
+        // hash 包含下钻年份状态，避免下钻后数据未变时重开显示错位
+        const hash=CATS.map(c=>cnts.get(c.id)).join(',')+'|'+(ui.donutDrillYear||'');
         if(hash===modal.dataset.hash){modal.classList.add('visible');return;}
         modal.dataset.hash=hash;
         renderDonutTab(cnts, total);
+        if(ui.donutDrillYear) drillToMonth(ui.donutDrillYear);
         modal.classList.add('visible');
     }
 
@@ -1305,8 +1345,12 @@
             g.addEventListener('click', () => drillToMonth(+g.dataset.year));
         });
         bodyEl.querySelector('#slc-dt-back').addEventListener('click', () => {
+            ui.donutDrillYear = null;
             const c = chartCounts();
             renderDonutTab(c, c.get('total') || 0);
+            // 返回按钮渲染后同步 hash，保证下次打开命中当前基础视图
+            const m = ui.donutRefs?.modal;
+            if (m) m.dataset.hash = CATS.map(cc => c.get(cc.id)).join(',') + '|';
         });
     }
 
@@ -1315,6 +1359,10 @@
         const bodyEl = ui.donutRefs?.bodyEl;
         const left = bodyEl?.querySelector('#slc-dt-left');
         if (!left || !left.isConnected) return;
+        ui.donutDrillYear = year;
+        const c0 = chartCounts();
+        const m = ui.donutRefs?.modal;
+        if (m) m.dataset.hash = CATS.map(cc => c0.get(cc.id)).join(',') + '|' + year;
         const { cats: detailCats, timeMap } = buildYearChartData('month', year);
         const months = [1,2,3,4,5,6,7,8,9,10,11,12];
         const monthData = months.map(m => timeMap.get(m) || new Map(detailCats.map(c => [c.id, 0])));
@@ -1322,7 +1370,8 @@
         const maxM = Math.max(...monthData.map(sumOf), 1);
         const svgW=640,svgH=470,pL=44,pR=12,pT=14,pB=32;
         const bW=Math.min(38,((svgW-pL-pR)/12)*.6);
-        const chartHtml=buildStackedSvg({labels:months.map(m=>m+'月'),data:monthData,cats:detailCats,max:maxM,svgW,svgH,pL,pR,pT,pB,bW,clickable:false,compact:true});
+        const isEn = locale === 'en';
+        const chartHtml=buildStackedSvg({labels:months.map(m=>isEn?String(m).padStart(2,'0'):m+'月'),data:monthData,cats:detailCats,max:maxM,svgW,svgH,pL,pR,pT,pB,bW,clickable:false,compact:true});
 
         left.querySelector('#slc-dt-left-title').textContent = `${year} · ${t('monthlyDistribution')}`;
         left.querySelector('#slc-dt-back').classList.add('show');
@@ -1436,7 +1485,8 @@
         const yrs = [...ym.keys()].sort((a, b) => b - a);
         const tRows = yrs.map(y => {
             const info = ym.get(y), a = info.ints.length > 0 ? info.ints.reduce((s, v) => s + v, 0) / info.ints.length : 0;
-            const cnt = ycMap.get(y) || 0, lic = ylMap.get(y) || 0, daily = cnt > 0 ? (lic / cnt).toFixed(2) : '0.00', pct = (cnt / 365 * 100).toFixed(1);
+            const daysInYear = ((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0) ? 366 : 365;
+            const cnt = ycMap.get(y) || 0, lic = ylMap.get(y) || 0, daily = cnt > 0 ? (lic / cnt).toFixed(2) : '0.00', pct = Math.min(100, cnt / daysInYear * 100).toFixed(1);
             return `<tr><td style="font-weight:600">${y}</td><td>${lic}</td><td>${cnt}</td><td>${daily}</td><td>${a > 0 ? a.toFixed(1) + ' ' + escHtml(t('predictDays')) : '-'}</td><td style="min-width:120px"><div class="pb"><div class="pb-f" style="width:${pct}%"></div></div></td></tr>`;
         }).join('');
         return `<div id="slc-pr"><table id="slc-pt"><thead><tr><th>${escHtml(t('yearTitle'))}</th><th>${escHtml(t('predictYearLicenses'))}</th><th>${escHtml(t('predictYearCount'))}</th><th>${escHtml(t('predictDailyLicenses'))}</th><th>${escHtml(t('predictYearAvg'))}</th><th>${escHtml(t('predictYearRatio'))}</th></tr></thead><tbody>${tRows}</tbody></table></div>`;
@@ -1483,12 +1533,14 @@
 
         // 分类颜色（与主分类统一）
         const catColors = { all: '#64748b', ...Object.fromEntries(CATS.map(c => [c.id, c.color])) };
-        const catOrder = CATS.map(c => c.id);
+        const activeCats = isNoFree() ? CATS.filter(c => c.id !== 'free') : CATS;
+        const catOrder = activeCats.map(c => c.id);
 
         // 初始化可见性（默认不显示总和，只显示4个分类）
         if (!ui.trendVisible) ui.trendVisible = new Set(catOrder);
 
-        const allRows = dataRows().filter(r => r.dataset.category && r.dataset.category !== 'other' && +r.dataset.dateTimestamp > 0);
+        // 尊重"排除免费"筛选：排除免费时不计入 free 行
+        const allRows = dataRows().filter(r => r.dataset.category && r.dataset.category !== 'other' && +r.dataset.dateTimestamp > 0 && !(isNoFree() && r.dataset.category === 'free'));
 
         // 创建图表容器（筛选按钮行 + 图表卡片盛满面板）
         const chartContainerId = 'slc-trend-chart';
@@ -1525,8 +1577,21 @@
 
             const sorted = [...monthly.entries()].sort((a, b) => a[0].localeCompare(b[0]));
 
+            // 补齐中间空月为 0，按真实月份差定位横轴（连续月份序列，索引即真实月份偏移）
+            const monthList = [];
+            if (sorted.length) {
+                const [sy, sm] = sorted[0][0].split('-').map(Number);
+                const [ey, em] = sorted[sorted.length - 1][0].split('-').map(Number);
+                let cy = sy, cm = sm;
+                while (cy < ey || (cy === ey && cm <= em)) {
+                    const key = `${cy}-${String(cm).padStart(2, '0')}`;
+                    monthList.push({ y: cy, data: monthly.get(key) || emptyMonth() });
+                    cm++; if (cm > 12) { cm = 1; cy++; }
+                }
+            }
+
             // 累加模式下计算累计值
-            let data = sorted.map(x => ({ ...x[1] }));
+            let data = monthList.map(x => ({ ...x.data }));
             if (ui.trendCumulative) {
                 const cum = emptyMonth();
                 data = data.map(d => {
@@ -1543,7 +1608,7 @@
             })) || 1;
             const svgW = 1000, svgH = 540, pL = 56, pR = 24, pT = 20, pB = 64;
             const cW = svgW - pL - pR, cH = svgH - pT - pB;
-            const step = cW / (sorted.length - 1 || 1);
+            const step = cW / (monthList.length - 1 || 1);
 
             // 生成每条可见曲线
             const lineKeys = [...(showAll ? ['all'] : []), ...visibleCats];
@@ -1559,15 +1624,14 @@
             // 网格
             const grid = buildGrid(max, pL, svgW - pR, pT, cH);
 
-            // 年份标签
+            // 年份标签（连续月份序列下按真实月份位置定位）
             let labels = '';
             let lastYear = '';
-            sorted.forEach((item, i) => {
-                const x = pL + i * step;
-                const year = item[0].split('-')[0];
-                if (year !== lastYear) {
-                    labels += `<text x="${x}" y="${pT + cH + 18}" text-anchor="middle" fill="#8a9ba8" font-size="11">${year}</text>`;
-                    lastYear = year;
+            monthList.forEach((mo, i) => {
+                if (String(mo.y) !== lastYear) {
+                    const x = pL + i * step;
+                    labels += `<text x="${x}" y="${pT + cH + 18}" text-anchor="middle" fill="#8a9ba8" font-size="11">${mo.y}</text>`;
+                    lastYear = String(mo.y);
                 }
             });
 
@@ -1751,7 +1815,7 @@
     const SVG_OK='<svg viewBox="0 0 24 24" style="width:16px;height:16px;vertical-align:middle;margin-right:4px" fill="none"><circle cx="12" cy="12" r="10" fill="#22c55e"/><path d="M7 12l2.5 2.5L17 7" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     const SVG_FAIL='<svg viewBox="0 0 24 24" style="width:16px;height:16px;vertical-align:middle;margin-right:4px" fill="none"><circle cx="12" cy="12" r="10" fill="#ef4444"/><path d="M8 8l8 8M16 8l-8 8" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     const NO_COVER_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
-    const rs = { keyN:0, recvN:0, failSet:new Set(), modal:null, batchT:null, rowMap:new Map(), refs:{}, activeRequests:0, coverShown:new Set(), cardView:false, batchGen:0, curBatch:null };
+    const rs = { keyN:0, recvN:0, failSet:new Set(), recvSet:new Set(), modal:null, batchT:null, rowMap:new Map(), refs:{}, activeRequests:0, coverShown:new Set(), subApps:new Map(), cardView:false, batchGen:0, curBatch:null };
 
     const extractKeys = text => [...new Set((text||'').trim().toUpperCase().match(/([0-9A-Z]{5}-){2,4}[0-9A-Z]{5}/g)||[])];
     const maskKey = key => key.replace(/-[^-]+$/, '-*****');
@@ -1768,7 +1832,7 @@
         const b=rs.curBatch;
         if(b&&b.recv>=b.total){
             rs.curBatch=null;
-            if($$a)$$a.disabled=false;if($$i)$$i.disabled=false;
+            if(rs.activeRequests===0){if($$a)$$a.disabled=false;if($$i)$$i.disabled=false;}
             toast(t('redeemDone').replace('{total}',b.total).replace('{success}',b.recv-b.fail).replace('{fail}',b.fail),b.fail>0?'error':'success',5000);
         }
     }
@@ -1805,12 +1869,15 @@
         $('#slc-redeem-close').addEventListener('click',hideModal);
         $('#slc-rpaste').addEventListener('click',e=>{stopEv(e,()=>navigator.clipboard.readText().then(text=>{const keys=extractKeys(text);$inp.value=keys.reduce((s,k,i)=>s+(i%4===0&&i?'\n':'    ')+k,'').trim();toast(keys.length?t('pasteKeyCount').replace('{count}',keys.length):t('pasteNoKey'),keys.length?'success':'error');}).catch(()=>{}));});
         $('#slc-rclear').addEventListener('click',e=>{stopEv(e,()=>{$inp.value='';toast(t('inputCleared'),'info');});});
-        $('#slc-rch').addEventListener('click',e=>{stopEv(e,()=>{$tbody.innerHTML=`<tr class="r-empty"><td colspan="6" style="text-align:center;color:#64748b;padding:28px 10px;font-size:13px">${t('noRedeemRecord')}</td></tr>`;rs.refs.cards.innerHTML='';$act.disabled=false;$inp.disabled=false;rs.failSet.clear();rs.rowMap.clear();rs.keyN=0;rs.recvN=0;rs.batchGen++;rs.curBatch=null;clearInterval(rs.batchT);rs.batchT=null;resetCovers();$stTotal.textContent='0';$stSuccess.textContent='0';$stFail.textContent='0';toast(t('clearBtn'),'info');});});
+        $('#slc-rch').addEventListener('click',e=>{stopEv(e,()=>{$tbody.innerHTML=`<tr class="r-empty"><td colspan="6" style="text-align:center;color:#64748b;padding:28px 10px;font-size:13px">${t('noRedeemRecord')}</td></tr>`;rs.refs.cards.innerHTML='';rs.failSet.clear();rs.recvSet.clear();rs.rowMap.clear();rs.keyN=0;rs.recvN=0;rs.batchGen++;rs.curBatch=null;clearInterval(rs.batchT);rs.batchT=null;resetCovers();$stTotal.textContent='0';$stSuccess.textContent='0';$stFail.textContent='0';
+            // 有在途旧请求时保持按钮禁用，待其归零后由回调恢复，避免并发失控
+            const busy=rs.activeRequests>0;$act.disabled=busy;$inp.disabled=busy;
+            toast(t('clearBtn'),'info');});});
         $('#slc-rcf').addEventListener('click',e=>{stopEv(e,()=>{if(rs.failSet.size){GM_setClipboard([...rs.failSet].join(','));toast(`${t('copiedKeys')} (${rs.failSet.size})`,'success');}else{toast(t('noFailedKeys'),'error');}});});
         $('#slc-rcs').addEventListener('click',e=>{stopEv(e,()=>{const lines=[...modal.querySelectorAll('#slc-rtb tr:not(.r-empty)')].map(row=>{const subId=row.querySelector('.rsub code')?.textContent.trim()||'';const gn=row.querySelector('.rgame')?.textContent.trim()||'';return(subId&&subId!=='——')?`${subId}\t${gn}`:'';}).filter(Boolean);if(lines.length){GM_setClipboard(lines.join('\n'));toast(`${t('copiedKeys')} (${lines.length})`,'success');}else{toast(t('noSubData'),'error');}});});
         $('#slc-ra').addEventListener('click',e=>{stopEv(e,()=>{const keys=extractKeys($inp.value);if(keys.length)doRedeem(keys);else toast(t('noKeyInput'),'error');});});
-        $tbody.addEventListener('click',e=>{const td=e.target.closest('.rkey');if(!td)return;const key=td.closest('tr').dataset.key;const full=td.classList.toggle('unmasked');td.querySelector('code').textContent=full?key:maskKey(key);GM_setClipboard(key);toast(t('copiedKeys').replace('{count}','1'),'success');});
-        rs.refs.cards.addEventListener('click',e=>{const el=e.target.closest('.slc-rc-key');if(!el)return;const key=el.closest('.slc-rcard').dataset.key;const full=el.classList.toggle('unmasked');el.querySelector('code').textContent=full?key:maskKey(key);GM_setClipboard(key);toast(t('copiedKeys').replace('{count}','1'),'success');});
+        $tbody.addEventListener('click',e=>{const td=e.target.closest('.rkey');if(!td)return;const key=td.closest('tr').dataset.key;const full=td.classList.toggle('unmasked');td.querySelector('code').textContent=full?key:maskKey(key);GM_setClipboard(key);toast(t('copiedKeys'),'success');});
+        rs.refs.cards.addEventListener('click',e=>{const el=e.target.closest('.slc-rc-key');if(!el)return;const key=el.closest('.slc-rcard').dataset.key;const full=el.classList.toggle('unmasked');el.querySelector('code').textContent=full?key:maskKey(key);GM_setClipboard(key);toast(t('copiedKeys'),'success');});
         $('#slc-rview').addEventListener('click',()=>{
             rs.cardView=!rs.cardView;
             const tbl=$('#slc-rt'),cds=rs.refs.cards,rside=$('#slc-rside'),btn=$('#slc-rview'),leftCol=tbl.parentElement;
@@ -1897,28 +1964,34 @@
         const container=rs.refs.cards;
         if(!container||!container.isConnected)return;
         container.innerHTML='';
-        for(const[key,row]of[...rs.rowMap.entries()].reverse())syncCard(key);
+        // 按插入顺序 prepend，最终顺序与表格一致（最新行在前）
+        for(const[key,row]of rs.rowMap.entries())syncCard(key);
     }
 
     function doRedeem(keys){
         const{inp,tbody,act}=rs.refs;
+        // 跨批次过滤已在列表中的 Key，避免 rowMap 覆盖旧行/序号重复/统计重复
+        const fresh=keys.filter(k=>!rs.rowMap.has(k));
+        if(!fresh.length){toast(t('noRedeemRecord'),'info');return;}
         act.disabled=true;inp.disabled=true;
         inp.value='';
         tbody.querySelector('.r-empty')?.remove();
-        rs.keyN+=keys.length;rs.activeRequests=0;
+        rs.keyN+=fresh.length;
         rs.batchGen++; // 批次代数：清空历史后使在途请求的响应回调失效
-        rs.curBatch={total:keys.length,recv:0,fail:0};
+        rs.curBatch={total:fresh.length,recv:0,fail:0};
         const gen=rs.batchGen;
         const base=rs.rowMap.size;
-        keys.forEach((key,i)=>{
+        let hasWaiting=false;
+        fresh.forEach((key,i)=>{
             const row=document.createElement('tr');row.dataset.key=key;
             row.innerHTML=`<td>${base+i+1}</td><td class="rkey"><code>${escHtml(maskKey(key))}</code></td><td class="rres" data-status="pending" style="color:#facc15">${escHtml(t('redeeming'))}...</td><td class="rsub"></td><td class="rgame"></td><td class="rapp"></td>`;
             tbody.prepend(row);rs.rowMap.set(key,row);
             if(rs.cardView)syncCard(key);
-            if(i<CFG.REDEEM_MAX)redeemOne(key,gen);
-            else{const cell=row.querySelector('[data-status]');cell.textContent=`${t('waiting')} (${CFG.REDEEM_WAIT}s)...`;cell.dataset.waiting='true';}
+            // 并发上限按真实在途请求数控制（含清空历史后仍在途的旧批次请求）
+            if(i<CFG.REDEEM_MAX&&rs.activeRequests<CFG.REDEEM_MAX)redeemOne(key,gen);
+            else{const cell=row.querySelector('[data-status]');cell.textContent=`${t('waiting')} (${CFG.REDEEM_WAIT}s)...`;cell.dataset.waiting='true';hasWaiting=true;}
         });
-        if(keys.length>CFG.REDEEM_MAX)startBatch();
+        if(hasWaiting)startBatch();
     }
 
     function redeemOne(key, gen = rs.batchGen){
@@ -1928,42 +2001,43 @@
         const sessionID = getSessionID();
         if (!sessionID) { fail('No session ID', 'othersError'); return; }
         rs.activeRequests++;
+        // 真实请求归零后恢复按钮状态（清空历史时若有在途请求按钮保持禁用）
+        const reqDone=()=>{
+            rs.activeRequests=Math.max(0,rs.activeRequests-1);
+            if(rs.activeRequests===0&&!rs.curBatch){
+                if(rs.refs.act)rs.refs.act.disabled=false;
+                if(rs.refs.inp)rs.refs.inp.disabled=false;
+            }
+        };
         GM_xmlhttpRequest({
             url:'https://store.steampowered.com/account/ajaxregisterkey/',
             headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8',Origin:'https://store.steampowered.com',Referer:'https://store.steampowered.com/account/registerkey'},
             data:`product_key=${encodeURIComponent(key)}&sessionid=${encodeURIComponent(sessionID)}`,method:'POST',responseType:'json',timeout:15000,
             onload(resp){
-                rs.activeRequests--;
+                reqDone();
                 if(stale())return;
                 if(resp.status!==200||!resp.response){fail(t('networkError'));return;}
                 const d=resp.response,it=d.purchase_receipt_info?.line_items?.[0];
                 if(d.success===1)updateRow(key,'success',t('successDetail'),'',Number(it?.packageid)||0,it?.line_item_description||'');
                 else{const rk=FAIL_MAP[d.purchase_result_details]||'othersError';updateRow(key,'fail',t(rk),rk,Number(it?.packageid)||0,it?.line_item_description||'');}
-            },ontimeout:()=>{rs.activeRequests--;fail(t('networkError'));},
-            onerror:()=>{rs.activeRequests--;fail(t('networkError'));}
+            },ontimeout:()=>{reqDone();fail(t('networkError'));},
+            onerror:()=>{reqDone();fail(t('networkError'));}
         });
     }
 
     function resetCovers(){
         rs.coverShown.clear();
+        rs.subApps.clear();
         const g=rs.refs.covers;
         if(g)g.innerHTML=`<div class="s-empty"><div class="s-ico">${REDEEM_SVG.key}</div><div class="s-t">${t('coverEmpty')}</div></div>`;
     }
 
     const CC_CHAIN = ['us','cn','ru','de','jp'];
     function addCoverCard(subId,subName){
-        if(!subId||rs.coverShown.has(subId))return;
-        rs.coverShown.add(subId);
-        const grid=rs.refs.covers;
-        if(!grid||!grid.isConnected)return;
-        grid.querySelector('.s-empty')?.remove();
-        const a=document.createElement('a');
-        a.className='cv';a.target='_blank';a.title=subName||'';
-        a.href=`https://store.steampowered.com/sub/${encodeURIComponent(subId)}/`;
-        a.innerHTML=`<div class="cv-ph"></div><span class="cv-n">${escHtml(subName||'')}</span>`;
-        grid.appendChild(a);
+        if(!subId)return;
+        const sid=String(subId);
         const fillAppIdCells=apps=>{
-            const rows=rs.refs.tbody?.querySelectorAll(`tr[data-subid="${CSS.escape(String(subId))}"]`)||[];
+            const rows=rs.refs.tbody?.querySelectorAll(`tr[data-subid="${CSS.escape(sid)}"]`)||[];
             for(const row of rows){
                 const cell=row.querySelector('.rapp');
                 if(!cell||!cell.isConnected)continue;
@@ -1972,6 +2046,22 @@
                 if(rs.cardView)syncCard(row.dataset.key);
             }
         };
+        // 同一 Sub 的后续行：已有缓存则直接补填 AppID/封面数据，不重复请求
+        if(rs.subApps.has(sid)){
+            const apps=rs.subApps.get(sid);
+            if(apps&&apps.length)fillAppIdCells(apps);
+            return;
+        }
+        if(rs.coverShown.has(sid))return; // 首个请求仍在途，完成后会统一填充所有同 subid 行
+        rs.coverShown.add(sid);
+        const grid=rs.refs.covers;
+        if(!grid||!grid.isConnected)return;
+        grid.querySelector('.s-empty')?.remove();
+        const a=document.createElement('a');
+        a.className='cv';a.target='_blank';a.title=subName||'';
+        a.href=`https://store.steampowered.com/sub/${encodeURIComponent(sid)}/`;
+        a.innerHTML=`<div class="cv-ph"></div><span class="cv-n">${escHtml(subName||'')}</span>`;
+        grid.appendChild(a);
         const fillCard=(card,appid,name)=>{
             const ph=card.querySelector('.cv-ph');
             if(!ph)return;
@@ -1980,12 +2070,13 @@
         const fail=()=>{if(a.isConnected)a.querySelector('.cv-ph')?.replaceWith(Object.assign(document.createElement('div'),{className:'cv-na',innerHTML:NO_COVER_SVG}));};
         const tryCc=(idx)=>{
             if(idx>=CC_CHAIN.length){fail();return;}
-            fetch(`https://store.steampowered.com/api/packagedetails?packageids=${encodeURIComponent(subId)}&cc=${CC_CHAIN[idx]}`,{credentials:'include'})
+            fetch(`https://store.steampowered.com/api/packagedetails?packageids=${encodeURIComponent(sid)}&cc=${CC_CHAIN[idx]}`,{credentials:'include'})
                 .then(r=>r.json())
                 .then(d=>{
                     if(!a.isConnected)return;
-                    const apps=d?.[subId]?.data?.apps;
+                    const apps=d?.[sid]?.data?.apps;
                     if(!apps?.length){tryCc(idx+1);return;}
+                    rs.subApps.set(sid,apps);
                     fillAppIdCells(apps);
                     if(apps.length===1){fillCard(a,apps[0].id,subName);return;}
                     a.remove();
@@ -2004,14 +2095,22 @@
 
     function updateRow(key,status,detail,rk,subId,subName){
         const ok=status==='success',isFail=status==='fail';
-        if(!ok)rs.failSet.add(key);
-        rs.recvN++;
-        if(rs.curBatch){rs.curBatch.recv++;if(isFail)rs.curBatch.fail++;}
-        const row=rs.rowMap.get(key);if(!row)return;
+        // 口径一致：failSet 表示当前失败 Key 集合（先败后成会移除）；recvN 按唯一 Key 计数
+        const isNewRecv=!rs.recvSet.has(key);
+        if(isNewRecv){rs.recvSet.add(key);rs.recvN++;}
+        if(ok)rs.failSet.delete(key);else rs.failSet.add(key);
+        const row=rs.rowMap.get(key);
+        if(rs.curBatch){
+            if(isNewRecv)rs.curBatch.recv++;
+            const wasFailed=row&&row.dataset.failed==='1';
+            if(isFail&&!wasFailed){rs.curBatch.fail++;if(row)row.dataset.failed='1';}
+            else if(ok&&wasFailed){rs.curBatch.fail=Math.max(0,rs.curBatch.fail-1);if(row)delete row.dataset.failed;}
+        }
+        if(!row)return;
         row.className=ok?'rs':(isFail?'rf':'');
         if(subId)row.dataset.subid=String(subId);
         const cells=row.querySelectorAll('td');
-        cells[2].innerHTML=ok?SVG_OK+t('success'):(isFail?SVG_FAIL+escHtml(detail):detail);
+        cells[2].innerHTML=ok?SVG_OK+t('success'):(isFail?SVG_FAIL+escHtml(detail):escHtml(detail));
         cells[2].removeAttribute('data-status');cells[2].removeAttribute('style');
         cells[3].innerHTML=subId?`<a href="https://steamdb.info/sub/${encodeURIComponent(subId)}/" target="_blank"><code>${escHtml(String(subId))}</code></a>`:'\u2014\u2014';
         cells[4].innerHTML=(subId&&subName)?`<a class="rgame-link" href="https://store.steampowered.com/sub/${encodeURIComponent(subId)}/" target="_blank">${escHtml(subName)}</a>`:escHtml(subName||'\u2014\u2014');
@@ -2035,9 +2134,11 @@
             }
             for(const cell of waiting){
                 if(rs.activeRequests>=CFG.REDEEM_MAX)return;
+                const row=cell.closest('tr');
+                if(!row||rs.rowMap.get(row.dataset.key)!==row)continue; // 已被清空/覆盖的旧行不再发起请求
                 cell.textContent=`${t('redeeming')}...`;
                 cell.removeAttribute('data-waiting');
-                redeemOne(cell.closest('tr').dataset.key, rs.batchGen);
+                redeemOne(row.dataset.key, rs.batchGen);
             }
         },CFG.REDEEM_WAIT*1000);
     }
@@ -2147,7 +2248,8 @@
             const now=new Date(),ts=fmtD(now)+'_'+[now.getHours(),now.getMinutes(),now.getSeconds()].map(v=>String(v).padStart(2,'0')).join('');
             if(fmt==='csv'){
                 const hdr=[t('csvDate'),t('csvName'),t('csvCategory'),t('csvDetails')];
-                const esc=s=>`"${String(s).replace(/"/g,'""')}"`;
+                // CSV 公式注入防护：以 = + - @ 制表符/回车开头的字段前置单引号
+                const esc=s=>{let v=String(s??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return `"${v.replace(/"/g,'""')}"`;};
                 const csv=[hdr.join(','),...data.map(r=>[r.date,r.name,r.category,r.details].map(esc).join(','))].join('\n');
                 dlBlob(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}),`steam-licenses-${ts}.csv`);
             }else{
@@ -2213,14 +2315,18 @@
                 cacheClrBtn.addEventListener('click',async()=>{
                     if(!await showConfirm(t('clearCacheConfirm')))return;
                     try{
-                        localStorage.removeItem('slc_license_cache');
-                        localStorage.removeItem('slc_license_cache_ts');
-                        localStorage.removeItem('slc_license_cache_total');
-                        localStorage.removeItem('slc_license_cache_ver');
+                        localStorage.removeItem(CACHE_KEY);
+                        localStorage.removeItem(CACHE_TS_KEY);
+                        localStorage.removeItem(CACHE_TOTAL_KEY);
+                        localStorage.removeItem(CACHE_VER_KEY);
                         localStorage.removeItem(DELISTED_CACHE_KEY);
                         localStorage.removeItem(DELISTED_CACHE_TS_KEY);
+                        localStorage.removeItem(OWNED_IDS_KEY);
+                        localStorage.removeItem(OWNED_IDS_TS_KEY);
                         await metaSet(CACHE_META_KEY, null); // v2.6.1：指纹缓存在 IndexedDB meta store，必须一并清除
                         await clearRowDB();
+                        await clearCoverDB(); // 绝版封面缓存（含负缓存）一并清空
+                        _dlstCvGood.clear(); _dlstCvFail.clear(); _dlstCvTemp.clear(); _dlstCvPending.clear(); _dlstCvRestored = null;
                     }catch(e){console.warn('[SLC] clear cache failed:',e);}
                     location.reload();
                 });
@@ -2370,17 +2476,18 @@
                 [CACHE_KEY, CACHE_TS_KEY, CACHE_TOTAL_KEY, CACHE_VER_KEY].forEach(k => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } });
             }
             if (!rec || Date.now() - rec.ts > CFG.CACHE_TTL || !Array.isArray(rec.fps) || rec.ver !== CACHE_VERSION) {
-                return { fps: new Set(), fpsOrder: [], total: 0, ts: 0 };
+                return { fps: new Set(), fpsOrder: [], total: 0, ts: 0, complete: false };
             }
             // fpsOrder：保序指纹数组（新在前、旧在后），恢复路径按它重建 DOM 行序；fps Set 供增量查重
-            return { fps: new Set(rec.fps), fpsOrder: rec.fps, total: rec.total || 0, ts: rec.ts };
-        } catch (e) { return { fps: new Set(), fpsOrder: [], total: 0, ts: 0 }; }
+            // complete：抓取是否完整结束；旧数据无该字段时按完整处理（兼容旧缓存）
+            return { fps: new Set(rec.fps), fpsOrder: rec.fps, total: rec.total || 0, ts: rec.ts, complete: rec.complete !== false };
+        } catch (e) { return { fps: new Set(), fpsOrder: [], total: 0, ts: 0, complete: false }; }
     }
 
-    async function saveLicenseCache(fpList, totalCount) {
+    async function saveLicenseCache(fpList, totalCount, complete = true) {
         try {
-            await metaSet(CACHE_META_KEY, { fps: fpList, total: totalCount, ts: Date.now(), ver: CACHE_VERSION });
-            console.log(`[SLC] saved ${fpList.length} fingerprints to IndexedDB meta`);
+            await metaSet(CACHE_META_KEY, { fps: fpList, total: totalCount, ts: Date.now(), ver: CACHE_VERSION, complete: !!complete });
+            console.log(`[SLC] saved ${fpList.length} fingerprints to IndexedDB meta (complete=${!!complete})`);
         } catch (e) { console.warn('[SLC] save cache failed:', e); }
     }
 
@@ -2419,13 +2526,23 @@
     const DB_COVER_STORE = 'covers';
     const DB_META_STORE = 'meta'; // v2.6.1：指纹等元数据从 localStorage 迁入——27k+ 指纹 JSON 直接撑爆 localStorage 配额
     let _db = null;
+    let _dbPromise = null;
 
-    async function openRowDB() {
-        if (_db) return _db;
-        return new Promise((resolve, reject) => {
+    function openRowDB() {
+        if (_db) return Promise.resolve(_db);
+        if (_dbPromise) return _dbPromise; // open Promise 单例去重
+        _dbPromise = new Promise((resolve, reject) => {
             const req = indexedDB.open(DB_NAME, 3);
-            req.onerror = () => reject(req.error);
-            req.onsuccess = () => { _db = req.result; resolve(_db); };
+            req.onerror = () => { _dbPromise = null; reject(req.error); };
+            req.onblocked = () => { _dbPromise = null; reject(new Error('IndexedDB blocked')); };
+            req.onsuccess = () => {
+                const db = req.result;
+                _db = db;
+                // 其他标签页升级数据库时主动让路：关闭连接并置空，下次重新打开
+                db.onversionchange = () => { try { db.close(); } catch (e) { /* ignore */ } if (_db === db) { _db = null; _dbPromise = null; } };
+                db.onclose = () => { if (_db === db) { _db = null; _dbPromise = null; } };
+                resolve(db);
+            };
             req.onupgradeneeded = (e) => {
                 const db = e.target.result;
                 if (!db.objectStoreNames.contains(DB_STORE)) {
@@ -2439,24 +2556,29 @@
                 }
             };
         });
+        return _dbPromise;
     }
 
     // meta store 通用读写。val 传 null/undefined 时删除该键
     async function metaSet(key, val) {
         const db = await openRowDB();
         return new Promise((resolve, reject) => {
-            const st = db.transaction(DB_META_STORE, 'readwrite').objectStore(DB_META_STORE);
+            const tx = db.transaction(DB_META_STORE, 'readwrite');
+            const st = tx.objectStore(DB_META_STORE);
             if (val === null || val === undefined) st.delete(key); else st.put(val, key);
-            st.transaction.oncomplete = resolve;
-            st.transaction.onerror = () => reject(st.transaction.error);
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+            tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
         });
     }
     async function metaGet(key) {
         const db = await openRowDB();
         return new Promise((resolve, reject) => {
-            const req = db.transaction(DB_META_STORE, 'readonly').objectStore(DB_META_STORE).get(key);
+            const tx = db.transaction(DB_META_STORE, 'readonly');
+            const req = tx.objectStore(DB_META_STORE).get(key);
             req.onsuccess = () => resolve(req.result);
             req.onerror = () => reject(req.error);
+            tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
         });
     }
 
@@ -2471,30 +2593,11 @@
             await new Promise((resolve, reject) => {
                 tx.oncomplete = resolve;
                 tx.onerror = () => reject(tx.error);
+                tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
             });
             console.log(`[SLC] saved ${rows.length} rows to IndexedDB`);
         } catch (e) {
             console.warn('[SLC] IndexedDB save failed:', e);
-        }
-    }
-
-    async function loadRowsFromDB() {
-        try {
-            const db = await openRowDB();
-            const tx = db.transaction(DB_STORE, 'readonly');
-            const store = tx.objectStore(DB_STORE);
-            return new Promise((resolve, reject) => {
-                const req = store.getAll();
-                req.onsuccess = () => {
-                    const arr = req.result || [];
-                    // 返回 Map，方便按指定顺序查找
-                    resolve(new Map(arr.map(r => [r.fp, r.html])));
-                };
-                req.onerror = () => reject(req.error);
-            });
-        } catch (e) {
-            console.warn('[SLC] IndexedDB load failed:', e);
-            return new Map();
         }
     }
 
@@ -2507,9 +2610,25 @@
             await new Promise((resolve, reject) => {
                 tx.oncomplete = resolve;
                 tx.onerror = () => reject(tx.error);
+                tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
             });
         } catch (e) {
             console.warn('[SLC] IndexedDB clear failed:', e);
+        }
+    }
+
+    async function clearCoverDB() {
+        try {
+            const db = await openRowDB();
+            const tx = db.transaction(DB_COVER_STORE, 'readwrite');
+            tx.objectStore(DB_COVER_STORE).clear();
+            await new Promise((resolve, reject) => {
+                tx.oncomplete = resolve;
+                tx.onerror = () => reject(tx.error);
+                tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
+            });
+        } catch (e) {
+            console.warn('[SLC] IndexedDB cover clear failed:', e);
         }
     }
 
@@ -2548,7 +2667,8 @@
         const db = await openRowDB();
         const readKV = store => new Promise((resolve, reject) => {
             const out = [];
-            const req = db.transaction(store, 'readonly').objectStore(store).openCursor();
+            const tx = db.transaction(store, 'readonly');
+            const req = tx.objectStore(store).openCursor();
             req.onsuccess = () => {
                 const c = req.result;
                 if (!c) return resolve(out);
@@ -2556,6 +2676,7 @@
                 c.continue();
             };
             req.onerror = () => reject(req.error);
+            tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
         });
         const rowsKV = await readKV(DB_STORE); // [[fp, {fp, html}]]
         let coversKV = [];
@@ -2573,8 +2694,8 @@
     }
 
     async function exportBackup() {
+        const preparing = toast(t('backupPreparing'), 'info', 0); // 长驻提示，完成/失败时手动关闭
         try {
-            toast(t('backupPreparing'), 'info', 0); // 长驻提示，导出完成/失败时替换
             const payload = await collectBackupPayload();
             const json = JSON.stringify(payload);
             const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -2592,8 +2713,10 @@
             a.download = `slc-backup-${date}-${payload.rows.length}rows.${ext}`;
             a.click();
             setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+            preparing.hide();
             toast(t('backupDone').replace('{rows}', payload.rows.length).replace('{covers}', payload.covers.length).replace('{size}', `${(blob.size / 1024 / 1024).toFixed(1)}MB`), 'success', 5000);
         } catch (e) {
+            preparing.hide();
             console.warn('[SLC] backup export failed:', e);
             toast(t('backupFailed').replace('{msg}', (e && e.message) || String(e)), 'error', 5000);
         }
@@ -2604,39 +2727,111 @@
             const inp = document.createElement('input');
             inp.type = 'file';
             inp.accept = '.json,.gz,application/gzip,application/json';
-            inp.onchange = () => resolve(inp.files && inp.files[0] || null);
+            let done = false;
+            const finish = v => {
+                if (done) return; done = true;
+                window.removeEventListener('focus', onFocus);
+                inp.onchange = null;
+                resolve(v);
+            };
+            // 窗口重新获得焦点作为兜底（部分浏览器取消选择时不触发 change/cancel）
+            const onFocus = () => setTimeout(() => finish(inp.files && inp.files[0] || null), 300);
+            inp.onchange = () => finish(inp.files && inp.files[0] || null);
+            inp.addEventListener('cancel', () => finish(null));
+            window.addEventListener('focus', onFocus);
             inp.click();
         });
     }
 
-    // 备份行 HTML 消毒：备份文件可能来自不可信来源，HTML 直接插入已登录的
-    // Steam 页面等同放任意脚本进来。整包单次解析（比逐行 DOMParser 快得多），剥离危险
-    // 节点与事件属性；消毒后行数与指纹数不一致说明文件被构造过，拒绝导入
+    // 备份行 HTML 消毒（标签/属性白名单）：备份可能来自不可信来源，HTML 直接插入已登录的
+    // Steam 页面等同放任意脚本进来。整包单次解析（比逐行 DOMParser 快得多），
+    // 仅保留功能所需标签与属性；消毒后行数与指纹数不一致说明文件被构造过，拒绝导入
+    const BACKUP_ALLOWED_TAGS = new Set(['TR','TD','TH','A','DIV','SPAN','BR','CODE','IMG','B','I','EM','STRONG','SMALL','P','U','S','SUB','SUP','FONT','CENTER','LABEL']);
+    const BACKUP_ALLOWED_ATTRS = new Set(['class','title','colspan','rowspan','href','src','alt','target','rel','width','height','align']);
+    const BACKUP_TRUSTED_HOSTS = ['store.steampowered.com','steamcommunity.com','steamdb.info','steamstatic.com','akamai.steamstatic.com','cloudflare.steamstatic.com','steamcdn-a.akamaihd.net','raw.githubusercontent.com'];
+    const BACKUP_DANGEROUS_TAGS = new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','LINK','META','BASE','FORM','SVG','MATH','TEMPLATE','NOSCRIPT']);
+    function isTrustedBackupUrl(v) {
+        if (typeof v !== 'string') return false;
+        if (/[\u0000-\u001f\u007f]/.test(v)) return false; // 拒绝控制字符伪协议绕过（如 java&#9;script:）
+        let u;
+        try { u = new URL(v, location.href); } catch (e) { return false; }
+        if (u.protocol !== 'https:') return false;
+        const host = u.hostname.toLowerCase();
+        return BACKUP_TRUSTED_HOSTS.some(h => host === h || host.endsWith('.' + h));
+    }
     function sanitizeBackupRows(rows) {
         const doc = new DOMParser().parseFromString(
             '<table><tbody>' + rows.map(r => r[1]).join('') + '</tbody></table>', 'text/html');
         const tb = doc.querySelector('tbody');
         if (!tb || tb.children.length !== rows.length) throw new Error('backup rows malformed');
-        doc.querySelectorAll('script,iframe,object,embed,link,meta,base,form,svg,math').forEach(el => el.remove());
-        for (const el of tb.querySelectorAll('*')) {
+        // 先移除危险节点（连同内容）
+        tb.querySelectorAll([...BACKUP_DANGEROUS_TAGS].join(',')).forEach(el => el.remove());
+        // 标签白名单：未知标签解包（保留子节点），仅允许安全标签存在
+        for (const el of [...tb.querySelectorAll('*')]) {
+            if (!el.isConnected) continue;
+            if (!BACKUP_ALLOWED_TAGS.has(el.tagName)) {
+                while (el.firstChild) el.parentNode.insertBefore(el.firstChild, el);
+                el.remove();
+                continue;
+            }
             for (const attr of [...el.attributes]) {
-                if (/^on/i.test(attr.name) || attr.name === 'srcdoc' ||
-                    ((attr.name === 'href' || attr.name === 'src') && /^\s*javascript:/i.test(attr.value))) {
-                    el.removeAttribute(attr.name);
+                const name = attr.name.toLowerCase();
+                const keepData = /^data-[a-z0-9_-]+$/i.test(name);
+                if (!keepData && !BACKUP_ALLOWED_ATTRS.has(name)) { el.removeAttribute(attr.name); continue; }
+                if (name === 'href' || name === 'src') {
+                    if ((name === 'href' && el.tagName !== 'A') || (name === 'src' && el.tagName !== 'IMG') || !isTrustedBackupUrl(attr.value)) {
+                        el.removeAttribute(attr.name);
+                    }
                 }
             }
         }
-        return rows.map((r, i) => [r[0], tb.children[i].outerHTML]);
+        const out = [];
+        for (let i = 0; i < rows.length; i++) {
+            const row = tb.children[i];
+            if (!row || row.tagName !== 'TR') throw new Error('backup rows malformed');
+            out.push([rows[i][0], row.outerHTML]);
+        }
+        return out;
+    }
+
+    // 导入前完整校验：rows / covers / meta 任一非法直接拒绝，避免半写或脏数据入库
+    function validateBackupPayload(payload) {
+        if (!payload || payload.app !== 'steam-license-classifier' || payload.schema !== BACKUP_SCHEMA || payload.cacheVer !== CACHE_VERSION) return false;
+        if (!Array.isArray(payload.rows)) return false;
+        for (const r of payload.rows) {
+            if (!Array.isArray(r) || r.length !== 2 || typeof r[0] !== 'string' || !r[0] || typeof r[1] !== 'string') return false;
+        }
+        const covers = payload.covers == null ? [] : payload.covers;
+        if (!Array.isArray(covers)) return false;
+        for (const c of covers) {
+            if (!Array.isArray(c) || c.length !== 2) return false;
+            const [k, v] = c;
+            if (typeof k !== 'string' || !/^[gf]\d+$/.test(k)) return false;
+            if (k[0] === 'g') { if (!isTrustedBackupUrl(v)) return false; }
+            else if (typeof v !== 'number' || !Number.isFinite(v)) return false;
+        }
+        payload.covers = covers;
+        const meta = payload.meta;
+        if (meta != null) {
+            if (typeof meta !== 'object' || Array.isArray(meta)) return false;
+            const rec = meta[CACHE_META_KEY];
+            if (rec != null) {
+                if (typeof rec !== 'object' || Array.isArray(rec)) return false;
+                if (!Array.isArray(rec.fps) || rec.fps.some(x => typeof x !== 'string')) return false;
+                if (typeof rec.ts !== 'number' || !Number.isFinite(rec.ts)) return false;
+                if (typeof rec.ver !== 'number' || !Number.isFinite(rec.ver)) return false;
+                if (rec.total != null && (typeof rec.total !== 'number' || !Number.isFinite(rec.total))) return false;
+            }
+        }
+        return true;
     }
 
     async function importBackup() {
+        let reading = null;
         try {
-            // 立即叫停后台加载：防止加载流程继续抓页/统计，以及其收尾保存（只有本轮已抓页的指纹）
-            // 在导入事务之后落地，覆盖刚导入的完整缓存
-            state.cancelLoad = true;
             const file = await pickBackupFile();
             if (!file) return;
-            toast(t('backupReading'), 'info', 0);
+            reading = toast(t('backupReading'), 'info', 0);
             const buf = new Uint8Array(await file.arrayBuffer());
             let text;
             if (buf[0] === 0x1f && buf[1] === 0x8b) { // gzip 魔数
@@ -2646,37 +2841,51 @@
                 text = new TextDecoder().decode(buf);
             }
             const payload = JSON.parse(text);
-            if (!payload || payload.app !== 'steam-license-classifier' || payload.schema !== BACKUP_SCHEMA || payload.cacheVer !== CACHE_VERSION) {
+            if (!validateBackupPayload(payload)) {
+                reading.hide(); reading = null;
                 toast(t('backupInvalid'), 'error', 5000);
                 return;
             }
-            const rows = sanitizeBackupRows(payload.rows || []); // 不可信来源的 HTML 消毒后再入库
+            const rows = sanitizeBackupRows(payload.rows); // 不可信来源的 HTML 白名单消毒后再入库
             payload.rows = rows;
+            reading.hide(); reading = null;
             const ok = await showConfirm(state.isLoading
-                ? t('backupImportDuringLoad').replace('{rows}', payload.rows ? payload.rows.length : 0)
-                : t('backupImportConfirm').replace('{rows}', payload.rows ? payload.rows.length : 0));
+                ? t('backupImportDuringLoad').replace('{rows}', payload.rows.length)
+                : t('backupImportConfirm').replace('{rows}', payload.rows.length));
             if (!ok) return;
+            // 用户确认后再叫停后台加载：防止加载流程继续抓页/统计及其收尾保存覆盖刚导入的缓存
+            state.cancelLoad = true;
             const db = await openRowDB();
             const tx = db.transaction([DB_STORE, DB_COVER_STORE, DB_META_STORE], 'readwrite');
-            const rStore = tx.objectStore(DB_STORE);
-            rStore.clear();
-            for (const [fp, html] of payload.rows || []) rStore.put({ fp, html });
-            const cStore = tx.objectStore(DB_COVER_STORE);
-            cStore.clear();
-            for (const [k, v] of payload.covers || []) cStore.put(v, k);
-            const mStore = tx.objectStore(DB_META_STORE);
-            mStore.clear();
-            if (payload.meta && payload.meta[CACHE_META_KEY]) mStore.put(payload.meta[CACHE_META_KEY], CACHE_META_KEY);
-            await new Promise((resolve, reject) => {
-                tx.oncomplete = resolve;
-                tx.onerror = () => reject(tx.error);
-                tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
-            });
-            toast(t('backupImportDone').replace('{rows}', payload.rows ? payload.rows.length : 0).replace('{covers}', payload.covers ? payload.covers.length : 0), 'success', 4000);
+            try {
+                const rStore = tx.objectStore(DB_STORE);
+                rStore.clear();
+                for (const [fp, html] of payload.rows) rStore.put({ fp, html });
+                const cStore = tx.objectStore(DB_COVER_STORE);
+                cStore.clear();
+                for (const [k, v] of payload.covers) cStore.put(v, k);
+                const mStore = tx.objectStore(DB_META_STORE);
+                mStore.clear();
+                if (payload.meta && payload.meta[CACHE_META_KEY]) mStore.put(payload.meta[CACHE_META_KEY], CACHE_META_KEY);
+                await new Promise((resolve, reject) => {
+                    tx.oncomplete = resolve;
+                    tx.onerror = () => reject(tx.error);
+                    tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
+                });
+            } catch (txErr) {
+                try { tx.abort(); } catch (e) { /* ignore */ }
+                throw txErr;
+            }
+            state.stopLoad = true; // 导入已完成，阻止后台加载在刷新前继续抓页/写缓存
+            toast(t('backupImportDone').replace('{rows}', payload.rows.length).replace('{covers}', payload.covers.length), 'success', 4000);
             setTimeout(() => location.reload(), 1500);
         } catch (e) {
             console.warn('[SLC] backup import failed:', e);
+            if (reading) reading.hide();
             toast(t('backupFailed').replace('{msg}', (e && e.message) || String(e)), 'error', 5000);
+        } finally {
+            state.cancelLoad = false;
+            if (reading) reading.hide();
         }
     }
 
@@ -2689,9 +2898,15 @@
             add(t('ciScriptVer'), (typeof GM_info !== 'undefined' && GM_info.script) ? GM_info.script.version : '—');
             // IndexedDB 统计
             const db = await openRowDB();
-            const countOf = store => new Promise((res, rej) => { const q = db.transaction(store, 'readonly').objectStore(store).count(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+            const countOf = store => new Promise((res, rej) => {
+                const tx = db.transaction(store, 'readonly');
+                const q = tx.objectStore(store).count();
+                q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+                tx.onabort = () => rej(tx.error || new Error('transaction aborted'));
+            });
             const rowStat = () => new Promise((res, rej) => {
-                const q = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).openCursor();
+                const tx = db.transaction(DB_STORE, 'readonly');
+                const q = tx.objectStore(DB_STORE).openCursor();
                 let n = 0, bytes = 0;
                 q.onsuccess = () => {
                     const c = q.result;
@@ -2702,6 +2917,7 @@
                     c.continue();
                 };
                 q.onerror = () => rej(q.error);
+                tx.onabort = () => rej(tx.error || new Error('transaction aborted'));
             });
             const [rs, coverCount, meta] = await Promise.all([
                 rowStat(), countOf(DB_COVER_STORE).catch(() => 0), metaGet(CACHE_META_KEY).catch(() => null),
@@ -2713,7 +2929,7 @@
                 ? `${meta.fps.length} · ${new Date(meta.ts).toLocaleString()}`
                 : '—');
             // localStorage 键占用
-            const lsKeys = [DELISTED_CACHE_KEY, DELISTED_CACHE_TS_KEY]
+            const lsKeys = [DELISTED_CACHE_KEY, DELISTED_CACHE_TS_KEY, OWNED_IDS_KEY, OWNED_IDS_TS_KEY]
                 .map(k => {
                     const v = localStorage.getItem(k);
                     return v === null ? null : `${k}（${fmtSize(v.length)}）`;
@@ -2859,12 +3075,22 @@
                 state.thObs.observe(thead, { childList: true });
             }
         }
-        setTimeout(normalizeSteamDBCells, 3000); // 兜底扫描：覆盖晚注入/晚恢复等残余时序
-        setTimeout(normalizeSteamDBCells, 8000);
+        const fallbackTimers = [
+            setTimeout(normalizeSteamDBCells, 3000), // 兜底扫描：覆盖晚注入/晚恢复等残余时序
+            setTimeout(normalizeSteamDBCells, 8000)
+        ];
+        const cleanupThWatch = () => {
+            fallbackTimers.forEach(clearTimeout);
+            clearTimeout(state.thObsTimer); state.thObsTimer = null;
+            state.thObs?.disconnect(); state.thObs = null;
+        };
+        disposers.push(cleanupThWatch);
 
         // 加载本地缓存（指纹与 HTML 都在 IndexedDB）
         const cache = await loadLicenseCache();
         let hasCache = cache.fps.size > 0;
+        state.stopLoad = false; // 新一轮加载开始，清除上次导入完成后的停止标记
+        const halted = () => state.cancelLoad || state.stopLoad;
         console.log(`[SLC] cache: ${cache.fps.size} fingerprints, total: ${cache.total}, hasCache: ${hasCache}`);
 
         // 显示加载进度条（header 下方）
@@ -2921,6 +3147,7 @@
             let pageCount = 0;
             const estPages = totalCount ? Math.ceil(totalCount / 100) : 0; // 根据许可总数估算总页数
             const dbRows = [];
+            let complete = false, failed = false; // complete：正常走到无下一页/达到总数，才算抓取完整
             // 网络预取重叠：解析完当前页立即按节奏预取下一页（请求间隔仍 ≥ PAGE_DELAY），
             // 把指纹分配/DOM 插入/统计的时间藏进网络等待里。提前终止时 abort 掉未消费的预取，不浪费请求
             let pending = null, lastFetchStart = 0;
@@ -2935,17 +3162,19 @@
                 return { promise, ac };
             };
             const abortPending = () => { if (pending) { try { pending.ac.abort(); } catch (e) { /* ignore */ } pending = null; } };
-            while (nextUrl && pageCount < CFG.MAX_PAGES && !state.cancelLoad) {
+            state.abortFetch = abortPending;
+            try {
+            while (nextUrl && pageCount < CFG.MAX_PAGES && !halted()) {
                 try {
                     const cur = pending || pacedFetch(nextUrl, new AbortController());
                     pending = null;
                     const res = await cur.promise;
-                    if (!res || !res.ok) { console.warn(`[SLC] fetch ${nextUrl} => ${res ? res.status : 'network error'}`); break; }
+                    if (!res || !res.ok) { console.warn(`[SLC] fetch ${nextUrl} => ${res ? res.status : 'network error'}`); failed = true; break; }
                     const doc = new DOMParser().parseFromString(res.html, 'text/html');
                     const fetchedTb = doc.querySelector('table.account_table tbody');
-                    if (!fetchedTb) break;
+                    if (!fetchedTb) { failed = true; break; }
                     const rows = Array.from(fetchedTb.rows).filter(r => !isHdr(r));
-                    if (rows.length === 0) { console.log(`[SLC] ${logTag}: empty page, stopping`); break; }
+                    if (rows.length === 0) { console.log(`[SLC] ${logTag}: empty page, stopping`); complete = true; break; }
                     // 解析完成即预取下一页（下一页 URL 来自本页分页器）
                     const fetchedNextEarly = doc.querySelector('a.license_paginator_next');
                     const nextNext = fetchedNextEarly?.href || null;
@@ -2972,6 +3201,7 @@
                     });
                     if (pageWrap) {
                         console.warn(`[SLC] ${logTag}: page ${pageCount + 1} repeats seen content, stopping`);
+                        complete = true; // 分页器已回绕，说明遍历完所有页
                         break;
                     }
                     const frag = document.createDocumentFragment();
@@ -2990,22 +3220,27 @@
                     loaded += rows.length;
                     pageCount++;
                     ingestRows(rows); // 增量标记+统计本页行（替代每页全表扫描）
-                    if (totalCount && loaded >= totalCount) { console.log(`[SLC] ${logTag}: reached total ${totalCount}, stopping`); abortPending(); break; }
+                    if (totalCount && loaded >= totalCount) { console.log(`[SLC] ${logTag}: reached total ${totalCount}, stopping`); complete = true; abortPending(); break; }
                     const pct = estPages ? Math.min(pageCount / estPages * 100, 100) : Math.min(pageCount * 5, 95);
                     updateLoadBar(pct, t('loadStatusFetch').replace('{loaded}', loaded).replace('{total}', totalCount || loaded).replace('{page}', pageCount));
                     nextUrl = nextNext; // 下一页 URL 已在解析后提前取出（预取也基于它）
                 } catch (err) {
+                    failed = true;
                     console.error(`[SLC] ${logTag} error:`, err);
                     toast(t('autoLoadingError').replace('{msg}', err.message), 'error', 5000);
                     break;
                 }
             }
+            } finally {
+                abortPending();
+                if (state.abortFetch === abortPending) state.abortFetch = null;
+            }
+            if (!failed && !nextUrl && !halted()) complete = true; // 正常走到无下一页
             normalizeSteamDBCells();
-            // 被导入中断时跳过收尾保存：此时缓存以导入的备份为准，
-            // 若继续保存，本轮只有部分页的指纹列表会覆盖导入的完整指纹缓存
-            if (!state.cancelLoad) {
+            // 只有完整抓取完成才写入缓存；被导入中断或异常中断时保留旧缓存不被不完整数据覆盖
+            if (!halted() && complete) {
                 if (fpOrderList.length > 0) {
-                    saveLicenseCache(fpOrderList, loaded).catch(() => {}); // IDB 写入异步化，不阻塞加载收尾
+                    saveLicenseCache(fpOrderList, loaded, true).catch(() => {}); // IDB 写入异步化，不阻塞加载收尾
                 }
                 if (dbRows.length > 0) {
                     await saveRowsToDB(dbRows);
@@ -3014,48 +3249,62 @@
                 if (fpOrderList.length > 0) {
                     await pruneRowsDB(new Set(fpOrderList));
                 }
+            } else if (!halted()) {
+                console.warn(`[SLC] ${logTag}: incomplete crawl, skip saving cache`);
             }
             return loaded;
         };
 
         if (hasCache) {
-            // 1. 从 IndexedDB 恢复全部缓存行到DOM（按指纹原始顺序）
+            // 1. 从 IndexedDB 恢复全部缓存行到DOM（按指纹原始顺序）。
+            // 逐指纹分块 get 代替一次性 getAll：恢复内存恒定 O(块)——2.5 万行 HTML ≈ 75MB、
+            // 15 万行 ≈ 450MB，一次性载入内存会让大数据量账号在恢复起点就撞上内存墙；
+            // 分块读取让任意规模账号的恢复内存都停留在单块大小（≤5000 行 ≈ 15MB）内
             updateLoadBar(5, t('loadStatusCache'));
-            const cachedMap = await loadRowsFromDB();
+            const rowDB = await openRowDB();
             // 指纹顺序来自 IndexedDB meta（保持页面加载顺序：新在前、旧在后）
             const fpOrder = cache.fpsOrder || [];
-            // 先收集有效的指纹和HTML（跳过 IndexedDB 中已缺失的指纹），再按块解析+插入DOM
-            const validFps = [];
-            const htmlParts = [];
-            for (const fp of fpOrder) {
-                const html = cachedMap.get(fp);
-                if (!html) continue;
-                htmlParts.push(html);
-                validFps.push(fp);
-            }
             let restored = 0;
+            let skippedServer = 0; // 与服务器首屏重复而跳过的缓存行数（用于区分"恢复失败"与"全部命中首屏"）
             let firstCachedRow = null;
             // 分块恢复：一次性解析全部行HTML + 全量标记几万行会让主线程长时间阻塞
             // （表现为界面卡死、进度条长时间停在"正在恢复缓存"）。改为每块解析+插入+标记，
             // 块间让出主线程并刷新进度条，行随恢复逐块出现，界面保持响应
-            // 自适应分块：按上一块实际耗时动态调整（目标 ~40ms 主线程切片）——
-            // 快机器自动翻倍加大块（减少让出次数，上限 2 万行/块），慢机器自动减半保持响应（下限 500 行/块）
+            // 自适应分块：按上一块实际耗时动态调整（目标 ~40ms 主线程切片）。
+            // 上限 5000：块越大单次 join 出的 HTML 字符串越大（5000 行约 15MB），
+            // innerHTML 解析耗时随行数超线性增长，2 万行的单块会阻塞主线程数秒——
+            // 这正是 1.5 万行"开始卡"、2.5 万行"更卡"的主因；5000 行上限下单块解析 <100ms
             let RESTORE_CHUNK = 2000;
-            const totalToRestore = validFps.length;
+            const totalToRestore = fpOrder.length;
             for (let ci = 0; ci < totalToRestore;) {
                 const step = RESTORE_CHUNK; // 本块步长快照：自适应用于下一块，绝不能影响当前 ci 推进
                 const chunkT0 = performance.now();
-                const fpsChunk = validFps.slice(ci, ci + step);
-                const htmlChunk = htmlParts.slice(ci, ci + step);
+                const fpsChunk = fpOrder.slice(ci, ci + step);
+                // 单事务批量 get 本块指纹的行 HTML
+                const htmls = await new Promise((resolve) => {
+                    const out = new Array(fpsChunk.length).fill(null);
+                    if (!fpsChunk.length) { resolve(out); return; }
+                    const tx = rowDB.transaction(DB_STORE, 'readonly');
+                    const store = tx.objectStore(DB_STORE);
+                    let done = 0;
+                    fpsChunk.forEach((fp, i) => {
+                        const req = store.get(fp);
+                        req.onsuccess = () => { out[i] = req.result ? req.result.html : null; if (++done === fpsChunk.length) resolve(out); };
+                        req.onerror = () => { if (++done === fpsChunk.length) resolve(out); };
+                    });
+                    tx.onabort = () => resolve(out); // 事务中止时避免 Promise 永挂
+                });
+                const pairs = [];
+                fpsChunk.forEach((fp, i) => { if (htmls[i]) pairs.push({ fp, html: htmls[i] }); });
                 const tmp = document.createElement('tbody');
-                tmp.innerHTML = htmlChunk.join('');
+                tmp.innerHTML = pairs.map(p => p.html).join('');
                 const rowsArr = Array.from(tmp.children);
                 const frag = document.createDocumentFragment();
                 const chunkRows = [];
-                for (let i = 0; i < fpsChunk.length && i < rowsArr.length; i++) {
+                for (let i = 0; i < pairs.length && i < rowsArr.length; i++) {
                     const row = rowsArr[i];
                     if (!row) continue;
-                    const fp = fpsChunk[i];
+                    const fp = pairs[i].fp;
                     fpOrderList.push(fp); // 指纹列表保持与缓存完全一致（含服务器首屏行的指纹）
                     // 服务器首屏已渲染的同 base 行不重复插入。按基础指纹判重（免疫首屏播种与缓存
                     // 之间的序号漂移），并按名额消耗——同名同日多份许可各自独立，不会误删
@@ -3063,6 +3312,7 @@
                     const sbCount = serverBaseCount.get(base) || 0;
                     if (sbCount > 0) {
                         serverBaseCount.set(base, sbCount - 1);
+                        skippedServer++;
                         continue;
                     }
                     frag.appendChild(row);
@@ -3082,7 +3332,7 @@
                 if (ci + step < totalToRestore) await yieldToMain(); // 无钳制让出，接近一次性恢复的速度
                 // 按本块实际耗时调整下一块大小（step 快照保证当前块推进不受影响）
                 const chunkDt = performance.now() - chunkT0;
-                if (chunkDt < 24 && RESTORE_CHUNK < 20000) RESTORE_CHUNK = Math.min(RESTORE_CHUNK * 2, 20000);
+                if (chunkDt < 24 && RESTORE_CHUNK < 5000) RESTORE_CHUNK = Math.min(RESTORE_CHUNK * 2, 5000);
                 else if (chunkDt > 60 && RESTORE_CHUNK > 500) RESTORE_CHUNK = Math.max(Math.floor(RESTORE_CHUNK / 2), 500);
                 ci += step; // 用快照步长推进：此前 ci += RESTORE_CHUNK 会在翻倍后跳过整段数据（少行 bug）
             }
@@ -3092,7 +3342,7 @@
             recalc();
             if (ui.statTotal) updateLoadingNums();
             console.log(`[SLC] restored ${restored} rows from IndexedDB (cache had ${cache.fps.size} fingerprints)`);
-            if (restored === 0 && cache.fps.size > 0) {
+            if (restored === 0 && skippedServer === 0 && cache.fps.size > 0) {
                 // IndexedDB恢复失败（有指纹但无HTML），清除失效缓存，走全量加载
                 console.warn('[SLC] IndexedDB restore failed (0 rows despite having fingerprints), switching to full load');
                 try {
@@ -3129,22 +3379,27 @@
                 return { promise, ac };
             };
             const abortPending2 = () => { if (pending2) { try { pending2.ac.abort(); } catch (e) { /* ignore */ } pending2 = null; } };
+            state.abortFetch = abortPending2;
+            let incComplete = false, incFailed = false; // 增量扫描是否完整结束（仅完整时允许写入缓存）
 
-            while (nextUrl2 && pageCount2 < CFG.INCREMENTAL_MAX_PAGES && !state.cancelLoad) {
+            try {
+            while (nextUrl2 && pageCount2 < CFG.INCREMENTAL_MAX_PAGES && !halted()) {
                 try {
                     const cur2 = pending2 || pacedFetch2(nextUrl2, new AbortController());
                     pending2 = null;
                     const res = await cur2.promise;
-                    if (!res || !res.ok) break;
+                    if (!res || !res.ok) { incFailed = true; break; }
                     const doc = new DOMParser().parseFromString(res.html, 'text/html');
                     const fetchedTb = doc.querySelector('table.account_table tbody');
-                    if (!fetchedTb) break;
+                    if (!fetchedTb) { incFailed = true; break; }
                     const rows = Array.from(fetchedTb.rows).filter(r => !isHdr(r));
-                    if (rows.length === 0) { console.log('[SLC] incremental: empty page, stopping'); break; }
-                    // 解析完成即预取下一页
+                    if (rows.length === 0) { console.log('[SLC] incremental: empty page, stopping'); incComplete = true; break; }
+                    // 解析完成即预取下一页（条件与全量加载一致：达到总数或达到页数上限时不预取）
                     const fetchedNextEarly = doc.querySelector('a.license_paginator_next');
                     const nextNext2 = fetchedNextEarly?.href || null;
-                    if (nextNext2) pending2 = pacedFetch2(nextNext2, new AbortController());
+                    if (nextNext2 && !(totalCount && restored + fetched2 + rows.length >= totalCount) && pageCount2 + 1 < CFG.INCREMENTAL_MAX_PAGES) {
+                        pending2 = pacedFetch2(nextNext2, new AbortController());
+                    } else if (!nextNext2) abortPending2();
                     // 先整页分配指纹（序号只消耗一次）并做回绕检测：
                     // 所有行的基础指纹本轮均已见过 → 分页器回绕重复投喂，整页丢弃，
                     // 避免把重复投喂的行当成新行插入（带序号指纹与首轮不同，不能只靠指纹查重）
@@ -3166,6 +3421,7 @@
                     });
                     if (pageWrap) {
                         console.warn(`[SLC] incremental: page ${pageCount2 + 1} repeats seen content, stopping`);
+                        incComplete = true; // 分页器回绕，说明已遍历完所有页
                         abortPending2();
                         break;
                     }
@@ -3190,11 +3446,16 @@
                     });
                     fetched2 += rows.length;
                     pageCount2++;
-                    // 整页无新增，说明已到缓存末尾
+                    // 整页无新增：仅当缓存标记为完整时才能认定已到缓存末尾；
+                    // 不完整缓存（上次抓取被中断）继续扫描后续页，避免漏掉未缓存行
                     if (pageNewCount === 0) {
-                        console.log(`[SLC] incremental: page ${pageCount2} all cache hits, stopping`);
-                        abortPending2();
-                        break;
+                        if (cache.complete) {
+                            console.log(`[SLC] incremental: page ${pageCount2} all cache hits, stopping`);
+                            incComplete = true;
+                            abortPending2();
+                            break;
+                        }
+                        console.log(`[SLC] incremental: page ${pageCount2} all cache hits but cache incomplete, continue scanning`);
                     }
                     // 兜底：连续多页全部为新行，说明缓存已失效（指纹全不匹配），提前终止避免卡死
                     if (pageNewCount === rows.length) {
@@ -3216,10 +3477,16 @@
                     ingestRows(pageInserted); // 每页增量标记+统计新行（替代每页全表扫描）
                     nextUrl2 = nextNext2; // 下一页 URL 已在解析后提前取出（预取也基于它）
                 } catch (err) {
+                    incFailed = true;
                     console.warn('[SLC] incremental load error:', err);
                     break;
                 }
             }
+            } finally {
+                abortPending2();
+                if (state.abortFetch === abortPending2) state.abortFetch = null;
+            }
+            if (!incFailed && !nextUrl2 && !halted()) incComplete = true; // 正常走到无下一页
             normalizeSteamDBCells();
             // 新增指纹整块插入到有序数组最前面（保持批内页序：新在前、旧在后）
             // 不用 unshift(...newFps)：超大数组展开会抛 RangeError，异常逃逸会让加载流程卡死
@@ -3246,14 +3513,16 @@
                 updateLoadBar(5, t('loadStatusFetch').replace('{loaded}', 0).replace('{total}', totalCount || 0).replace('{page}', 0));
                 seedServerRows();
                 await runFullLoad('full reload');
-            } else if (!state.cancelLoad) {
+            } else if (!halted() && incComplete) {
                 if (dbNewRows.length > 0) {
                     await saveRowsToDB(dbNewRows);
                 }
                 if (fpOrderList.length > 0) {
-                    await saveLicenseCache(fpOrderList, fpOrderList.length);
+                    await saveLicenseCache(fpOrderList, fpOrderList.length, true);
                     await pruneRowsDB(new Set(fpOrderList));
                 }
+            } else if (!halted()) {
+                console.warn('[SLC] incremental: incomplete scan, skip saving cache');
             }
             updateLoadBar(100, t('loadStatusDone'));
             } // end if (hasCache) for incremental path
@@ -3423,18 +3692,47 @@
         'https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/header.jpg',
         'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{id}/header.jpg'
     ];
-    const DLST_CV_FAIL_TTL = 7 * 864e5; // API 失败负缓存 7 天（绝版/受限游戏 appdetails 必失败，避免每次渲染重试）
+    const DLST_CV_FAIL_TTL = 7 * 864e5; // 确定性失败负缓存 7 天（绝版/受限游戏 appdetails 必失败，避免每次渲染重试）
+    const DLST_CV_TEMP_TTL = 10 * 60e3; // 瞬时失败（网络/超时/429）短 TTL，不写 7 天负缓存
+    const DLST_CV_API_TIMEOUT = 12000; // appdetails 请求超时
     const DLST_CV_BROKEN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
     const _dlstCvGood = new Map();      // appid -> 已验证可用的封面 URL
-    const _dlstCvFail = new Map();      // appid -> API 失败时间戳
+    const _dlstCvFail = new Map();      // appid -> 确定性失败时间戳（7 天，持久化）
+    const _dlstCvTemp = new Map();      // appid -> 瞬时失败时间戳（10 分钟，仅内存）
     const _dlstCvPending = new Map();   // appid -> 进行中的 API 请求（去重）
     let _dlstCvRestored = null;
 
     async function _cvDBSet(key, val) {
         try {
             const db = await openRowDB();
-            db.transaction(DB_COVER_STORE, 'readwrite').objectStore(DB_COVER_STORE).put(val, key);
+            const existing = await new Promise((resolve, reject) => {
+                const tx = db.transaction(DB_COVER_STORE, 'readonly');
+                const rq = tx.objectStore(DB_COVER_STORE).get(key);
+                rq.onsuccess = () => resolve(rq.result);
+                rq.onerror = () => reject(rq.error);
+                tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
+            });
+            if (existing === val) return; // 值未变化不写库
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(DB_COVER_STORE, 'readwrite');
+                tx.objectStore(DB_COVER_STORE).put(val, key);
+                tx.oncomplete = resolve;
+                tx.onerror = () => reject(tx.error);
+                tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
+            });
         } catch (e) { console.warn('[SLC] 封面缓存写入失败:', e); }
+    }
+    async function _cvDBDel(key) {
+        try {
+            const db = await openRowDB();
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(DB_COVER_STORE, 'readwrite');
+                tx.objectStore(DB_COVER_STORE).delete(key);
+                tx.oncomplete = resolve;
+                tx.onerror = () => reject(tx.error);
+                tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
+            });
+        } catch (e) { console.warn('[SLC] 封面缓存删除失败:', e); }
     }
 
     // 启动恢复：g{appid} -> good，f{appid} -> 负缓存（TTL 内）
@@ -3449,6 +3747,7 @@
                     const rq = store[reqType]();
                     rq.onsuccess = () => res(rq.result || []);
                     rq.onerror = () => rej(rq.error);
+                    tx.addEventListener('abort', () => rej(tx.error || new Error('transaction aborted')));
                 });
                 const [keys, vals] = await Promise.all([read('getAllKeys'), read('getAll')]);
                 const now = Date.now();
@@ -3484,16 +3783,44 @@
     function dlstFetchHeaderFromApi(appid) {
         if (_dlstCvPending.has(appid)) return _dlstCvPending.get(appid);
         const lang = locale === 'zh-CN' ? 'schinese' : (locale === 'zh-TW' ? 'tchinese' : 'english');
-        const p = _dlstApiRun(() => fetch(`https://store.steampowered.com/api/appdetails?appids=${appid}&l=${lang}`)
-            .then(r => r.json())
-            .then(json => {
-                const d = json && json[appid];
-                const url = (d && d.success && d.data && d.data.header_image) || '';
-                if (url) { _dlstCvGood.set(appid, url); _dlstCvFail.delete(appid); _cvDBSet('g' + appid, url); }
-                else { _dlstCvFail.set(appid, Date.now()); _cvDBSet('f' + appid, Date.now()); }
-                return url;
-            })
-            .catch(() => { _dlstCvFail.set(appid, Date.now()); _cvDBSet('f' + appid, Date.now()); return ''; }));
+        const p = _dlstApiRun(() => {
+            const ac = new AbortController();
+            const timer = setTimeout(() => { try { ac.abort(); } catch (e) { /* ignore */ } }, DLST_CV_API_TIMEOUT);
+            return fetch(`https://store.steampowered.com/api/appdetails?appids=${appid}&l=${lang}`, { signal: ac.signal })
+                .then(r => {
+                    if (r.status === 429 || r.status >= 500) throw Object.assign(new Error('transient ' + r.status), { transient: true });
+                    if (!r.ok) throw Object.assign(new Error('http ' + r.status), { transient: true });
+                    return r.json();
+                })
+                .then(json => {
+                    const d = json && json[appid];
+                    const url = (d && d.success && d.data && d.data.header_image) || '';
+                    if (url) {
+                        _dlstCvGood.set(appid, url); _dlstCvFail.delete(appid); _dlstCvTemp.delete(appid);
+                        _cvDBSet('g' + appid, url);
+                    } else if (d && d.success === false) {
+                        // 确定性失败（HTTP 200 且 success:false）：写 7 天负缓存
+                        const now = Date.now();
+                        _dlstCvFail.set(appid, now); _dlstCvTemp.delete(appid);
+                        _cvDBSet('f' + appid, now);
+                    } else if (d && d.success) {
+                        // HTTP 200、success:true 但无图：确定性失败
+                        const now = Date.now();
+                        _dlstCvFail.set(appid, now); _dlstCvTemp.delete(appid);
+                        _cvDBSet('f' + appid, now);
+                    } else {
+                        // 响应异常（可能瞬时）：仅短 TTL，不写持久负缓存
+                        _dlstCvTemp.set(appid, Date.now());
+                    }
+                    return url;
+                })
+                .catch(() => {
+                    // 网络错误/超时/429 等瞬时失败：不写 7 天负缓存，仅内存短 TTL
+                    _dlstCvTemp.set(appid, Date.now());
+                    return '';
+                })
+                .finally(() => clearTimeout(timer));
+        });
         _dlstCvPending.set(appid, p);
         p.finally(() => _dlstCvPending.delete(appid));
         return p;
@@ -3507,13 +3834,17 @@
             const appid = Number(w.dataset.appid);
             const img = w.querySelector('img');
             if (!appid || !img) { _markCvBroken(w); return; }
-            const markLoaded = url => { w.classList.add('loaded'); if (url) { _dlstCvGood.set(appid, url); _cvDBSet('g' + appid, url); } };
-            const cached = _dlstCvGood.get(appid);
-            if (cached) { img.onload = () => markLoaded(cached); img.onerror = () => _markCvBroken(w); img.src = cached; return; }
+            const markLoaded = url => {
+                w.classList.add('loaded');
+                if (url && _dlstCvGood.get(appid) !== url) { _dlstCvGood.set(appid, url); _cvDBSet('g' + appid, url); }
+            };
             let idx = 0;
             const tryNext = () => {
                 if (idx >= DLST_CV_PATHS.length) {
-                    if (_dlstCvFail.get(appid) && Date.now() - _dlstCvFail.get(appid) < DLST_CV_FAIL_TTL) { _markCvBroken(w); return; }
+                    const failTs = _dlstCvFail.get(appid);
+                    if (failTs && Date.now() - failTs < DLST_CV_FAIL_TTL) { _markCvBroken(w); return; }
+                    const tempTs = _dlstCvTemp.get(appid);
+                    if (tempTs && Date.now() - tempTs < DLST_CV_TEMP_TTL) { _markCvBroken(w); return; }
                     dlstFetchHeaderFromApi(appid).then(url => {
                         if (url) { img.onload = () => markLoaded(url); img.onerror = () => _markCvBroken(w); img.src = url; }
                         else _markCvBroken(w);
@@ -3525,6 +3856,18 @@
                 img.onerror = tryNext;
                 img.src = url;
             };
+            const cached = _dlstCvGood.get(appid);
+            if (cached) {
+                // 已验证缓存 URL 加载失败：清除内存与 IndexedDB 记录并回退 CDN→API 链
+                img.onload = () => markLoaded(cached);
+                img.onerror = () => {
+                    _dlstCvGood.delete(appid);
+                    _cvDBDel('g' + appid);
+                    tryNext();
+                };
+                img.src = cached;
+                return;
+            }
             tryNext();
         });
     }
@@ -3538,7 +3881,7 @@
         }
     }
 
-    // 共享 DOM 解析缓存（消除 detectSteamId/getAccessTokenSync 中的重复 getElementById）
+    // 共享 DOM 解析缓存（消除 detectSteamId 等处的重复 getElementById）
     let _cachedAppConfig = null;
     function getAppConfig() {
         if (_cachedAppConfig) return _cachedAppConfig;
@@ -3559,51 +3902,94 @@
         try { if (unsafeWindow.g_steamID) return unsafeWindow.g_steamID; } catch {}
         const cfg = getAppConfig();
         if (cfg?.userinfo?.steamid) return String(cfg.userinfo.steamid);
-        const m = document.documentElement.innerHTML.match(/g_steamID\s*=\s*"(\d{17})"/);
-        return m ? m[1] : '';
+        // 从页面内联脚本提取（兼容单双引号），避免序列化整个 documentElement.innerHTML
+        for (const s of document.scripts) {
+            const txt = s.textContent || '';
+            if (!txt.includes('g_steamID')) continue;
+            const m = txt.match(/g_steamID\s*=\s*['"](\d{17})['"]/);
+            if (m) return m[1];
+        }
+        return '';
     }
 
-    let _cachedWebApiToken = null;
+    // ==================== /um/ 网关（商店同源，官方家庭管理页现行通道） ====================
+    // 2026-12 Steam 改版后 webapi_token 已从全部页面移除，旧 Web API 鉴权链路整体废弃。
+    // 本脚本运行于 store.steampowered.com，与 /um/ 同源，直接用页面原生 fetch（自动带
+    // sec-fetch-site: same-origin 与登录 Cookie），无需任何令牌。字段定义来自 SteamKit proto。
 
-    function getAccessTokenSync() {
-        const cfg = getAppConfig();
-        if (cfg?.storeConfig?.webapi_token) return cfg.storeConfig.webapi_token;
-        const m = document.documentElement.innerHTML.match(/"webapi_token"\s*:\s*"([^"]+)"/);
-        return m ? m[1] : null;
+    function umPageFetch(service, method, requestBytes) {
+        const url = `/um/${service}/${method}/?input_protobuf_encoded=` + encodeURIComponent(btoa(String.fromCharCode.apply(null, requestBytes)));
+        return fetch(url, { credentials: 'same-origin' }).then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.arrayBuffer();
+        }).then(buf => new Uint8Array(buf));
     }
 
-    function fetchWebApiTokenFromStore() {
-        return new Promise((resolve) => {
-            if (_cachedWebApiToken) { resolve(_cachedWebApiToken); return; }
-            GM_xmlhttpRequest({
-                method: 'GET',
-                url: 'https://store.steampowered.com/',
-                timeout: 10000,
-                onload(resp) {
-                    try {
-                        const html = resp.responseText;
-                        const m1 = html.match(/id="application_config"[^>]*data-store_user_config="([^"]*)"/);
-                        if (m1 && m1[1]) {
-                            const decoded = m1[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-                            const config = JSON.parse(decoded);
-                            if (config.webapi_token) { _cachedWebApiToken = config.webapi_token; resolve(config.webapi_token); return; }
-                        }
-                        const m2 = html.match(/"webapi_token"\s*:\s*"([^"]+)"/);
-                        if (m2 && m2[1]) { _cachedWebApiToken = m2[1]; resolve(m2[1]); return; }
-                    } catch (e) { /* ignore */ }
-                    resolve(null);
-                },
-                onerror() { resolve(null); },
-                ontimeout() { resolve(null); }
-            });
-        });
+    const umPb = {
+        varint(n, v) {
+            const tag = [], out = [];
+            let x = BigInt(n << 3);
+            do { let b = Number(x & 0x7Fn); x >>= 7n; if (x > 0n) b |= 0x80; tag.push(b); } while (x > 0n);
+            x = BigInt(v);
+            do { let b = Number(x & 0x7Fn); x >>= 7n; if (x > 0n) b |= 0x80; out.push(b); } while (x > 0n);
+            return [...tag, ...out];
+        },
+        fixed64(n, v) {
+            const tag = [], out = [];
+            let x = BigInt(n << 3 | 1);
+            do { let b = Number(x & 0x7Fn); x >>= 7n; if (x > 0n) b |= 0x80; tag.push(b); } while (x > 0n);
+            x = BigInt(v);
+            for (let i = 0; i < 8; i++) { out.push(Number(x & 0xffn)); x >>= 8n; }
+            return [...tag, ...out];
+        }
+    };
+    // 通用 protobuf 解码：{ 字段号: [值...] }；变长/定长整数为 Number（超 2^53 降级为字符串），长度定界为 Uint8Array
+    function umPbDecode(buf) {
+        const out = {}; let i = 0;
+        while (i < buf.length) {
+            let field = 0, shift = 0, b;
+            do { b = buf[i++]; field |= (b & 0x7f) << shift; shift += 7; } while (b & 0x80 && i < buf.length);
+            const wt = field & 7; field >>= 3;
+            let val;
+            if (wt === 0) {
+                let v = 0n, s = 0n;
+                do { b = buf[i++]; v |= BigInt(b & 0x7f) << s; s += 7n; } while (b & 0x80 && i < buf.length);
+                val = v <= 9007199254740991n ? Number(v) : v.toString();
+            } else if (wt === 1) {
+                let v = 0n;
+                for (let k = 7; k >= 0; k--) v = (v << 8n) | BigInt(buf[i + k]);
+                i += 8;
+                val = v <= 9007199254740991n ? Number(v) : v.toString();
+            } else if (wt === 2) {
+                let len = 0, s2 = 0;
+                do { b = buf[i++]; len |= (b & 0x7f) << s2; s2 += 7; } while (b & 0x80 && i < buf.length);
+                val = buf.slice(i, i + len); i += len;
+            } else if (wt === 5) { i += 4; continue; }
+            else break;
+            if (!out[field]) out[field] = [];
+            out[field].push(val);
+        }
+        return out;
     }
 
-    async function getAccessToken() {
-        if (_cachedWebApiToken) return _cachedWebApiToken;
-        const syncToken = getAccessTokenSync();
-        if (syncToken) { _cachedWebApiToken = syncToken; return syncToken; }
-        return await fetchWebApiTokenFromStore();
+    // 已拥有游戏 ID 持久化（localStorage，24h TTL + steamid 校验）：
+    // 绝版检查每次打开页面都要重新拉一次游戏库，持久化后 24h 内秒开
+    const OWNED_IDS_KEY = 'slc_owned_ids_cache';
+    const OWNED_IDS_TS_KEY = 'slc_owned_ids_ts';
+    function loadOwnedIdsCache(steamId) {
+        try {
+            const ts = +localStorage.getItem(OWNED_IDS_TS_KEY) || 0;
+            if (Date.now() - ts > 24 * 3600e3) return null;
+            const raw = JSON.parse(localStorage.getItem(OWNED_IDS_KEY) || 'null');
+            if (!raw || raw.steamid !== String(steamId) || !Array.isArray(raw.appids)) return null;
+            return new Set(raw.appids.filter(n => Number.isInteger(n) && n > 0));
+        } catch (e) { return null; }
+    }
+    function saveOwnedIdsCache(steamId, ids) {
+        try {
+            localStorage.setItem(OWNED_IDS_KEY, JSON.stringify({ steamid: String(steamId), appids: [...ids] }));
+            localStorage.setItem(OWNED_IDS_TS_KEY, String(Date.now()));
+        } catch (e) { /* 配额满等写入失败不影响主流程 */ }
     }
 
     // 封装 GM_xmlhttpRequest 为 Promise
@@ -3627,19 +4013,57 @@
     async function fetchOwnedAppIds() {
         const steamId = detectSteamId();
         if (!steamId) throw new Error('无法检测 SteamID');
-        const token = await getAccessToken();
-        if (!token) throw new Error('未获取到 access_token，请确保已登录 Steam 商店');
-
-        // 通过 GetOwnedGames 获取个人游戏库
+        // 主路径：/um/Player/GetOwnedGames（商店同源 + 登录 Cookie，无需 access_token）
+        // 请求编码与官方扩展实现逐字段一致：{1: steamid(varint), 2: include_appinfo, 3: include_played_free_games}
+        // 注意 steamid 必须用 varint——用 fixed64 会因 wire type 不匹配被服务端丢弃整个字段
+        // Response {1: game_count, 2: games[] {1: appid, 2: name, ...}}
         try {
-            const data = await gmFetch(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?access_token=${token}&steamid=${steamId}&include_appinfo=0&include_played_free_games=1&format=json`);
-            const apps = data?.response?.games || [];
-            if (apps.length > 0) return new Set(apps.map(a => a.appid));
-        } catch(e) {
-            console.warn('[SLC] GetOwnedGames 获取失败:', e);
+            const buf = await umPageFetch('Player', 'GetOwnedGames',
+                [...umPb.varint(1, BigInt(steamId)), ...umPb.varint(2, 1), ...umPb.varint(3, 1)]);
+            const r = umPbDecode(buf);
+            const ids = new Set((r[2] || []).map(sub => {
+                const g = umPbDecode(sub);
+                return g[1] ? Number(g[1][0]) : 0;
+            }).filter(n => n > 0));
+            if (ids.size > 0) {
+                console.log(`[SLC] 绝版检查：/um/ 网关获取游戏库成功（${ids.size} 款）`);
+                return ids;
+            }
+            // HTTP 200 但无 games 字段：响应可能是错误 protobuf 或 HTML，打印现场供诊断
+            console.warn(`[SLC] /um/ 响应无 games 字段（field1=${r[1] ?? '无'}，头部字节=${[...buf.slice(0, 24)].map(b => b.toString(16).padStart(2, '0')).join(' ')}）`);
+        } catch (e) {
+            console.warn('[SLC] /um GetOwnedGames 获取失败:', e);
         }
-
-        throw new Error('无法获取游戏库，请确保已登录 Steam 且个人资料公开');
+        // 兜底1：从已加载的许可表行提取 appid（页面内 /app/ 链接，零网络请求）；表格不可用时扫描全文档
+        try {
+            const ids = new Set();
+            const harvest = (root) => {
+                root.querySelectorAll('a[href*="/app/"]').forEach(a => {
+                    const m = (a.getAttribute('href') || '').match(/\/app\/(\d+)/);
+                    const n = m ? Number(m[1]) : 0;
+                    if (n > 0) ids.add(n);
+                });
+            };
+            const rows = dataRows();
+            if (rows.length) rows.forEach(row => harvest(row));
+            else harvest(document.body);
+            if (ids.size > 0) {
+                console.log(`[SLC] 绝版检查：从许可表提取游戏库（${ids.size} 款）`);
+                return ids;
+            }
+        } catch (e) {
+            console.warn('[SLC] 许可表 appid 提取失败:', e);
+        }
+        // 兜底2：账户页旧接口（game_ids 形如 "app/570"）
+        try {
+            const data = await gmFetch(`https://store.steampowered.com/account/get_owned_games/?steamid=${steamId}&l=english`);
+            const ids0 = data?.game_ids || data?.data?.game_ids || [];
+            const ids = new Set(ids0.map(s => parseInt(String(s).replace(/^app\//, ''), 10)).filter(n => n > 0));
+            if (ids.size > 0) return ids;
+        } catch (e) {
+            console.warn('[SLC] get_owned_games 兜底获取失败:', e);
+        }
+        throw new Error('无法获取游戏库，请确保已登录 Steam');
     }
 
     function getFilteredDelistedApps(allApps, ds, ownedIds) {
@@ -3763,6 +4187,12 @@
             bodyEl.addEventListener('click', e => {
                 const ds = _dlst.state;
                 const refresh = () => updateDelistedScroll(bodyEl, getDelistedApps(), _dlst.ownedIds);
+                const cardEl = e.target.closest('.slc-delisted-card');
+                if (cardEl && bodyEl.contains(cardEl)) {
+                    const appid = Number(cardEl.dataset.appid);
+                    if (appid > 0) window.open(`https://steamdb.info/app/${appid}/`, '_blank', 'noopener');
+                    return;
+                }
                 const target = e.target.closest('[data-ownership], .slc-delisted-type-btn, .slc-dlst-sort-btn, #slc-dlst-prev, #slc-dlst-next');
                 if (!target || !bodyEl.contains(target)) return;
                 // KPI 卡片：拥有状态筛选
@@ -3827,7 +4257,7 @@
         return `<div class="slc-delisted-grid">${pageApps.map(app => {
             const owned = isOwned(ownedIds, app);
             const typeKey = getDelistedTypeKey(app.type);
-            return `<div class="slc-delisted-card${owned ? '' : ' missing'}" onclick="window.open('https://steamdb.info/app/${app.appid}','_blank')">
+            return `<div class="slc-delisted-card${owned ? '' : ' missing'}" data-appid="${app.appid}">
                 <div class="slc-dlst-cv" data-appid="${app.appid}"><img alt="" loading="lazy"></div>
                 <div class="slc-delisted-card-body">
                     <div class="slc-delisted-card-name" title="${escHtml(app.name || '')}">${escHtml(app.name || 'AppID: '+app.appid)}</div>
@@ -3977,17 +4407,27 @@
             return;
         }
 
+        // 持久化缓存命中（24h 内 + 同账号）→ 秒开，不发请求
+        const cached = loadOwnedIdsCache(detectSteamId());
+        if (cached && cached.size > 0) {
+            _dlst.ownedIds = cached;
+            renderDelistedContent(bodyEl, allApps, cached);
+            modal.classList.add('visible');
+            return;
+        }
+
         // Loading state
         bodyEl.innerHTML = `<div class="slc-delisted-loading"><div class="spinner"></div><div>${t('delistedFetching')}</div></div>`;
         modal.classList.add('visible');
 
         try {
             _dlst.ownedIds = await fetchOwnedAppIds();
+            saveOwnedIdsCache(detectSteamId(), _dlst.ownedIds);
             toast(t('delistedLoaded') + ` (${_dlst.ownedIds.size})`, 'success');
             renderDelistedContent(bodyEl, allApps, _dlst.ownedIds);
         } catch(e) {
             console.error('[SLC] 获取游戏库失败:', e);
-            bodyEl.innerHTML = `<div class="slc-delisted-loading" style="color:#f44336">${t('delistedFetchFail')}: ${e.message}</div>`;
+            bodyEl.innerHTML = `<div class="slc-delisted-loading" style="color:#f44336">${escHtml(t('delistedFetchFail'))}: ${escHtml(e && e.message || String(e))}</div>`;
         }
     }
 
@@ -4037,7 +4477,13 @@
     // BFCache 支持：页面恢复时重新初始化
     window.addEventListener('pageshow',e=>{if(e.persisted){_initialized=false;init();}});
     window.addEventListener('pagehide',e=>{
-        if(!e.persisted){disposers.forEach(d=>d());disposers.length=0;state.obs?.disconnect();clearTimeout(state.timers.search);clearTimeout(state.timers.obs);}
+        if(!e.persisted){
+            try{state.abortFetch?.();}catch(err){/* ignore */}
+            disposers.forEach(d=>d());disposers.length=0;
+            state.obs?.disconnect();state.obs=null;
+            state.thObs?.disconnect();state.thObs=null;clearTimeout(state.thObsTimer);state.thObsTimer=null;
+            clearTimeout(state.timers.search);clearTimeout(state.timers.obs);
+        }
     });
 
     // ==================== ESC 关闭弹窗 ====================
