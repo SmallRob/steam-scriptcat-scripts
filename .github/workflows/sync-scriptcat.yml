@@ -1,0 +1,48 @@
+name: Sync to ScriptCat
+# 用法：把本文件放到 steam-scriptcat-scripts 仓库的 .github/workflows/sync-scriptcat.yml
+# 只触发推送到 main 分支的代码；更新脚本猫用的是脚本猫官方 API Key，GITHUB_TOKEN 只需只读权限
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.user.js'
+      - 'third-party/**/*.js' # 过滤层在脚本内也会拦截 archive_only，双保险
+      - 'steam-recommend-editor/steam-recommend-editor.js'
+      - 'scriptcat-map.json'
+  workflow_dispatch:
+    inputs:
+      all:
+        description: '全量检查（仍只更新版本号严格递增的脚本）'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scriptcat-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Sync changed scripts to ScriptCat
+        id: sync
+        uses: steamplus-kit/scriptcat-sync-action@v1
+        with:
+          map-file: 'scriptcat-map.json'
+          all: ${{ github.event.inputs.all || 'false' }}
+          tokens-json: ${{ secrets.SC_TOKENS_JSON }}
+          commit-msg: ${{ github.event.head_commit.message }}
+      - name: Print summary
+        if: always()
+        run: echo "updated=${{ steps.sync.outputs.updated }}, failed=${{ steps.sync.outputs.failed }}"
