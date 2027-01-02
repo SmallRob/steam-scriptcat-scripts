@@ -32,7 +32,7 @@ Steam 系列的**用户脚本发布仓库**（ScriptCat / Tampermonkey / GreasyF
 | [Steam 免费入库助手](steam-free-library/steam-free-library.user.js) | 3.0.0 | 清单同步、分类、核验、记录导入与分批领取（商店标签页内完成，无需配套后台脚本） | [安装](steam-free-library/steam-free-library.user.js) |
 | [Steam 个人日历折扣分析](steam-personal-calendar/Steam-Personal-Calendar.user.js) | 1.17.0 | 个人日历折扣、史低与风险分析 | [安装](steam-personal-calendar/Steam-Personal-Calendar.user.js) |
 | [Steam 许可分类器](steam-account-history/Steam-License-Classifier/Steam-License-Classifier.user.js) | 2.6.3 | 账户许可证来源分类与统计 | [安装](steam-account-history/Steam-License-Classifier/Steam-License-Classifier.user.js) |
-| [Steam 消费历史分类器](steam-account-history/Steam-Spending-History-Classifier/Steam-Spending-History-Classifier.user.js) | 2.5.3 | 消费历史分类与复盘 | [安装](steam-account-history/Steam-Spending-History-Classifier/Steam-Spending-History-Classifier.user.js) |
+| [Steam 消费历史分类器](steam-account-history/Steam-Spending-History-Classifier/Steam-Spending-History-Classifier.user.js) | 2.3.4 | 消费历史分类与复盘 | [安装](steam-account-history/Steam-Spending-History-Classifier/Steam-Spending-History-Classifier.user.js) |
 | [Steam 积分商店增强](steam-points-shop-enhancer/steam-points-shop-enhancer.user.js) | 2.8.0 | 点数商店排序、徽标、分类消费 | [安装](steam-points-shop-enhancer/steam-points-shop-enhancer.user.js) |
 | [Steam 购物车增强](steam-cart-enhanced/steam-cart-enhanced.user.js) | 1.10.0 | 购物车拆单、比价与到手价核算 | [安装](steam-cart-enhanced/steam-cart-enhanced.user.js) |
 | [Steam 退款雷达](steam-refund-radar/steam-refund-radar.user.js) | 0.2.1 | 账户历史页可退购买倒计时（14 天 / 2 小时窗口） | [安装](steam-refund-radar/steam-refund-radar.user.js) |

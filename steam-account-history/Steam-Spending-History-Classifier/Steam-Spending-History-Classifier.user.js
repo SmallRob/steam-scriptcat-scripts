@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Steam 消费历史分类器
 // @namespace    http://tampermonkey.net/
-// @version      2.5.3
+// @version      2.3.4
 // @description  对Steam消费历史记录进行分类：直购、送礼、退款、内购、充值、买入、卖出；自动识别主货币；分析功能合并为统一窗口顶部标签页，新增「年度消费」标签（按自然年度统计消费总额/次数/构成，支持货币切换与全币折算）；汇率本地缓存（24h TTL）；收支柱状图/月度趋势/年度消费支持全币种折算视图（USD/CNY）；导出 CSV/JSON。
 // @author       SmallFork
 // @match        https://store.steampowered.com/account/history*
@@ -11,7 +11,7 @@
 // @connect      latest.currency-api.pages.dev
 // @license      MIT
 // @tag          Steam
-// @homepageURL  https://keylol.com/t1035599-1-1
+// @homepageURL  https://steamkit.cn/scripts/spending
 // @icon         data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%23171a21'/><path d='M50 20 A30 30 0 0 1 80 50 L50 50 Z' fill='%2366c0f4'/><path d='M80 50 A30 30 0 0 1 50 80 L50 50 Z' fill='%234caf50'/><path d='M50 80 A30 30 0 0 1 20 50 L50 50 Z' fill='%23ff9800'/><path d='M20 50 A30 30 0 0 1 50 20 L50 50 Z' fill='%23e91e63'/><circle cx='50' cy='50' r='12' fill='%23171a21'/><text x='50' y='56' text-anchor='middle' font-size='14' font-weight='700' fill='%2366c0f4'>$</text></svg>
 // ==/UserScript==
 
@@ -86,7 +86,7 @@
         { id: 'GBP', label: '英镑', match: /£\s*[\d,. ]+/, symbol: '£' },
         { id: 'KRW', label: '韩元', match: /₩\s*[\d,. ]+/, symbol: '₩' },
         { id: 'RUB', label: '俄罗斯卢布', match: /[\d,. ]+\s*(руб\.?|₽)/, symbol: 'руб.', dc: true },
-        { id: 'TRY', label: '土耳其里拉', match: /[\d,. ]+\s*TL/i, symbol: 'TL', dc: true },
+        { id: 'TRY', label: '土耳其里拉', match: /[\d,. ]+\s*TL\b|(?<![A-Za-z])TL\s*[\d,. ]+/i, symbol: 'TL', dc: true },
         { id: 'UAH', label: '乌克兰格里夫纳', match: /[\d,. ]+\s*₴/, symbol: '₴', dc: true },
         { id: 'INR', label: '印度卢比', match: /₹\s*[\d,. ]+/, symbol: '₹' },
         { id: 'VND', label: '越南盾', match: /[\d,. ]+\s*₫/, symbol: '₫' },
@@ -98,13 +98,13 @@
         { id: 'CRC', label: '哥斯达黎加科朗', match: /₡\s*[\d,. ]+/, symbol: '₡' },
         { id: 'PEN', label: '秘鲁索尔', match: /S\/\.\s*[\d,. ]+/, symbol: 'S/.' },
         { id: 'PLN', label: '波兰兹罗提', match: /[\d,. ]+\s*zł/i, symbol: 'zł', dc: true },
-        { id: 'NOK', label: '挪威克朗', match: /[\d,. ]+\s*kr\b/i, symbol: 'kr' },
+        { id: 'NOK', label: '挪威克朗', match: /[\d,. ]+\s*kr\b|(?<![A-Za-z])kr\s*[\d,. ]+/i, symbol: 'kr' },
         { id: 'CHF', label: '瑞士法郎', match: /CHF\s*[\d,. ]+/i, symbol: 'CHF' },
         { id: 'ILS', label: '以色列新谢克尔', match: /₪\s*[\d,. ]+/, symbol: '₪' },
-        { id: 'SAR', label: '沙特里亚尔', match: /[\d,. ]+\s*SR/i, symbol: 'SR' },
-        { id: 'QAR', label: '卡塔尔里亚尔', match: /[\d,. ]+\s*QR/i, symbol: 'QR' },
-        { id: 'KWD', label: '科威特第纳尔', match: /[\d,. ]+\s*KD/i, symbol: 'KD' },
-        { id: 'AED', label: '阿联酋迪拉姆', match: /[\d,. ]+\s*AED/i, symbol: 'AED' },
+        { id: 'SAR', label: '沙特里亚尔', match: /[\d,. ]+\s*SR\b|(?<![A-Za-z])SR\s*[\d,. ]+/i, symbol: 'SR' },
+        { id: 'QAR', label: '卡塔尔里亚尔', match: /[\d,. ]+\s*QR\b|(?<![A-Za-z])QR\s*[\d,. ]+/i, symbol: 'QR' },
+        { id: 'KWD', label: '科威特第纳尔', match: /[\d,. ]+\s*KD\b|(?<![A-Za-z])KD\s*[\d,. ]+/i, symbol: 'KD' },
+        { id: 'AED', label: '阿联酋迪拉姆', match: /[\d,. ]+\s*AED\b|(?<![A-Za-z])AED\s*[\d,. ]+/i, symbol: 'AED' },
     ];
     const CURRENCY_MAP = new Map(CURRENCIES.map(c => [c.id, c]));
     const CUR_BY_SYMBOL = CURRENCIES.reduce((m, c) => { if (!m.has(c.symbol)) m.set(c.symbol, c); return m; }, new Map());
@@ -219,12 +219,13 @@
         discountFooter: '折扣统计仅基于当前筛选条件下的交易数据，不包含礼物、退款及非主货币支付的订单。',
         exportFormat: '导出{format}格式', analyzeFail: '分析失败: {msg}', exportSuccess: '导出成功',
         pmWallet: '钱包', pmAlipay: '支付宝', pmWechat: '微信', pmUnionpay: '银联', pmPaypal: '贝宝', pmMastercard: '万事达', pmVisa: 'Visa', pmSkrill: 'Skrill', pmOther: '其他',
-        fxViewLabel: '全币折算', fxRateAge: '汇率更新于 {ago}前',
+        fxViewLabel: '全币折算', fxRateAge: '汇率更新于 {ago}前', fxPartialNote: '部分货币缺少汇率，已从折算结果中排除。',
+        cdBarStart: '开始', cdBarEnd: '到期', exportBtn: '导出',
     };
 
     const I18N = {
         'zh': BASE,
-        'zh-tw': { ...BASE, store: '直購', ingame: '內購', gift: '送禮', market_buy: '買入', market_sell: '賣出',
+        'zh-tw': { ...BASE, store: '直購', ingame: '內購', gift: '送禮', convert: '儲值', market_buy: '買入', market_sell: '賣出',
             searchPlaceholder: '搜尋物品名稱...', showAll: '顯示全部', pagedView: '分頁顯示', prev: '上一頁', next: '下一頁',
             exportFail: '匯出失敗', exportNoData: '匯出失敗: 沒有資料', noChartData: '沒有消費資料可顯示', noData: '暫無資料',
             donutTitle: '分類佔比', donutNote: '各貨幣獨立統計、互不折算；主貨幣卡片在最前，其餘按消費金額降序。', barTitle: '收支柱狀圖', regionCdTitle: '轉區 CD 查詢', giftTitle: '送禮額度計算',
@@ -235,6 +236,7 @@
             giftDistribution: '額度分佈', giftAdjustSent: '調整已送禮金額', giftSentLegend: '已送禮(30天內)', giftTipText: '以上數據僅供參考，實際金額以系統記錄為準。', officialSite: '官網：',
             giftShowAll: '顯示全部', giftShowAllTitle: '全部貨幣數據', giftShowAllTip: '各貨幣的商店直購、退款和已送禮金額匯總。', giftAllCurrency: '貨幣', giftAllSent: '已送禮', giftAllAllowance: '額度', giftAllSummary: '匯總', giftAllSummaryTip: '匯總行按即時匯率折算為當前面板貨幣。', giftAllLoading: '正在取得匯率…', giftAllRateError: '匯率取得失敗', giftAllPartial: '部分貨幣不支援',
             csvAction: '操作類型', csvCategory: '分類', csvTotal: '總金額', csvWalletChange: '錢包變更',
+            csvPm1: '付款方式1', csvPm2: '付款方式2', csvPm3: '付款方式3',
             csvPa1: '支付金額1', csvPa2: '支付金額2', csvPa3: '支付金額3',
             cdCurrentCurrency: '當前貨幣', cdPrevCurrency: '轉區前貨幣', cdChangeDate: '最近貨幣變更日', cdExpireDate: '轉區CD到期日',
             cdFree: 'CD 已結束，可以轉區', cdNoChange: '未發生任何轉區',
@@ -259,7 +261,8 @@
             discountFooter: '折扣統計僅基於當前篩選條件下的交易數據，不包含禮物、退款及非主貨幣支付的訂單。',
             exportFormat: '匯出{format}格式', analyzeFail: '分析失敗: {msg}', exportSuccess: '匯出成功',
             pmWallet: '錢包', pmAlipay: '支付寶', pmWechat: '微信', pmUnionpay: '銀聯', pmPaypal: '貝寶', pmMastercard: '萬事達', pmVisa: 'Visa', pmSkrill: 'Skrill', pmOther: '其他',
-            fxViewLabel: '全幣摺算', fxRateAge: '匯率更新於 {ago}前',
+            fxViewLabel: '全幣摺算', fxRateAge: '匯率更新於 {ago}前', fxPartialNote: '部分貨幣缺少匯率，已從折算結果中排除。',
+            cdBarStart: '開始', cdBarEnd: '到期', exportBtn: '匯出',
         },
         'en': { ...BASE, all: 'All', store: 'Purchase', ingame: 'In-Game', gift: 'Gift', refund: 'Refund', convert: 'Top-up', market_buy: 'Buy', market_sell: 'Sell',
             searchPlaceholder: 'Search item name...', showAll: 'Show All', pagedView: 'Paged', prev: 'Prev', next: 'Next',
@@ -296,7 +299,8 @@
             discountFooter: 'Discount statistics are based only on filtered transaction data, excluding gifts, refunds, and non-primary currency orders.',
             exportFormat: 'Export {format}', analyzeFail: 'Analysis failed: {msg}', exportSuccess: 'Export successful',
             pmWallet: 'Wallet', pmAlipay: 'Alipay', pmWechat: 'WeChat', pmUnionpay: 'UnionPay', pmPaypal: 'PayPal', pmMastercard: 'Mastercard', pmVisa: 'Visa', pmSkrill: 'Skrill', pmOther: 'Other',
-            fxViewLabel: 'All-currency FX', fxRateAge: 'Rates updated {ago} ago',
+            fxViewLabel: 'All-currency FX', fxRateAge: 'Rates updated {ago} ago', fxPartialNote: 'Some currencies lack exchange rates and were excluded from conversion.',
+            cdBarStart: 'Start', cdBarEnd: 'End', exportBtn: 'Export',
         },
     };
 
@@ -309,6 +313,7 @@
     const fmtDate = d => d ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` : '';
     const MS_PER_DAY = 864e5;
     const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const dayDiff = (a, b) => Math.round((Date.UTC(a.getFullYear(), a.getMonth(), a.getDate()) - Date.UTC(b.getFullYear(), b.getMonth(), b.getDate())) / MS_PER_DAY);
     const curFlagHtml = (id, w = 18, h = 13, mr = 4) => FLAGS[id] ? `<span class="shc-currency-flag" style="display:inline-block;width:${w}px;height:${h}px;vertical-align:middle;flex-shrink:0${mr ? `;margin-right:${mr}px` : ''}">${FLAGS[id]}</span>` : '';
     const primaryCurHintHtml = () => `${t('primaryCurrencyHint')}${curFlagHtml(primaryCurrency.id)}${primaryCurrency.symbol}${primaryCurrency.id}(${primaryCurrency.label})`;
 
@@ -317,6 +322,14 @@
         const cn = normalizedText.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
         if (cn) return new Date(+cn[1], +cn[2] - 1, +cn[3]);
         const p = new Date(normalizedText); return Number.isNaN(p.getTime()) ? null : new Date(p.getFullYear(), p.getMonth(), p.getDate());
+    }
+
+    // 行日期解析缓存（存 row.dataset.dateTs，随 clearRowCache 清理），避免分析面板重复 new Date()
+    function rowDate(row) {
+        if (row.dataset.dateTs !== undefined) return row.dataset.dateTs ? new Date(+row.dataset.dateTs) : null;
+        const d = parseDateStr($dateText(row));
+        row.dataset.dateTs = d ? String(d.getTime()) : '';
+        return d;
     }
 
     function showToast(msg, type = 'info', duration = TOAST_DURATION) {
@@ -383,7 +396,7 @@
     }
 
     const invalidateDataRowsCache = () => { state.cachedDataRows = null; };
-    const DATASET_KEYS = ['category', 'currency', 'payment', 'amount', 'marketCount', 'itemText', 'paymentParts'];
+    const DATASET_KEYS = ['category', 'currency', 'payment', 'amount', 'marketCount', 'itemText', 'paymentParts', 'dateTs'];
     const clearRowCache = row => DATASET_KEYS.forEach(k => delete row.dataset[k]);
 
     // ==================== 货币解析 ====================
@@ -466,6 +479,7 @@
         const li = s.lastIndexOf('.'), ci = s.lastIndexOf(',');
         if (decimalComma) { s = ci >= 0 ? s.replace(/\./g, '').replace(',', '.') : s.replace(/\./g, ''); }
         else if (li > 0 && ci > 0) { s = li > ci ? s.replace(/,/g, '') : s.replace(/\./g, '').replace(',', '.'); }
+        else if (ci < 0 && (/^\d{1,3}(\.\d{3})+$/.test(s) || (s.match(/\./g) || []).length > 1)) { s = s.replace(/\./g, ''); }
         else { s = s.replace(/,/g, ''); }
         return parseFloat(s) || 0;
     }
@@ -514,12 +528,12 @@
     // ==================== 状态 ====================
     const AMOUNT_KEYS = [...CATEGORIES.map(c => c.id), 'total'];
     const makeAmountMap = () => new Map(AMOUNT_KEYS.map(k => [k, 0]));
-    const resetAmountMap = m => { for (const k of AMOUNT_KEYS) m.set(k, 0); };
+    const resetAmountMap = m => { for (const k of [...m.keys()]) { if (AMOUNT_KEYS.includes(k)) m.set(k, 0); else m.delete(k); } };
     const makeViewStats = () => ({ counts: makeAmountMap(), amounts: makeAmountMap(), amtByCur: new Map(), amtByPm: new Map(), cntByCur: new Map(), cntByPm: new Map() });
 
     const state = {
         disposers: [], observers: { table: null }, timers: { debounce: null, search: null },
-        isProcessing: false, cachedTBody: null, cachedDataRows: null,
+        isProcessing: false, loadMorePending: false, cachedTBody: null, cachedDataRows: null,
         counts: makeAmountMap(), amounts: makeAmountMap(),
         amountsByCurrency: new Map(), amountsByPayment: new Map(),
         countsByCurrency: new Map(), countsByPayment: new Map(),
@@ -527,7 +541,7 @@
         currentPage: 1, totalPages: 1, showAllMode: false, showAmounts: true, showSecondaryRow: false,
         btnRefs: new Map(), statTotalEl: null, statCountEls: new Map(),
         secondaryStats: new Map(), paymentStats: new Map(), secToggleBtn: null,
-        containerEl: null, searchInputEl: null,
+        containerEl: null, searchInputEl: null, primarySepEl: null,
         prevBtnEl: null, nextBtnEl: null, showAllBtnEl: null, pageInputEl: null, pageTotalEl: null,
         donutRefs: null, barRefs: null, regionCdRefs: null, giftAllowanceRefs: null, giftHistoryRefs: null, discountRefs: null, ingameRefs: null,
         panelCurrency: {}, // 各分析面板（送礼额度/折扣统计/内购分析）当前选择的货币，缺省为主货币
@@ -597,6 +611,7 @@
                     row.dataset.currency = detectCurrency(row);
                     row.dataset.payment = detectPayment(row);
                     row.dataset.amount = parseAmount(row);
+                    rowDate(row);
                     const cat = row.dataset.category;
                     row.dataset.marketCount = MARKET_CATS.has(cat) ? (parseInt($type(row)?.querySelector('div')?.textContent, 10) || 1) : 1;
                     // 从内购行超链接中提取 appid
@@ -618,9 +633,9 @@
     const debouncedProcess = () => { clearTimeout(state.timers.debounce); state.timers.debounce = setTimeout(processAll, DEBOUNCE_MS); };
 
     function accumulateRow(row, vs) {
-        const cat = row.dataset.category; if (!cat) return;
+        const cat = row.dataset.category; if (!cat || !AMOUNT_KEYS.includes(cat)) return;
         const cnt = parseInt(row.dataset.marketCount) || 1;
-        vs.counts.set(cat, vs.counts.get(cat) + cnt);
+        vs.counts.set(cat, (vs.counts.get(cat) || 0) + cnt);
         vs.counts.set('total', calcTotal(cat, cnt, vs.counts.get('total')));
         const amt = parseFloat(row.dataset.amount) || 0, curId = row.dataset.currency;
         if (curId === primaryCurrency.id) {
@@ -634,8 +649,9 @@
     }
 
     function addToMap(map, key, cat, val) {
+        if (!AMOUNT_KEYS.includes(cat)) return;
         const m = map.get(key) || (map.set(key, makeAmountMap()), map.get(key));
-        m.set(cat, m.get(cat) + val); m.set('total', calcTotal(cat, val, m.get('total')));
+        m.set(cat, (m.get(cat) || 0) + val); m.set('total', calcTotal(cat, val, m.get('total') || 0));
     }
 
     function getOrCreateSubRow(cacheMap, key, { rowClass, datasetKey, label, labelClass, labelColor, flagHtml }) {
@@ -701,10 +717,15 @@
             for (const curId of activeCurIds) {
                 const cur = CURRENCY_MAP.get(curId); if (!cur) continue;
                 if (firstCur) {
-                    const sep = document.createElement('div');
-                    sep.className = 'shc-primary-sep';
-                    sep.style.cssText = 'height:2px;background:linear-gradient(to right,transparent,var(--border),transparent);margin:6px 0;border-radius:1px';
-                    if (state.containerEl) { state.containerEl.appendChild(sep); orderedRows.push(sep); }
+                    let sep = state.primarySepEl;
+                    if (!sep) {
+                        sep = document.createElement('div');
+                        sep.className = 'shc-primary-sep';
+                        sep.style.cssText = 'height:2px;background:linear-gradient(to right,transparent,var(--border),transparent);margin:6px 0;border-radius:1px';
+                        state.primarySepEl = sep;
+                    }
+                    if (state.containerEl && sep.parentElement !== state.containerEl) state.containerEl.appendChild(sep);
+                    orderedRows.push(sep);
                     firstCur = false;
                 }
                 const info = getOrCreateSubRow(state.secondaryStats, cur.id, { rowClass: 'sec-stat-row', datasetKey: 'currency', label: cur.label, labelClass: 'sec-currency-label', labelColor: '#8a9ba8', flagHtml: curFlagHtml(cur.id, 16, 12, 0) });
@@ -754,8 +775,10 @@
         btn.click();
     }
 
+    let _loadMoreOrigParent = null, _loadMoreOrigNext = null, _loadMoreOrigStyle = null;
     function styleLoadMoreBtn(btn) {
         if (!btn) return;
+        if (!_loadMoreOrigParent) { _loadMoreOrigParent = btn.parentNode; _loadMoreOrigNext = btn.nextSibling; _loadMoreOrigStyle = btn.style.cssText; }
         btn.className = 'load-more-btn';
         btn.style.cssText = 'width:350px;height:36px;box-sizing:border-box;padding:0;font-size:14px;display:flex;align-items:center;justify-content:center;white-space:nowrap;position:absolute;right:0;z-index:99999';
         btn.addEventListener('click', e => e.stopPropagation());
@@ -768,7 +791,15 @@
         if (!btn || btn.dataset.intercepted) return;
         btn.dataset.intercepted = 'true';
         styleLoadMoreBtn(btn);
-        btn.addEventListener('click', () => { waitForDataStable().then(() => { processAll(); setTimeout(autoClickLoadMore, DEBOUNCE_MS); }); });
+        btn.addEventListener('click', () => {
+            if (state.loadMorePending) return;
+            state.loadMorePending = true;
+            waitForDataStable().then(added => {
+                processAll();
+                state.loadMorePending = false;
+                if (added) setTimeout(autoClickLoadMore, DEBOUNCE_MS);
+            });
+        });
     }
 
     function startLoadMoreObserver() {
@@ -777,15 +808,17 @@
         parent.dataset.loadMoreObs = 'true';
         const obs = new MutationObserver(() => interceptLoadMore());
         obs.observe(parent, { childList: true, subtree: true });
-        state.disposers.push(() => obs.disconnect());
+        state.disposers.push(() => { obs.disconnect(); delete parent.dataset.loadMoreObs; });
     }
 
     function waitForDataStable() {
         return new Promise(resolve => {
-            const tb = getTBody(); if (!tb) { resolve(); return; }
-            let settleTimer = null, safetyTimer = null;
-            const done = () => { clearTimeout(safetyTimer); clearTimeout(settleTimer); obs.disconnect(); const ric = window.requestIdleCallback || (cb => setTimeout(cb, 1)); ric(() => resolve()); };
-            const obs = new MutationObserver(() => {
+            const tb = getTBody(); if (!tb) { resolve(false); return; }
+            let settleTimer = null, safetyTimer = null, added = false;
+            const done = () => { clearTimeout(safetyTimer); clearTimeout(settleTimer); obs.disconnect(); const ric = window.requestIdleCallback || (cb => setTimeout(cb, 1)); ric(() => resolve(added)); };
+            const obs = new MutationObserver(muts => {
+                if (!muts.some(m => Array.from(m.addedNodes).some(n => n.nodeType === 1 && n.nodeName === 'TR'))) return;
+                added = true;
                 clearTimeout(settleTimer);
                 settleTimer = setTimeout(done, SETTLE_MS);
             });
@@ -797,7 +830,10 @@
     function startTableObserver() {
         if (state.observers.table) state.observers.table.disconnect();
         const tb = getTBody(); if (!tb) return;
-        state.observers.table = new MutationObserver(muts => { if (muts.some(m => Array.from(m.addedNodes).some(n => n.nodeType === 1 && n.nodeName === 'TR'))) { invalidateDataRowsCache(); debouncedProcess(); } });
+        state.observers.table = new MutationObserver(muts => {
+            if (state.loadMorePending) return; // 加载更多链路会统一调用一次 processAll，避免重复处理
+            if (muts.some(m => Array.from(m.addedNodes).some(n => n.nodeType === 1 && n.nodeName === 'TR'))) { invalidateDataRowsCache(); debouncedProcess(); }
+        });
         state.observers.table.observe(tb, { childList: true });
         state.disposers.push(() => { state.observers.table?.disconnect(); clearTimeout(state.timers.debounce); });
     }
@@ -820,7 +856,9 @@
             if (!row.dataset.category || row.dataset.category === 'other') continue;
             const rawDate = $dateText(row);
             const date = fmtDate(parseDateStr(rawDate)) || rawDate;
-            const items = ($itemsText(row)).split(/[\n\t]+/).map(s => s.trim()).filter(Boolean);
+            const itemsTd = $items(row);
+            const itemDivs = itemsTd ? [...itemsTd.querySelectorAll('div')].map(d => d.textContent.trim()).filter(Boolean) : [];
+            const items = itemDivs.length ? itemDivs : ($itemsText(row)).split(/[\n\t]+/).map(s => s.trim()).filter(Boolean);
             const total = $total(row)?.textContent.replace(/\s+/g, ' ').trim() || '';
             const walletChange = $walletChange(row)?.textContent.replace(/\s+/g, ' ').trim() || '';
             const payments = getRowPayments(row);
@@ -856,8 +894,12 @@
             if (format === 'csv') {
                 const headers = [t('csvDate'), t('csvItem'), t('csvAction'), t('csvCategory'), t('csvTotal'), t('csvWalletChange'), t('csvPm1'), t('csvPa1'), t('csvPm2'), t('csvPa2'), t('csvPm3'), t('csvPa3')];
                 const esc = s => `"${String(s).replace(/"/g, '""')}"`;
+                // 文本列防 CSV 公式注入（前置单引号），金额列保持原样
+                const escText = s => { const v = String(s); return `"${(/^[=+\-@\t\r]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`; };
+                const TEXT_COLS = new Set([0, 1, 2, 3, 6, 8, 10]);
                 const csv = [headers.join(','), ...data.map(r => [r.date, r.item, r.action, r.category, r.total, r.wallet_change,
-                    r.payment_method_1, r.payment_amount_1, r.payment_method_2, r.payment_amount_2, r.payment_method_3, r.payment_amount_3].map(esc).join(','))].join('\n');
+                    r.payment_method_1, r.payment_amount_1, r.payment_method_2, r.payment_amount_2, r.payment_method_3, r.payment_amount_3]
+                    .map((v, i) => TEXT_COLS.has(i) ? escText(v) : esc(v)).join(','))].join('\n');
                 downloadBlob(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }), `steam-history-${ts}.csv`);
             } else {
                 const clean = data.map(r => ({
@@ -929,6 +971,9 @@
         { key: 'walletRefs', prefix: 'wallet', icon: ICONS.mWallet, titleKey: 'walletTitle', tabKey: 'tabWallet', showFn: showWalletCurve, color: '#eab308' }
     ];
 
+    // 面板异步渲染请求序号：仅最新请求允许渲染，关闭窗口/触发同步渲染时递增以作废旧请求
+    let _panelReqSeq = 0;
+
     // 惰性创建统一分析窗口（窗口标题栏 + 标签栏 + 面板容器，样式与许可分类器统一）
     function ensureAnalysisShell() {
         if (state.analysisShell) return state.analysisShell;
@@ -938,14 +983,14 @@
             `<button class="shc-tab" data-prefix="${nav.prefix}" title="${escapeHtml(t(nav.titleKey))}" style="--c:${nav.color};--cb:${nav.color}26">${nav.icon}<span>${escapeHtml(t(nav.tabKey))}</span></button>`).join('');
         modal.innerHTML = `<div id="shc-analysis-c" class="shc-mc shc-win"><div class="shc-win-header" id="shc-analysis-header"><div class="shc-win-title"><span class="shc-win-ico" id="shc-analysis-hi"></span><span id="shc-analysis-ht"></span></div><div class="shc-win-actions"><button class="shc-win-close" id="shc-analysis-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></div><div class="shc-win-body"><div class="shc-tabs">${tabsHtml}</div><div class="shc-panels" id="shc-analysis-panels"></div></div></div>`;
         document.body.appendChild(modal);
-        const hide = () => modal.classList.remove('visible');
+        const hide = () => { _panelReqSeq++; modal.classList.remove('visible'); };
         modal.addEventListener('click', e => { if (e.target === modal) hide(); });
         modal.querySelector('#shc-analysis-close').addEventListener('click', hide);
         modal.querySelector('.shc-mc').addEventListener('wheel', e => e.stopPropagation(), { passive: true });
         modal.querySelectorAll('.shc-tab').forEach(btn => {
             btn.addEventListener('click', e => { e.stopPropagation(); MODAL_NAV.find(n => n.prefix === btn.dataset.prefix)?.showFn(); });
         });
-        state.disposers.push(() => modal.remove());
+        state.disposers.push(() => { _panelReqSeq++; modal.remove(); state.analysisShell = null; });
         state.analysisShell = {
             modal, hide,
             headerEl: modal.querySelector('#shc-analysis-header'),
@@ -982,8 +1027,8 @@
 
     const hideAllModals = () => {
         hideYbarTip();   // 面板关闭时清掉挂在 body 上的悬浮明细层，避免残留
-        const giftPopup = document.getElementById('shc-gift-all-popup');
-        if (giftPopup) { giftPopup.remove(); return; }
+        const giftPopups = document.querySelectorAll('.shc-gift-all-overlay');
+        if (giftPopups.length) { giftPopups.forEach(p => p._close ? p._close() : p.remove()); return; }
         state.analysisShell?.hide();
     };
 
@@ -995,6 +1040,7 @@
 
     // 通用面板渲染器：注册元信息 → 构建 HTML → 写入面板 → postRender → 显示并激活
     function renderModal(key, prefix, iconSvg, title, buildFn, postRender) {
+        _panelReqSeq++; // 任意一次渲染都会作废仍在等待汇率的旧请求
         const shell = ensureAnalysisShell();
         shell.meta[prefix] = { icon: iconSvg, title };
         let panel = shell.panelsEl.querySelector(`.shc-${prefix}-panel`);
@@ -1071,7 +1117,7 @@
                     <div class="shc-donut-subtitle">${escapeHtml(t('countLabel'))}</div>
                     ${buildDonutSvg(cnt.pdata, String(cnt.total), t('totalLabel'))}
                     <div class="shc-donut-subtitle">${escapeHtml(t('amountLabel'))}（${escapeHtml(cur.symbol)}）</div>
-                    ${buildDonutSvg(amt.pdata, `${cur.symbol}${amt.total.toFixed(0)}`, t('totalLabel'))}
+                    ${buildDonutSvg(amt.pdata, `${cur.symbol}${amt.total.toFixed(2)}`, t('totalLabel'))}
                 </div>`;
             }).join('');
             return `<div class="shc-currency-panel"><div class="shc-donut-currency-grid">${cardsHtml}</div>${modalNote('donut', t('donutNote'))}</div>`;
@@ -1098,6 +1144,7 @@
 
     // ==================== 柱状图（单货币/全币折算收支，标题货币徽章切换） ====================
     async function showBarChart() {
+        const seq = ++_panelReqSeq;
         const cur = panelCurrency('barchart');
         const fx = isFxId(cur.id);
         // 折算视图：先确保汇率可用（优先本地缓存，毫秒级；无缓存才走网络）
@@ -1105,6 +1152,7 @@
         if (fx) {
             try { fxInfo = await ensureUsdRates(); fxAgg = fxAggregate(fxInfo.data.usd || {}, fxTargetId(cur.id)); }
             catch (e) { fxAgg = null; }
+            if (seq !== _panelReqSeq) return; // 等待期间已关闭窗口或切换到其他面板/货币，放弃旧结果
         }
         const EXPEND_IDS = ['store', 'ingame', 'gift', 'market_buy'], INCOME_IDS = ['market_sell', 'convert', 'refund'];
         renderModal('barRefs', 'barchart', ICONS.mBarChart, `${t('barTitle')} ${titleCurChip(cur)}`, () => {
@@ -1119,6 +1167,7 @@
                 ? buildBarSvg(data, title, allMax, sym)
                 : `<div class="shc-donut-subtitle">${escapeHtml(title)}</div><div class="shc-barchart-empty">${escapeHtml(t('noChartData'))}</div>`}</div></div>`;
             let note = t('donutNote');
+            if (fx && fxAgg?.unsupported) note += ` · ⚠ ${t('fxPartialNote')}`;
             if (fx && fxInfo && fxInfo.ageMs > 60000) note += ` · ${fxInfo.stale ? '⚠ ' : ''}${t('fxRateAge').replace('{ago}', fmtAgo(fxInfo.ageMs))}`;
             return `<div class="shc-currency-panel shc-barchart-fill"><div class="shc-barchart-two-cards">
                 ${sideCard(expendData, t('expendLabel'))}
@@ -1162,25 +1211,28 @@
 
     // 月度消费趋势：按自然月汇总支出/收入，双折线；支持全币种折算视图
     async function showMonthlyTrend() {
+        const seq = ++_panelReqSeq;
         const cur = panelCurrency('monthly');
         const fx = isFxId(cur.id);
         let rates = null, ratesErr = false, fxInfo = null;
         if (fx) {
             try { fxInfo = await ensureUsdRates(); rates = fxInfo.data.usd || {}; }
             catch (e) { ratesErr = true; }
+            if (seq !== _panelReqSeq) return; // 等待汇率期间已关闭窗口或切换面板/货币
         }
         const target = fx ? fxTargetId(cur.id) : null;
         const sym = fx ? CURRENCY_MAP.get(target).symbol : cur.symbol;
         const fmtAmt = v => v < 0 ? `-${sym}${Math.abs(v).toFixed(2)}` : `${sym}${v.toFixed(2)}`;
         const monthMap = new Map();
+        let fxMissing = false;
         if (!ratesErr) {
             for (const row of getDataRows()) {
                 const isExp = MONTH_EXPEND.has(row.dataset.category), isInc = MONTH_INCOME.has(row.dataset.category);
                 if (!isExp && !isInc) continue;
                 if (!fx && row.dataset.currency !== cur.id) continue;
                 let amt = parseFloat(row.dataset.amount) || 0;
-                if (fx) { const f = fxRate(rates, row.dataset.currency, target); if (!f) continue; amt *= f; }
-                const d = parseDateStr($dateText(row)); if (!d) continue;
+                if (fx) { const f = fxRate(rates, row.dataset.currency, target); if (!f) { fxMissing = true; continue; } amt *= f; }
+                const d = rowDate(row); if (!d) continue;
                 const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
                 let m = monthMap.get(key); if (!m) { m = { spend: 0, income: 0 }; monthMap.set(key, m); }
                 if (isExp) m.spend += amt; else m.income += amt;
@@ -1211,6 +1263,7 @@
                 { name: t('monthlyIncome'), color: '#22c55e', values: incomes }
             ], months, Math.max(...spends, ...incomes, 1), sym);
             let note = t('monthlyNote');
+            if (fx && fxMissing) note += ` · ⚠ ${t('fxPartialNote')}`;
             if (fx && fxInfo && fxInfo.ageMs > 60000) note += ` · ${fxInfo.stale ? '⚠ ' : ''}${t('fxRateAge').replace('{ago}', fmtAgo(fxInfo.ageMs))}`;
             return `<div class="shc-currency-panel shc-stat-fill">
                 <div class="shc-ingame-summary">
@@ -1239,7 +1292,7 @@
             if (row.dataset.currency !== cur.id) continue;
             const balText = row.querySelector(SEL.walletBalance)?.textContent?.trim();
             if (!balText || balText === '--') continue;
-            const d = parseDateStr($dateText(row)); if (!d) continue;
+            const d = rowDate(row); if (!d) continue;
             pts.push({ t: d.getTime(), label: fmtDate(d), bal: parseNumber(balText, cur.dc) });
         }
         // 页面行序为新→旧，先反转为时间正序再做稳定排序
@@ -1293,34 +1346,37 @@
         if (el) { el.style.opacity = '0'; el.style.display = 'none'; }
     };
     async function showYearly() {
+        const seq = ++_panelReqSeq;
         const cur = panelCurrency('yearly');
         const fx = isFxId(cur.id);
-        // 切换货币时退出下钻状态，回到年度总览
-        if (_yearlyDrillCur !== cur.id) { _yearlyDrillYear = null; _yearlyDrillCur = cur.id; }
         let rates = null, ratesErr = false, fxInfo = null;
         if (fx) {
             try { fxInfo = await ensureUsdRates(); rates = fxInfo.data.usd || {}; }
             catch (e) { ratesErr = true; }
+            if (seq !== _panelReqSeq) return; // 等待汇率期间已关闭窗口或切换面板/货币
         }
+        // 切换货币时退出下钻状态，回到年度总览
+        if (_yearlyDrillCur !== cur.id) { _yearlyDrillYear = null; _yearlyDrillCur = cur.id; }
         const target = fx ? fxTargetId(cur.id) : null;
         const sym = fx ? CURRENCY_MAP.get(target).symbol : cur.symbol;
         const curLabel = fx ? `${sym} ${target}` : `${cur.symbol} ${cur.id}`;
         const fmtAmt = v => v < 0 ? `-${sym}${Math.abs(v).toFixed(2)}` : `${sym}${v.toFixed(2)}`;
         // ---- 单次遍历聚合：年度 yearsMap + 年内月度 monthsByYear ----
         const yearsMap = new Map(), monthsByYear = new Map();
+        let fxMissing = false;
         if (!ratesErr) {
             for (const row of getDataRows()) {
                 const isExp = MONTH_EXPEND.has(row.dataset.category), isInc = MONTH_INCOME.has(row.dataset.category);
                 if (!isExp && !isInc) continue;
                 if (!fx && row.dataset.currency !== cur.id) continue;
                 let amt = parseFloat(row.dataset.amount) || 0;
-                if (fx) { const f = fxRate(rates, row.dataset.currency, target); if (!f) continue; amt *= f; }
-                const d = parseDateStr($dateText(row)); if (!d) continue;
+                if (fx) { const f = fxRate(rates, row.dataset.currency, target); if (!f) { fxMissing = true; continue; } amt *= f; }
+                const d = rowDate(row); if (!d) continue;
                 const yk = String(d.getFullYear());
                 let y = yearsMap.get(yk);
-                if (!y) { y = { spend: 0, income: 0, count: 0, cats: new Map() }; yearsMap.set(yk, y); }
+                if (!y) { y = { spend: 0, income: 0, cats: new Map() }; yearsMap.set(yk, y); }
                 if (isExp) {
-                    y.spend += amt; y.count++;
+                    y.spend += amt;
                     y.cats.set(row.dataset.category, (y.cats.get(row.dataset.category) || 0) + amt);
                 } else {
                     y.income += amt;
@@ -1329,9 +1385,9 @@
                 let ym = monthsByYear.get(yk);
                 if (!ym) { ym = new Map(); monthsByYear.set(yk, ym); }
                 let mo = ym.get(mk);
-                if (!mo) { mo = { spend: 0, income: 0, count: 0, cats: new Map() }; ym.set(mk, mo); }
+                if (!mo) { mo = { spend: 0, income: 0, cats: new Map() }; ym.set(mk, mo); }
                 if (isExp) {
-                    mo.spend += amt; mo.count++;
+                    mo.spend += amt;
                     mo.cats.set(row.dataset.category, (mo.cats.get(row.dataset.category) || 0) + amt);
                 } else {
                     mo.income += amt;
@@ -1352,7 +1408,7 @@
         let monthUnits = null;
         if (_yearlyDrillYear && monthsByYear.has(_yearlyDrillYear)) {
             const ym = monthsByYear.get(_yearlyDrillYear);
-            monthUnits = Array.from({ length: 12 }, (_, i) => unitOf(`${i + 1}${t('monthShort')}`, String(i + 1), ym.get(i + 1) || { spend: 0, income: 0, count: 0, cats: new Map() }));
+            monthUnits = Array.from({ length: 12 }, (_, i) => unitOf(`${i + 1}${t('monthShort')}`, String(i + 1), ym.get(i + 1) || { spend: 0, income: 0, cats: new Map() }));
         }
         // 下钻时窗口左上角标题切换为「年份 · 月度分布」
         const drill = monthUnits !== null;
@@ -1362,17 +1418,19 @@
         renderModal('yearlyRefs', 'yearly', ICONS.mCalendar, `${modalTitle}${legendHtml} ${titleCurChip(cur)}`, () => {
             if (ratesErr) return errorHtml(t('giftAllRateError'));
             if (!yearList.length) return noDataPanel();
-            // ---- 顶部汇总：累计消费 / 年均消费 / 消费最高年度 / 覆盖年数 ----
+            // ---- 顶部汇总：累计消费 / 年均消费 / 消费最高年度 / 覆盖年数（仅统计有消费的年份） ----
+            const spendYears = yearList.filter(([, y]) => y.spend > 0);
             let totalSpend = 0, peakYear = null, peakAmt = -1;
-            for (const [year, y] of yearList) {
+            for (const [year, y] of spendYears) {
                 totalSpend += y.spend;
                 if (y.spend > peakAmt) { peakAmt = y.spend; peakYear = year; }
             }
+            const yearCount = spendYears.length;
             const summary = `<div class="shc-ingame-summary">
                 ${statCard('blue', ICONS.mShoppingBag, t('yearlyTotal'), fmtAmt(totalSpend))}
-                ${statCard('purple', ICONS.mTrend, t('yearlyAvg'), fmtAmt(totalSpend / yearList.length))}
-                ${statCard('orange', ICONS.mCalendar, t('yearlyPeak'), peakAmt > 0 ? `${peakYear} · ${fmtAmt(peakAmt)}` : '—')}
-                ${statCard('cyan', ICONS.mCheck, t('yearlyYears'), String(yearList.length))}
+                ${statCard('purple', ICONS.mTrend, t('yearlyAvg'), fmtAmt(yearCount ? totalSpend / yearCount : 0))}
+                ${statCard('orange', ICONS.mCalendar, t('yearlyPeak'), peakYear ? `${peakYear} · ${fmtAmt(peakAmt)}` : '—')}
+                ${statCard('cyan', ICONS.mCheck, t('yearlyYears'), String(yearCount))}
             </div>`;
             const chartHtml = drill ? buildYearBars(monthUnits, sym, false) : buildYearBars(yearUnits, sym, true);
             return `<div class="shc-currency-panel shc-stat-fill">
@@ -1381,7 +1439,7 @@
                     ${drill ? `<div class="shc-ybar-head"><button id="shc-ybar-back" class="shc-ybar-back show">← ${escapeHtml(t('yearlyBack'))}</button></div>` : ''}
                     <div class="shc-ybar-chart">${chartHtml}</div>
                 </div>
-                ${modalNote('yearly', yearlyNoteText(fx, fxInfo, curLabel))}
+                ${modalNote('yearly', yearlyNoteText(fx, fxInfo, curLabel) + (fx && fxMissing ? ` · ⚠ ${t('fxPartialNote')}` : ''))}
             </div>`;
         }, bodyEl => {
             // 柱状图悬浮明细：body 级跟随鼠标的富提示层（样式取自好友管理器家庭组柱状图），替代原生 title
@@ -1556,7 +1614,7 @@
                     const changeDateKey = fmtDate(cdRecords[i - 1].date);
                     const from = cdRecords[i].currency, to = cdRecords[i - 1].currency;
                     if (conversionDateSet.has(changeDateKey)) continue;
-                    if (allChanges.some(c => c.from === from && c.to === to)) continue;
+                    if (allChanges.some(c => c.from === from && c.to === to && fmtDate(c.date) === changeDateKey)) continue;
                     allChanges.push({ date: cdRecords[i - 1].date, dateText: cdRecords[i - 1].dateText, from, to, row: cdRecords[i - 1].row });
                 }
             }
@@ -1570,7 +1628,7 @@
         const curLabel = id => {
             const c = CURRENCY_MAP.get(id) || CUR_BY_SYMBOL.get(id);
             const flagSvg = c ? curFlagHtml(c.id, 24, 18, 4) : '';
-            const text = c ? `${c.symbol} ${c.label}` : id;
+            const text = c ? `${c.symbol} ${c.label}` : (id ?? '—');
             return `<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap">${flagSvg}<span>${escapeHtml(text)}</span></span>`;
         };
         let lastGroups = [];
@@ -1596,7 +1654,7 @@
                     fromCell = curLabel(g.items[0].from);
                     toCell = curLabel(g.items[0].to);
                     const nextGroup = lastGroups[gi + 1];
-                    arrowCell = nextGroup ? `${Math.round((g.items[0].date - nextGroup.items[0].date) / MS_PER_DAY)}天` : '→';
+                    arrowCell = nextGroup ? `${dayDiff(g.items[0].date, nextGroup.items[0].date)}${t('cdDaysUnit')}` : '→';
                 }
                 return `<tr data-cd-group="${gi}"><td class="shc-col-date">${dateCell}</td><td class="shc-col-currency">${fromCell}</td><td class="shc-col-arrow">${arrowCell}</td><td class="shc-col-currency">${toCell}</td></tr>`;
             }).join('');
@@ -1627,7 +1685,7 @@
                 h += `</div></div><div class="shc-regioncd-history-wrap">${renderHistory(result.allChanges)}</div></div>`; return h;
             }
             const today = startOfDay(new Date()), changeDate = result.changeDate, cdEnd = new Date(changeDate); cdEnd.setDate(cdEnd.getDate() + CD_DAYS);
-            const remain = Math.ceil((cdEnd - today) / MS_PER_DAY), free = remain <= 0, elapsed = Math.max(0, Math.ceil((today - changeDate) / MS_PER_DAY));
+            const remain = dayDiff(cdEnd, today), free = remain <= 0, elapsed = Math.max(0, dayDiff(today, changeDate));
             const progress = free ? 100 : Math.min(100, Math.max(0, (elapsed / CD_DAYS) * 100));
             const pctStr = progress.toFixed(1);
 
@@ -1645,7 +1703,7 @@
                 const accentColor = '#f59e0b';
                 h += `<div class="shc-regioncd-ring"><div class="shc-regioncd-ring-info"><div class="shc-regioncd-ring-prefix">${escapeHtml(t('cdRemainPrefix'))}</div><div class="shc-regioncd-ring-number"><span class="shc-regioncd-ring-days">${remain}</span><span class="shc-regioncd-ring-unit">${escapeHtml(t('cdDaysUnit'))}</span></div><div class="shc-regioncd-ring-sub">${escapeHtml(t('cdElapsedNote').replace('{elapsed}', elapsed))}</div></div><div class="shc-regioncd-ring-chart">${cdRingSvg(52, progress, accentColor, pctStr + '%')}</div></div>`;
                 h += `<div class="shc-regioncd-bar-track"><div class="shc-regioncd-bar-fill locked" style="width:${pctStr}%"></div></div>`;
-                h += `<div class="shc-regioncd-bar-labels"><span>开始: ${escapeHtml(fmtDate(changeDate))}</span><span>到期: ${escapeHtml(fmtDate(cdEnd))}</span></div>`;
+                h += `<div class="shc-regioncd-bar-labels"><span>${escapeHtml(t('cdBarStart'))}: ${escapeHtml(fmtDate(changeDate))}</span><span>${escapeHtml(t('cdBarEnd'))}: ${escapeHtml(fmtDate(cdEnd))}</span></div>`;
             }
             h += `</div></div><div class="shc-regioncd-history-wrap">${renderHistory(result.allChanges)}</div></div>`; return h;
         }
@@ -1666,8 +1724,11 @@
                 if (tr) tr.addEventListener('click', () => {
                     const targetRow = cdGroups[gi].items[0].row; if (!targetRow?.scrollIntoView) return;
                     hideAllModals();
-                    if (!state.showAllMode) { state.showAllMode = true; state.currentPage = 1; }
-                    state.subFilter = null; state.currentFilter = 'all'; state.searchQuery = ''; applyView();
+                    if (state.searchInputEl) state.searchInputEl.value = '';
+                    state.searchQuery = '';
+                    state.btnRefs.forEach(b => b.classList.toggle('active', b.dataset.filter === 'all'));
+                    applyFilter('all');
+                    if (!state.showAllMode) { state.showAllMode = true; state.currentPage = 1; applyView(); }
                     requestAnimationFrame(() => requestAnimationFrame(() => {
                         targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
                         targetRow.style.transition = 'background .3s'; targetRow.style.background = 'rgba(102,192,244,.25)';
@@ -1690,14 +1751,20 @@
         return `<path d="M${x1o},${y1o} A${R},${R} 0 ${large} 1 ${x2o},${y2o} L${x1i},${y1i} A${r},${r} 0 ${large} 0 ${x2i},${y2i} Z" fill="${color}"/>`;
     };
     const buildGiftDonutPaths = (remainPct, giftPct, refundPct) => {
-        let paths = '', offset = 0;
-        const rW = parseFloat(remainPct), gW = parseFloat(giftPct);
-        if (rW >= 99.99) { paths += giftDonutSeg(0, 50, '#22c55e') + giftDonutSeg(50, 100, '#22c55e'); }
-        else {
-            if (rW > 0) { paths += giftDonutSeg(offset, offset + Math.min(rW, 100), '#22c55e'); offset += rW; }
-            if (gW > 0) { paths += giftDonutSeg(offset, offset + Math.min(gW, 100 - offset), '#8b5cf6'); offset += gW; }
-            if (parseFloat(refundPct) > 0 && offset < 100) { paths += giftDonutSeg(offset, Math.min(offset + parseFloat(refundPct), 100), '#ef4444'); }
-        }
+        let paths = '';
+        const seg = (start, end, color) => {
+            const s = Math.max(0, Math.min(100, start)), e = Math.max(0, Math.min(100, end));
+            const span = e - s;
+            if (span <= 0) return;
+            // 整圆单段会因起止点重合导致 SVG 弧退化空白，拆成两段半圆
+            if (span >= 99.99) { paths += giftDonutSeg(s, s + span / 2, color) + giftDonutSeg(s + span / 2, e, color); }
+            else paths += giftDonutSeg(s, e, color);
+        };
+        const rW = parseFloat(remainPct) || 0, gW = parseFloat(giftPct) || 0, fW = parseFloat(refundPct) || 0;
+        let offset = 0;
+        if (rW > 0) { const e = Math.min(offset + rW, 100); seg(offset, e, '#22c55e'); offset = e; }
+        if (gW > 0 && offset < 100) { const e = Math.min(offset + gW, 100); seg(offset, e, '#8b5cf6'); offset = e; }
+        if (fW > 0 && offset < 100) { const e = Math.min(offset + fW, 100); seg(offset, e, '#ef4444'); offset = e; }
         return paths;
     };
 
@@ -1713,8 +1780,8 @@
             `<div class="shc-gift-legend-row"><i class="shc-gift-legend-dot"${dotId ? ` id="${dotId}"` : ''} style="background:${color}"></i><span class="shc-gift-legend-label"${labelId ? ` id="${labelId}"` : ''}>${escapeHtml(label)}</span><span class="shc-gift-legend-value"${valueId ? ` id="${valueId}"` : ''}>${escapeHtml(value)} (${escapeHtml(pct)}%)</span></div>`;
         const storeAmt = amtMap.get('store') || 0, refundAmt = amtMap.get('refund') || 0, giftAmt = amtMap.get('gift') || 0, remaining = storeAmt - refundAmt - giftAmt;
         const allowAmt = storeAmt - refundAmt;
-        const total = storeAmt || 1;
-        const pct = v => (v / total * 100).toFixed(1);
+        const total = storeAmt > 0 ? storeAmt : 0;
+        const pct = v => total > 0 ? (v / total * 100).toFixed(1) : '0.0';
         const remainPct = pct(remaining);
         const giftPct = pct(giftAmt);
         const refundPct = pct(refundAmt);
@@ -1779,8 +1846,8 @@
             };
             // 提取公共更新逻辑
             const updateGiftDisplay = (gAmt, rAmt) => {
-                const rPct = (rAmt / total * 100).toFixed(1);
-                const gPct = (gAmt / total * 100).toFixed(1);
+                const rPct = total > 0 ? (rAmt / total * 100).toFixed(1) : '0.0';
+                const gPct = total > 0 ? (gAmt / total * 100).toFixed(1) : '0.0';
                 sliderVal.textContent = fmtAmt(gAmt);
                 donutRemaining.textContent = fmtAmt(rAmt);
                 donutPct.textContent = rPct + '%';
@@ -1810,7 +1877,7 @@
             updateGradient(initPct);
             if (hasNegZone) {
                 slider.value = thresholdAmt;
-                updateGiftDisplay(thresholdAmt, 0);
+                updateGiftDisplay(thresholdAmt, allowAmt - thresholdAmt);
             }
             updateColors(isNeg);
             slider.addEventListener('input', () => {
@@ -2023,6 +2090,7 @@
         // 绑定关闭事件（不关闭送礼额度窗口）
         const escHandler = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
         const close = () => { popup.remove(); document.removeEventListener('keydown', escHandler, true); };
+        popup._close = close;
         popup.querySelector('#shc-gift-all-close').addEventListener('click', close);
         popup.addEventListener('click', e => { if (e.target === popup) close(); });
         popup.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
@@ -2044,7 +2112,8 @@
     function loadFxCache(maxAge = FX_TTL_MS) {
         try {
             const c = JSON.parse(localStorage.getItem(FX_CACHE_KEY) || 'null');
-            if (c && c.ts && c.data && c.data.usd && Date.now() - c.ts <= maxAge) return c;
+            const usd = c && c.data && c.data.usd;
+            if (c && c.ts && usd && typeof usd === 'object' && Object.keys(usd).length && Date.now() - c.ts <= maxAge) return c;
         } catch (e) { /* ignore */ }
         return null;
     }
@@ -2064,7 +2133,14 @@
                 method: 'GET',
                 url,
                 timeout: 10000,
-                onload: r => { try { resolve(JSON.parse(r.responseText)); } catch (e) { reject(e); } },
+                onload: r => {
+                    if (!(r.status >= 200 && r.status < 300)) { reject(new Error('HTTP ' + r.status)); return; }
+                    try {
+                        const d = JSON.parse(r.responseText);
+                        if (!d || typeof d !== 'object' || !d.usd || typeof d.usd !== 'object' || !Object.keys(d.usd).length) { reject(new Error('Invalid rates payload')); return; }
+                        resolve(d);
+                    } catch (e) { reject(e); }
+                },
                 onerror: () => reject(new Error('Network error')),
                 ontimeout: () => reject(new Error('Timeout'))
             });
@@ -2073,19 +2149,24 @@
         for (const url of RATE_URLS) { try { return await fetchJson(url); } catch (err) { lastErr = err; } }
         throw lastErr || new Error('Network error');
     }
-    // 汇率获取入口：新鲜缓存（毫秒级）→ 网络刷新 → 过期缓存兜底
+    // 汇率获取入口：新鲜缓存（毫秒级）→ 网络刷新（in-flight 去重）→ 过期缓存兜底
+    let _usdRatesPromise = null;
     async function ensureUsdRates() {
         const fresh = loadFxCache();
         if (fresh) return { data: fresh.data, ageMs: Date.now() - fresh.ts, stale: false };
-        try {
-            const data = await fetchUsdRates();
-            saveFxCache(data);
-            return { data, ageMs: 0, stale: false };
-        } catch (e) {
-            const stale = loadFxCache(Infinity);
-            if (stale) return { data: stale.data, ageMs: Date.now() - stale.ts, stale: true };
-            throw e;
-        }
+        if (_usdRatesPromise) return _usdRatesPromise;
+        _usdRatesPromise = (async () => {
+            try {
+                const data = await fetchUsdRates();
+                saveFxCache(data);
+                return { data, ageMs: 0, stale: false };
+            } catch (e) {
+                const stale = loadFxCache(Infinity);
+                if (stale) return { data: stale.data, ageMs: Date.now() - stale.ts, stale: true };
+                throw e;
+            } finally { _usdRatesPromise = null; }
+        })();
+        return _usdRatesPromise;
     }
 
     async function fetchRatesAndFillSummary(rows, popup, sumCur) {
@@ -2094,6 +2175,7 @@
         try {
             // GM_xmlhttpRequest 绕过 Steam 页面 CSP；3 级源回退 / 24h 缓存 / 过期兜底见 ensureUsdRates
             const { data, ageMs, stale } = await ensureUsdRates();
+            if (!popup.isConnected) return; // 弹窗已关闭，放弃渲染
             const rates = data.usd || {};
             // 汇总货币的 USD 汇率（跟随送礼额度面板标题处选择的货币）
             const apiSum = CUR_API_MAP[sumCur.id] || sumCur.id.toLowerCase();
@@ -2166,7 +2248,7 @@
             // 收集 appid
             if (!gameAppidMap.has(gameName) && row.dataset.appid) gameAppidMap.set(gameName, row.dataset.appid);
             let quantity = 1, itemName = rawItemName;
-            const qtyMatch = rawItemName.match(/^(\d+)(?:\s*[×xX]\s*|\s+)/);
+            const qtyMatch = rawItemName.match(/^(\d+)\s*[×xX]\s+/);
             if (qtyMatch) { const n = parseInt(qtyMatch[1]) || 1; if (n <= 100) { quantity = n; itemName = rawItemName.slice(qtyMatch[0].length); } }
             const amt = parseFloat(row.dataset.amount) || 0;
             if (!gameMap.has(gameName)) gameMap.set(gameName, new Map());
@@ -2221,7 +2303,7 @@
                     <div class="ingame-game-header" data-game="${escapeHtml(g.game)}">
                         <div class="ingame-game-toggle">▸</div>
                         <div class="ingame-rank ${gRankCls}">${gRank}</div>
-                        ${g.appid ? `<img class="ingame-game-icon" src="https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg" alt="" onerror="this.style.display='none'">` : `<div class="ingame-game-icon ingame-game-icon-placeholder">${ICONS.game}</div>`}
+                        ${g.appid ? `<img class="ingame-game-icon" src="https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg" alt="">` : `<div class="ingame-game-icon ingame-game-icon-placeholder">${ICONS.game}</div>`}
                         <div class="ingame-game-name" title="${escapeHtml(g.game)}">${escapeHtml(g.game)}</div>
                         <div class="ingame-game-count">${g.totalCount}</div>
                         <div class="ingame-game-spent ${gRank <= 3 ? 'ingame-spent-rank-' + gRank : ''}">${fmtAmt(g.totalSpent)}</div>
@@ -2248,6 +2330,9 @@
 
             return `${summaryHtml}${headerHtml}<div class="ingame-list-container">${gameListHtml}${emptyPlaceholder}</div><div class="shc-ingame-footer shc-mn">${ICONS.info}<span class="shc-ingame-footer-text shc-mnt">${escapeHtml(t('ingameNote'))}</span></div>`;
         }, chartEl => {
+            chartEl.querySelectorAll('img.ingame-game-icon').forEach(img => {
+                img.addEventListener('error', () => { img.style.display = 'none'; });
+            });
             chartEl.querySelectorAll('.ingame-game-header').forEach(header => {
                 header.addEventListener('click', () => {
                     const container = header.nextElementSibling;
@@ -2266,9 +2351,12 @@
                 }, { passive: false });
                 const listHeaderEl = listContainer.querySelector('.ingame-list-header');
                 if (listHeaderEl) {
-                    const headerHeight = listHeaderEl.offsetHeight;
-                    listContainer.querySelectorAll('.ingame-game-header').forEach(h => {
-                        h.style.top = headerHeight + 'px';
+                    // 面板在 activatePanel 后才可见，延后到下一帧再读取表头高度，避免隐藏时 offsetHeight 为 0
+                    requestAnimationFrame(() => {
+                        const headerHeight = listHeaderEl.offsetHeight;
+                        listContainer.querySelectorAll('.ingame-game-header').forEach(h => {
+                            h.style.top = headerHeight + 'px';
+                        });
                     });
                 }
             }
@@ -2413,20 +2501,32 @@
     }
 
     // ==================== 货币下拉（向下弹出，主货币切换与面板切换共用） ====================
+    let _closeCurrencyDropdown = null;
     function buildCurrencyDropdown(anchorEl, curList, activeId, onPick) {
+        if (_closeCurrencyDropdown) _closeCurrencyDropdown();
         document.querySelectorAll('.shc-currency-dropdown').forEach(el => el.remove());
         const dd = document.createElement('div');
         dd.className = 'shc-currency-dropdown';
         dd.style.cssText = `position:fixed;z-index:2147483646;background:#1e293b;border:1px solid #334155;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.5);padding:6px;min-width:200px;max-height:300px;overflow-y:auto`;
+        let closed = false, close = null, onScroll = null;
+        // 统一清理：移除下拉节点与全部全局监听，选中/外部点击/滚动缩放/重建/销毁均走这里
+        const cleanup = () => {
+            if (closed) return;
+            closed = true;
+            if (close) document.removeEventListener('click', close);
+            if (onScroll) { window.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', onScroll); }
+            if (_closeCurrencyDropdown === cleanup) _closeCurrencyDropdown = null;
+            dd.remove();
+        };
         if (!curList.length) {
-            dd.innerHTML = `<div style="padding:10px;color:#64748b;font-size:12px;text-align:center">${t('noData') || '暂无数据'}</div>`;
+            dd.innerHTML = `<div style="padding:10px;color:#64748b;font-size:12px;text-align:center">${t('noData')}</div>`;
         } else {
             for (const cur of curList) {
                 const item = document.createElement('div');
                 const isActive = cur.id === activeId;
                 item.className = isActive ? 'shc-currency-item active' : 'shc-currency-item';
                 item.innerHTML = `${curOrFxIconHtml(cur.id, 20, 15, 0)}<span style="font-weight:600;min-width:40px">${escapeHtml(cur.symbol)}</span><span>${escapeHtml(isFxId(cur.id) ? cur.target : cur.id)}</span><span style="color:#64748b;font-size:11px">${escapeHtml(cur.label)}</span>${isActive ? '<span style="margin-left:auto;font-size:11px;color:#f59e0b">✓</span>' : ''}`;
-                item.addEventListener('click', e => { e.stopPropagation(); dd.remove(); if (cur.id !== activeId) onPick(cur.id); });
+                item.addEventListener('click', e => { e.stopPropagation(); cleanup(); if (cur.id !== activeId) onPick(cur.id); });
                 dd.appendChild(item);
             }
         }
@@ -2448,9 +2548,15 @@
         if (left < 8) left = 8;
         dd.style.left = `${left}px`;
         dd.style.top = `${top}px`;
-        const close = e => { if (!dd.contains(e.target) && e.target !== anchorEl) { dd.remove(); document.removeEventListener('click', close); window.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', onScroll); } };
-        const onScroll = () => { dd.remove(); document.removeEventListener('click', close); window.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', onScroll); };
-        setTimeout(() => { document.addEventListener('click', close); window.addEventListener('scroll', onScroll, true); window.addEventListener('resize', onScroll); }, 0);
+        close = e => { if (!dd.contains(e.target) && e.target !== anchorEl) cleanup(); };
+        onScroll = () => cleanup();
+        _closeCurrencyDropdown = cleanup;
+        setTimeout(() => {
+            if (closed) return; // 延迟注册期间已清理，避免产生孤儿监听
+            document.addEventListener('click', close);
+            window.addEventListener('scroll', onScroll, true);
+            window.addEventListener('resize', onScroll);
+        }, 0);
     }
 
     // 主界面：切换全局主货币
@@ -2561,19 +2667,22 @@
         return rCur && rTgt ? rTgt / rCur : 0;
     }
     // 全币种折算聚合（收支柱状图用）：跨货币金额折算汇总；笔数直接相加
+    const FX_AMOUNT_KEYS = AMOUNT_KEYS.filter(k => k !== 'total');
+    const hasAnyFxAmount = m => !!m && FX_AMOUNT_KEYS.some(k => (m.get(k) || 0) !== 0);
     function fxAggregate(rates, targetId) {
         const amounts = makeAmountMap(), counts = makeAmountMap();
         let unsupported = false;
-        const addAmounts = (from, f) => { for (const k of AMOUNT_KEYS) { if (k === 'total') continue; amounts.set(k, amounts.get(k) + (from.get(k) || 0) * f); } };
+        const addAmounts = (from, f) => { for (const k of FX_AMOUNT_KEYS) amounts.set(k, amounts.get(k) + (from.get(k) || 0) * f); };
         const fPri = fxRate(rates, primaryCurrency.id, targetId);
         if (fPri) addAmounts(state.amounts, fPri);
-        else if (state.amounts.get('total')) unsupported = true;
+        else if (hasAnyFxAmount(state.amounts)) unsupported = true;
         for (const [curId, m] of state.amountsByCurrency) {
+            if (!hasAnyFxAmount(m)) continue; // 无金额的分类不参与未折算判定
             const f = fxRate(rates, curId, targetId);
             if (!f) { unsupported = true; continue; }
             addAmounts(m, f);
         }
-        const addCounts = m => { for (const k of AMOUNT_KEYS) { if (k === 'total') continue; counts.set(k, counts.get(k) + (m.get(k) || 0)); } };
+        const addCounts = m => { for (const k of FX_AMOUNT_KEYS) counts.set(k, counts.get(k) + (m.get(k) || 0)); };
         addCounts(state.counts);
         for (const m of state.countsByCurrency.values()) addCounts(m);
         return { amounts, counts, unsupported };
@@ -2589,7 +2698,7 @@
         const F = '#steam-wallet-history-filter';
         const hover = CATEGORIES.map(c => `table.wallet_history_table tbody tr[data-category="${c.id}"]{background-color:${rgba(c.color, .12)}}` + `table.wallet_history_table tbody tr[data-category="${c.id}"]:hover{background-color:${rgba(c.color, .22)}}`).join('');
         const filter = CATEGORIES.map(c => `tbody.filter-${c.id} tr[data-category]:not([data-category="${c.id}"]){display:none!important}`).join('');
-        return `:root{--panel:#2a475e;--border:#4a6a7a;--text:#c7d5e0;--muted:#8a9ba8;--accent:#66c0f4;--bg-dark:#1b2838;--card-bg:#1e293b;--card-border:#334155;--card-radius:12px;--icon-blue:rgba(59,130,246,.15);--icon-purple:rgba(139,92,246,.15);--icon-green:rgba(34,197,94,.15);--icon-orange:rgba(245,158,11,.15);--icon-cyan:rgba(6,182,212,.15);--icon-red:rgba(239,68,68,.15);--stroke-blue:#3b82f6;--stroke-purple:#8b5cf6;--stroke-green:#22c55e;--stroke-orange:#f59e0b;--stroke-cyan:#06b6d4;--stroke-red:#ef4444;--stroke-pink:#ec4899}
+        return `#steam-wallet-history-filter,.shc-modal,.shc-toast,.shc-gift-all-overlay,h2.pageheader,table.wallet_history_table{--panel:#2a475e;--border:#4a6a7a;--text:#c7d5e0;--muted:#8a9ba8;--accent:#66c0f4;--bg-dark:#1b2838;--card-bg:#1e293b;--card-border:#334155;--card-radius:12px;--icon-blue:rgba(59,130,246,.15);--icon-purple:rgba(139,92,246,.15);--icon-green:rgba(34,197,94,.15);--icon-orange:rgba(245,158,11,.15);--icon-cyan:rgba(6,182,212,.15);--icon-red:rgba(239,68,68,.15);--stroke-blue:#3b82f6;--stroke-purple:#8b5cf6;--stroke-green:#22c55e;--stroke-orange:#f59e0b;--stroke-cyan:#06b6d4;--stroke-red:#ef4444;--stroke-pink:#ec4899}
 ${F}{margin:0 0 3px;padding:14px 18px;background:linear-gradient(to right,rgba(15,23,42,.92),rgba(30,41,59,.86));backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.08);border-radius:8px;display:flex;flex-direction:column;gap:12px;box-shadow:0 4px 6px rgba(0,0,0,.3);position:sticky;top:0;z-index:200}
 ${F} .filter-row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 ${F} .flex-group{display:flex;align-items:center;flex-wrap:wrap}
@@ -2810,7 +2919,6 @@ ${iconColorCSS('.shc-ingame-summary-icon', ['blue','purple','cyan','red','green'
 .ingame-rank-other{background:rgba(100,116,139,.1);color:#64748b}
 .shc-ingame-chart{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .shc-ingame-header{flex-shrink:0}
-.shc-ingame-summary{flex-shrink:0}
 .ingame-list-header{flex-shrink:0}
 .shc-ingame-footer{flex-shrink:0}
 /* 内购分析面板：底部提示在滚动条外 */
@@ -3071,7 +3179,7 @@ ${iconColorCSS('.shc-regioncd-row-icon', ['blue','cyan','purple','orange'])}
 .page-input:focus{border-color:var(--accent)}
 .shc-currency-flag svg{width:100%;height:100%;display:block;border-radius:2px}
 .page-total{color:var(--text);min-width:30px;display:inline-block;text-align:center}
-.shc-toast{position:fixed;bottom:20px;right:20px;padding:12px 20px;border-radius:8px;font-size:14px;font-weight:500;z-index:${DROPDOWN_Z_INDEX};opacity:0;transform:translateY(10px);transition:all .3s ease;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.shc-toast{position:fixed;bottom:20px;right:20px;padding:12px 20px;border-radius:8px;font-size:14px;font-weight:500;z-index:${MODAL_Z_INDEX + 100};opacity:0;transform:translateY(10px);transition:all .3s ease;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.4)}
 .shc-toast--visible{opacity:1;transform:translateY(0)}
 .shc-toast--info{background:var(--panel);color:var(--text);border:1px solid var(--border)}
 .shc-toast--success{background:rgba(16,185,129,.9);color:#fff}
@@ -3089,7 +3197,7 @@ ${iconColorCSS('.shc-regioncd-row-icon', ['blue','cyan','purple','orange'])}
             hint.style.position = 'relative';
             const curSpan = document.createElement('span');
             curSpan.className = 'shc-primary-currency-hint';
-            curSpan.title = t('switchCurrencyHint') || '点击切换主货币';
+            curSpan.title = t('switchCurrencyHint');
             curSpan.innerHTML = primaryCurHintHtml();
             curSpan.addEventListener('click', e => { e.stopPropagation(); showCurrencyDropdown(curSpan); });
             hint.appendChild(curSpan);
@@ -3130,14 +3238,12 @@ ${iconColorCSS('.shc-regioncd-row-icon', ['blue','cyan','purple','orange'])}
         state.secCollapseHandler = collapseSecondary;
         statRow.addEventListener('click', () => { state.showAmounts = !state.showAmounts; state.subFilter = null; applyView(); });
 
-        const loadMoreBtn = document.querySelector(SEL.loadMoreBtn);
-        if (loadMoreBtn) { styleLoadMoreBtn(loadMoreBtn); }
         const loadingEl = document.querySelector('#wallet_history_loading'); if (loadingEl) statRow.appendChild(loadingEl);
 
         const actionGrp = document.createElement('div'); actionGrp.className = 'action-group';
         actionGrp.appendChild(createIconButton(ICONS.barChart, t('analysisBtn'), openAnalysis, { showText: true }));
         const exportDropdown = document.createElement('div'); exportDropdown.className = 'shc-export-dropdown';
-        const exportBtn = createIconButton(ICONS.download, t('exportFormat').replace('{format}', ''), () => {});
+        const exportBtn = createIconButton(ICONS.download, t('exportBtn'), () => {});
         exportBtn.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); exportDropdown.classList.toggle('open'); });
         const exportMenu = document.createElement('div'); exportMenu.className = 'export-menu';
         [['CSV', 'csv'], ['JSON', 'json']].forEach(([label, fmt]) => {
@@ -3147,7 +3253,8 @@ ${iconColorCSS('.shc-regioncd-row-icon', ['blue','cyan','purple','orange'])}
         });
         exportDropdown.appendChild(exportBtn); exportDropdown.appendChild(exportMenu);
         actionGrp.appendChild(exportDropdown);
-        document.addEventListener('click', () => exportDropdown.classList.remove('open'));
+        const closeExport = () => exportDropdown.classList.remove('open');
+        document.addEventListener('click', closeExport);
         statRow.appendChild(actionGrp); container.appendChild(statRow);
 
         container.addEventListener('click', e => {
@@ -3161,11 +3268,40 @@ ${iconColorCSS('.shc-regioncd-row-icon', ['blue','cyan','purple','orange'])}
         });
 
         table.parentNode.insertBefore(container, table);
-        const updateFilterH = () => requestAnimationFrame(() => document.documentElement.style.setProperty('--filter-h', container.offsetHeight + 'px'));
+        let filterRaf = 0, headerRaf = 0;
+        const updateFilterH = () => { cancelAnimationFrame(filterRaf); filterRaf = requestAnimationFrame(() => document.documentElement.style.setProperty('--filter-h', container.offsetHeight + 'px')); };
         updateFilterH(); const resizeObs = new ResizeObserver(updateFilterH); resizeObs.observe(container);
-        const headerRow1 = table.querySelector('thead tr'); if (headerRow1) requestAnimationFrame(() => document.documentElement.style.setProperty('--header-r1-h', headerRow1.offsetHeight + 'px'));
+        const headerRow1 = table.querySelector('thead tr');
+        let headerResizeObs = null;
+        if (headerRow1) {
+            const updateHeaderH = () => { cancelAnimationFrame(headerRaf); headerRaf = requestAnimationFrame(() => document.documentElement.style.setProperty('--header-r1-h', headerRow1.offsetHeight + 'px')); };
+            updateHeaderH();
+            headerResizeObs = new ResizeObserver(updateHeaderH); headerResizeObs.observe(headerRow1);
+        }
         document.addEventListener('click', state.secCollapseHandler);
-        state.disposers.push(() => { container.remove(); resizeObs.disconnect(); document.documentElement.style.removeProperty('--filter-h'); document.documentElement.style.removeProperty('--header-r1-h'); state.searchInputEl?.remove(); document.removeEventListener('click', state.secCollapseHandler); });
+        state.disposers.push(() => {
+            cancelAnimationFrame(filterRaf); cancelAnimationFrame(headerRaf);
+            container.remove(); resizeObs.disconnect(); headerResizeObs?.disconnect();
+            document.documentElement.style.removeProperty('--filter-h'); document.documentElement.style.removeProperty('--header-r1-h');
+            state.searchInputEl?.remove();
+            document.removeEventListener('click', state.secCollapseHandler);
+            document.removeEventListener('click', closeExport);
+            if (_closeCurrencyDropdown) _closeCurrencyDropdown();
+            const lm = document.querySelector(SEL.loadMoreBtn);
+            if (lm && _loadMoreOrigParent) {
+                delete lm.dataset.intercepted;
+                lm.classList.remove('load-more-btn');
+                lm.style.cssText = _loadMoreOrigStyle || '';
+                _loadMoreOrigParent.insertBefore(lm, _loadMoreOrigNext);
+            }
+            _loadMoreOrigParent = null; _loadMoreOrigNext = null; _loadMoreOrigStyle = null;
+            state.containerEl = null; state.searchInputEl = null; state.btnRefs.clear();
+            state.statTotalEl = null; state.statCountEls.clear();
+            state.secondaryStats.clear(); state.paymentStats.clear();
+            state.primarySepEl = null; state.secToggleBtn = null; state.secCollapseHandler = null;
+            state.prevBtnEl = state.nextBtnEl = state.showAllBtnEl = state.pageInputEl = state.pageTotalEl = null;
+            state.loadMorePending = false; state.cachedTBody = null; state.cachedDataRows = null;
+        });
 
         processAll(); startTableObserver(); interceptLoadMore(); startLoadMoreObserver();
     }
@@ -3222,7 +3358,7 @@ ${iconColorCSS('.shc-regioncd-row-icon', ['blue','cyan','purple','orange'])}
 
     // ==================== 初始化 ====================
     let _initialized = false;
-    async function init() {
+    async function init(retry = 0) {
         if (_initialized) return; _initialized = true;
         currentLang = detectLanguage();
         console.log(`[消费历史分类器] 版本: ${GM_info.script.version} | 语言: ${currentLang} | 货币: ${primaryCurrency.id} (${primaryCurrency.label})`);
@@ -3235,8 +3371,10 @@ ${iconColorCSS('.shc-regioncd-row-icon', ['blue','cyan','purple','orange'])}
             p: () => { if (!state.showAllMode) { state.currentPage = Math.max(1, state.currentPage - 1); applyView(); } },
         };
         const onKey = e => {
+            if (e.isComposing || e.repeat) return; // 输入法组字/长按重复不触发
             if (e.ctrlKey || e.metaKey || e.altKey) return; // 不劫持 Ctrl/Win/Alt 组合键（收藏、保存、打印等）
-            if (e.target.matches('input, select, textarea')) { if (e.key === 'Escape') e.target.blur(); return; }
+            const tgt = e.target instanceof Element ? e.target : null;
+            if (tgt && (tgt.matches('input, select, textarea') || tgt.isContentEditable)) { if (e.key === 'Escape') tgt.blur(); return; }
             const action = KEY_ACTIONS[e.key.toLowerCase()]; if (action) { e.preventDefault(); action(); } else if (e.key === 'Escape') hideAllModals();
         };
         // bfcache 恢复会重新执行 init，先移除上一次的监听器，避免重复叠加导致按 n/p 一次跳多页
@@ -3244,12 +3382,16 @@ ${iconColorCSS('.shc-regioncd-row-icon', ['blue','cyan','purple','orange'])}
         state.keyHandler = onKey;
         document.addEventListener('keydown', onKey); state.disposers.push(() => { document.removeEventListener('keydown', onKey); if (state.keyHandler === onKey) state.keyHandler = null; });
 
-        const tableEl = document.querySelector(SEL.table);
-        if (tableEl) {
-            // 已移除行点击新标签打开功能
+        try {
+            // 先等待表格出现即可构建 UI（空记录页也应有筛选条），不要求已有数据行
+            await waitFor(SEL.table);
+            if (!document.querySelector(SEL.tbody)) throw new Error('tbody not found');
+            buildUI();
+        } catch (e) {
+            _initialized = false;
+            console.warn('[消费历史分类器] 初始化失败:', e.message);
+            if (retry < 3) setTimeout(() => init(retry + 1), 2000);
         }
-
-        try { await waitFor(`${SEL.tbody} tr`); buildUI(); } catch (e) { console.warn('[消费历史分类器] 初始化失败:', e.message); }
     }
 
     document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', init) : init();
