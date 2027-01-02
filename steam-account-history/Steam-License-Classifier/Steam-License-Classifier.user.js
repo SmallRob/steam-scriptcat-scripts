@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Steam 许可分类器
-// @namespace    http://tampermonkey.net/
-// @version      2.6.5
-// @description  对Steam账户许可进行分类：商店、零售、礼物、免费，支持绝版游戏检查、备份还原迁移、缓存信息查看。
+// @namespace    https://steamkit.cn/scripts/slc
+// @version      2.6.6
+// @description  对 Steam 账户许可按商店、零售、礼物、免费智能分类，提供许可分布、月度占比、许可频率、增加曲线、日历热力等统计图表，支持排除免费、搜索排序、绝版游戏检查、相同许可分析、CDKey 批量激活、CSV/JSON 导出、本地缓存与备份还原。
 // @author       SmallFork
 // @match        https://store.steampowered.com/account/licenses*
 // @grant        GM_info

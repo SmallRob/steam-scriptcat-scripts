@@ -28,10 +28,10 @@ Steam 系列的**用户脚本发布仓库**（ScriptCat / Tampermonkey / GreasyF
 
 | 脚本 | 版本 | 作用 | 安装 |
 |---|---|---|---|
-| [Steam 评测编辑器](steam-recommend-editor/steam-recommend-editor.js) | 1.0.2 | 评测框 BBCode 工具栏、实时预览、Markdown 导出、草稿保护 | [安装](steam-recommend-editor/steam-recommend-editor.js) |
+| [Steam 评测编辑器](steam-recommend-editor/steam-recommend-editor.js) | 1.0.3 | 评测框 BBCode 工具栏、实时预览、Markdown 导出、草稿保护 | [安装](steam-recommend-editor/steam-recommend-editor.js) |
 | [Steam 免费入库助手](steam-free-library/steam-free-library.user.js) | 3.0.0 | 清单同步、分类、核验、记录导入与分批领取（商店标签页内完成，无需配套后台脚本） | [安装](steam-free-library/steam-free-library.user.js) |
 | [Steam 个人日历折扣分析](steam-personal-calendar/Steam-Personal-Calendar.user.js) | 1.17.0 | 个人日历折扣、史低与风险分析 | [安装](steam-personal-calendar/Steam-Personal-Calendar.user.js) |
-| [Steam 许可分类器](steam-account-history/Steam-License-Classifier/Steam-License-Classifier.user.js) | 2.6.3 | 账户许可证来源分类与统计 | [安装](steam-account-history/Steam-License-Classifier/Steam-License-Classifier.user.js) |
+| [Steam 许可分类器](steam-account-history/Steam-License-Classifier/Steam-License-Classifier.user.js) | 2.6.6 | 账户许可证来源分类与统计 | [安装](steam-account-history/Steam-License-Classifier/Steam-License-Classifier.user.js) |
 | [Steam 消费历史分类器](steam-account-history/Steam-Spending-History-Classifier/Steam-Spending-History-Classifier.user.js) | 2.3.4 | 消费历史分类与复盘 | [安装](steam-account-history/Steam-Spending-History-Classifier/Steam-Spending-History-Classifier.user.js) |
 | [Steam 积分商店增强](steam-points-shop-enhancer/steam-points-shop-enhancer.user.js) | 2.8.0 | 点数商店排序、徽标、分类消费 | [安装](steam-points-shop-enhancer/steam-points-shop-enhancer.user.js) |
 | [Steam 购物车增强](steam-cart-enhanced/steam-cart-enhanced.user.js) | 1.10.0 | 购物车拆单、比价与到手价核算 | [安装](steam-cart-enhanced/steam-cart-enhanced.user.js) |
@@ -46,7 +46,7 @@ Steam 系列的**用户脚本发布仓库**（ScriptCat / Tampermonkey / GreasyF
 |---|---|---|---|
 | [Steam 游戏库收藏分析](steam-game-library-viewer/steam-game-library-viewer.user.js) | 2.62.1 | 游戏库浮窗：时长、成就、价格、在线趋势多标签 | [安装](steam-game-library-viewer/steam-game-library-viewer.user.js) |
 | [steam 家庭库游戏分析](steam-family-analysis/steam-family-game-analysis.user.js) | 2.44.0 | 家庭组共享库分析、成员评分、借用与愿望单高亮 | [安装](steam-family-analysis/steam-family-game-analysis.user.js) |
-| [Steam 好友管理器](steam-friend-manager/steam-friend-manager.user.js) | 1.6.7 | 好友分组、精选/系列/绝版数据、Humble Choice 看板 | [安装](steam-friend-manager/steam-friend-manager.user.js) |
+| [Steam 好友管理器](steam-friend-manager/steam-friend-manager.user.js) | 1.6.8 | 好友分组、精选/系列/绝版数据、Humble Choice 看板 | [安装](steam-friend-manager/steam-friend-manager.user.js) |
 | [Steam 好友动态与社交中心](steam-social-nexus/steam-social-nexus.user.js) | 4.44.0 | 好友动态流与社交中心 | [安装](steam-social-nexus/steam-social-nexus.user.js) |
 | [Steam 个人主页美化增强](steam-profile-beautifier/steam-profile-beautifier.user.js) | 1.24.0 | SteamID 卡、头部徽章、好友 Top20、自定义游戏展柜、热力图 | [安装](steam-profile-beautifier/steam-profile-beautifier.user.js) |
 | [Steam 徽章分析增强](steam-badge-atlas/steam-badges-card-view.user.js) | 1.35.3 | 徽章墙、卡牌行情、交易与收藏辅助 | [安装](steam-badge-atlas/steam-badges-card-view.user.js) |
