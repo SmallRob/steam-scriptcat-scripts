@@ -48,11 +48,11 @@ Steam 系列的**用户脚本发布仓库**（ScriptCat / Tampermonkey / GreasyF
 | [steam 家庭库游戏分析](steam-family-analysis/steam-family-game-analysis.user.js) | 2.44.0 | 家庭组共享库分析、成员评分、借用与愿望单高亮 | [安装](steam-family-analysis/steam-family-game-analysis.user.js) |
 | [Steam 好友管理器](steam-friend-manager/steam-friend-manager.user.js) | 1.6.8 | 好友分组、精选/系列/绝版数据、Humble Choice 看板 | [安装](steam-friend-manager/steam-friend-manager.user.js) |
 | [Steam 好友动态与社交中心](steam-social-nexus/steam-social-nexus.user.js) | 4.44.0 | 好友动态流与社交中心 | [安装](steam-social-nexus/steam-social-nexus.user.js) |
-| [Steam 个人主页美化增强](steam-profile-beautifier/steam-profile-beautifier.user.js) | 1.24.0 | SteamID 卡、头部徽章、好友 Top20、自定义游戏展柜、热力图 | [安装](steam-profile-beautifier/steam-profile-beautifier.user.js) |
+| [Steam 个人主页美化增强](steam-profile-beautifier/steam-profile-beautifier.user.js) | 1.25.0 | SteamID 卡、头部徽章、好友 Top20、自定义游戏展柜、热力图 | [安装](steam-profile-beautifier/steam-profile-beautifier.user.js) |
 | [Steam 徽章分析增强](steam-badge-atlas/steam-badges-card-view.user.js) | 1.35.3 | 徽章墙、卡牌行情、交易与收藏辅助 | [安装](steam-badge-atlas/steam-badges-card-view.user.js) |
 | [Steam 创意工坊增强](steam-workshop-enhancer/steam-workshop-enhancer.user.js) | 1.8.3 | 创意工坊订阅、下载、美术资源增强 | [安装](steam-workshop-enhancer/steam-workshop-enhancer.user.js) |
 | [Steam 愿望单分析增强](steam-wishlist-exporter/Steam-Wishlist-Sidebar.user.js) | 1.19.1 | 愿望单侧边栏：折扣、史低、区域比价 | [安装](steam-wishlist-exporter/Steam-Wishlist-Sidebar.user.js) |
-| [Steam 愿望单导出器](steam-wishlist-exporter/wishlist-exporter/Steam-Wishlist-Exporter.user.js) | 2.2.26 | 愿望单清单导出（CSV / JSON）与决策卡片 | [安装](steam-wishlist-exporter/wishlist-exporter/Steam-Wishlist-Exporter.user.js) |
+| [Steam 愿望单导出器](steam-wishlist-exporter/refer-wishlist-exporter/Steam-Wishlist-Exporter.user.js) | 2.2.26 | 愿望单清单导出（CSV / JSON）与决策卡片 | [安装](steam-wishlist-exporter/refer-wishlist-exporter/Steam-Wishlist-Exporter.user.js) |
 | [Steam 愿望单助手](steam-wishlist-helper/steam-wishlist-helper.user.js) | 1.0.1 | 愿望单筛选与批量移除（RayRoad） | [安装](steam-wishlist-helper/steam-wishlist-helper.user.js) |
 | [Steam 社区市场增强](steam-market-enhancer/steam-market-enhancer.user.js) | 3.10.4 | 上架汇总、超价/低价检测、批量改价重挂、批量下架 | [安装](steam-market-enhancer/steam-market-enhancer.user.js) |
 | [Steam 市场挂单聚合（Market Listings Group）](steam-market-listings-group/steam-market-listings-group.user.js) | 3.2.9 | 挂单详情聚合筛选、批量下架与重新上架（RayRoad） | [安装](steam-market-listings-group/steam-market-listings-group.user.js) |
